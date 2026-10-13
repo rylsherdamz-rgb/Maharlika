@@ -1383,7 +1383,7 @@ def make_island(seed, kind):
             return False
         return 2 < y < ROOM_H - 2
 
-    if kind == "shore":
+    if kind in ("shore", "arena"):  # boss grounds: open, with four pillars of cover
         for (x, y) in ((5, 4), (16, 4), (5, 10), (16, 10)):
             if g[y][x] == FLOOR:
                 g[y][x] = PILLAR
@@ -1512,11 +1512,11 @@ def brand_sheet():
     for i, k in enumerate(sw):
         x = 22 + i * 24
         d.rectangle([x, 58, x + 18, 70], fill=PAL[k], outline=(0, 0, 0))
-    for i, name in enumerate(HEROES):
+    for i, name in enumerate(FOUR):
         img.alpha_composite(up(hero_frame(name, 0), 3), (12 + i * 50, 80))
     img.alpha_composite(up(rows_to_img(HALIYA), 3), (214, 80))
     img.alpha_composite(up(balangay(0), 2), (260, 96))
-    for i, name in enumerate(ENEMIES):
+    for i, name in enumerate(list(ENEMIES)[:4]):  # the original four; the campaign adds more
         img.alpha_composite(up(rows_to_img(ENEMIES[name][0]), 2), (16 + i * 40, 150))
     img.alpha_composite(up(bakunawa_frame(1), 2), (184, 138))
     return img
@@ -1953,7 +1953,7 @@ def story_call():
         d.line([(x, 146), (x, 180)], fill=PAL["n"])
     glow_disc(img, 60, 112, 16, (255, 236, 170), ((26, 22), (14, 40), (6, 60)))
     sprite_at(img, rows_to_img(HALIYA), 36, 96, 3)
-    for i, name in enumerate(HEROES):
+    for i, name in enumerate(FOUR):
         sprite_at(img, hero_frame(name, 0), 92 + i * 34, 102, 3)
     return img
 
@@ -1991,9 +1991,365 @@ def story_dawn():
     d = ImageDraw.Draw(img)
     d.polygon([(0, 166), (190, 160), (200, 180), (0, 180)], fill=(196, 168, 112))
     sprite_at(img, rows_to_img(HALIYA), 30, 136, 2)
-    for i, name in enumerate(HEROES):
+    for i, name in enumerate(FOUR):
         sprite_at(img, hero_frame(name, 0), 70 + i * 24, 138, 2)
     return img
+# ---------------------------------------------------------------- campaign expansion: heroes, weapons, creatures, bosses
+# The prologue, the ending and the brand sheet show the four Haliya called; later heroes join in the campaign.
+FOUR = list(HEROES)
+# Banog: bagani (warrior) of Mindanao in a red tubaw headcloth and an embroidered jacket.
+HEROES["banog"] = {
+    "body": [
+        "................",
+        "....RRRRRRR.....",
+        "...RRYRRYRRR....",
+        "...RDDDDDDDRr...",
+        "....DFFFFFFD..r.",
+        "....FEFFFEFf....",
+        "....FFFFFFFf....",
+        ".....FfffFF.....",
+        "......FFFF......",
+        "...kkRkYkRkk....",
+        "..kkYkRkRkYkk...",
+        "..FkkRkYkRkkF...",
+        "...kYkkkkkYk....",
+        "....RRRRRRR.....",
+    ],
+    "legs": ["....kk....kk....", ".....kk..kk....."],
+}
+# Alon: lantakero (cannoneer) of Sulu, a bright pis syabit headcloth and a teal sash.
+HEROES["alon"] = {
+    "body": [
+        "................",
+        ".....OOOOO......",
+        "....OYOYOYO.....",
+        "...OOOOOOOOO....",
+        "....DFFFFFFD....",
+        "....FEFFFEFf....",
+        "....FFFFFFFf....",
+        ".....FFffFF.....",
+        "......FFFF......",
+        "...wwwwTwwww....",
+        "..wwwwTTTwwww...",
+        "..FwwTTwTTwwF...",
+        "...wwwwwwwww....",
+        "....bbbbbbb.....",
+    ],
+    "legs": ["....bb....bb....", ".....bb..bb....."],
+}
+
+WEAPONS.update({
+    # sibat: spear with a leaf-shaped iron head
+    "sibat": [
+        "", "", "", "", "", "",
+        "............SS..",
+        "nnNNNNNNNNNNSWWS",
+        "............SS..",
+    ],
+    # lantaka: small bronze swivel cannon
+    "lantaka": [
+        "", "", "", "",
+        "...y.....y......",
+        "..yAAyyyyAAyyyy.",
+        ".nyAAAAAAAAAAAAk",
+        ".nyAAAAAAAAAAAAk",
+        "..yAAyyyyAAyyyy.",
+        "...nn...........",
+    ],
+    # kris: the wavy-bladed dagger
+    "kris": [
+        "", "", "", "", "",
+        "........SS......",
+        ".nNyy.SSWSS.SS..",
+        ".nNyySS...SSWWS.",
+        "....y.......SS..",
+    ],
+    # itak: the broad farm bolo
+    "itak": [
+        "", "", "", "", "",
+        ".........SSSS...",
+        ".nnNNySSSWWWWS..",
+        ".nnNNySSSSSSSSS.",
+        "......SSSSSSS...",
+    ],
+    # tirador: a forked-stick slingshot
+    "tirador": [
+        "", "", "",
+        ".........N..N...",
+        ".........N..N...",
+        ".........NwwN...",
+        "..........NN....",
+        ".........NN.....",
+        "........NN......",
+        ".......NN.......",
+    ],
+})
+
+PROJECTILES.update({
+    "shot_ball": [
+        "",
+        "..kkk...",
+        ".kSssk..",
+        ".ksssk..",
+        ".kssKk..",
+        "..kkk...",
+    ],
+    "shot_pebble": [
+        "", "",
+        "...ss...",
+        "..sSss..",
+        "...ss...",
+    ],
+    "shot_fire": [
+        "...O....",
+        "..OYO...",
+        ".OYVYO..",
+        ".OYWYO..",
+        "..OYO...",
+        "...O....",
+    ],
+    "shot_bug": [
+        "",
+        ".C...C..",
+        "..kgk...",
+        ".kGGGk..",
+        "..kgk...",
+        ".C...C..",
+    ],
+    "shot_star": [
+        "...Y....",
+        "...Y....",
+        "YYYWYYY.",
+        "..YWY...",
+        ".Y...Y..",
+    ],
+})
+
+SIGBIN = [
+    "", "",
+    "...........sS...",
+    "..........sSs...",
+    ".........sSs....",
+    "...ssssssSss....",
+    "..sSSSSSSSSXs...",
+    ".sSSSSSSSSSSsW..",
+    "ss.sSSSSSSSSs...",
+    "s..sSSSSSSSs....",
+    "...ss.ss.ss.s...",
+    "...s..s..s..s...",
+]
+SIGBIN_B = SIGBIN[:10] + ["...s.ss.s.ss....", "..s..s..s..s...."]
+SANTELMO = [
+    "", "",
+    "......O.........",
+    ".....OYO...O....",
+    "....OYYYO.OYO...",
+    "...OYYVYYOYYO...",
+    "...OYVVVYYYO....",
+    "..OYYVWVYYYO....",
+    "..OYYEVVEYYO....",
+    "..OOYYVVYYOO....",
+    "...OOYYYYOO.....",
+    "....OOOOOO......",
+    ".....O..O.......",
+]
+TIYANAK = [
+    "", "", "", "",
+    "......DDD.......",
+    ".....DFFFD......",
+    "....FXFFFXF.....",
+    "....FFWFWFF.....",
+    ".....FFrFF......",
+    "....wwFFFww.....",
+    "...F.wwwww.F....",
+    "...F.wwwww.F....",
+    "....FF...FF.....",
+]
+ENEMIES.update({
+    "sigbin": [SIGBIN, SIGBIN_B],
+    "santelmo": [SANTELMO, shift_up(SANTELMO, 1)],
+    "tiyanak": [TIYANAK, shift_up(TIYANAK, 1)],
+})
+
+
+def boss_aswang(f):
+    """Aswang. Frames 0-1: a hunched villager in a black cloak whose long tongue gives her away.
+    Frames 2-3: the beast form, a great black hound with a bristling back."""
+    img = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    D, k, X = PAL["D"], PAL["k"], PAL["X"]
+    if f < 2:
+        b = f
+        d.polygon([(9, 31), (11, 14), (16, 9), (22, 12), (25, 31)], fill=D)        # cloak
+        d.polygon([(12, 10), (20, 9), (24, 18), (21, 28), (14, 20)], fill=(52, 40, 48))  # hair
+        d.ellipse([13, 8 + b, 21, 16 + b], fill=PAL["f"])                        # face
+        d.rectangle([14, 11 + b, 15, 12 + b], fill=X)
+        d.rectangle([18, 11 + b, 19, 12 + b], fill=X)
+        d.line([(17, 15 + b), (19, 22 + b), (18, 26)], fill=PAL["M"], width=1)   # the long tongue
+        d.line([(10, 20), (6, 24 - b), (5, 27 - b)], fill=PAL["f"])               # clawed hands
+        d.line([(24, 20), (28, 23 + b), (29, 26 + b)], fill=PAL["f"])
+        for x in (5, 29):
+            d.point((x, 28), fill=PAL["W"])
+    else:
+        b = f - 2
+        d.ellipse([4, 12, 26, 26], fill=D)                                       # body
+        for x in range(6, 24, 3):                                                  # bristles
+            d.polygon([(x, 13), (x + 1, 8 - b), (x + 3, 13)], fill=D)
+        d.ellipse([20, 9, 31, 20], fill=D)                                       # head
+        d.polygon([(27, 15), (31, 17), (27, 19)], fill=k)                          # snout
+        d.point([(26, 13), (27, 13)], fill=X)
+        d.line([(28, 19), (29, 23)], fill=PAL["M"])                                 # tongue
+        d.point([(28, 18), (30, 18)], fill=PAL["W"])                                # fangs
+        for x in (6, 11, 18, 23):                                                  # legs
+            d.rectangle([x, 24, x + 2, 30 - (b if x in (6, 18) else 1 - b)], fill=D)
+        d.polygon([(4, 16), (0, 12 + b * 2), (3, 18)], fill=D)                     # tail
+    add_outline(img)
+    return img
+
+
+def boss_mambabarang(f):
+    """Mambabarang, the insect-sorcerer of Siquijor: hooded, green-eyed, a bamboo tube of beetles."""
+    img = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    hover = (0, 1, 0)[f]
+    robe, dark = (46, 58, 44), (26, 34, 28)
+    d.polygon([(8, 30), (12, 12 + hover), (20, 12 + hover), (25, 30)], fill=robe)   # robe
+    d.polygon([(10, 14 + hover), (16, 3 + hover), (22, 14 + hover)], fill=dark)     # hood
+    d.ellipse([12, 8 + hover, 20, 16 + hover], fill=(16, 18, 18))
+    d.point([(14, 12 + hover), (18, 12 + hover)], fill=PAL["C"])                    # glowing eyes
+    d.rectangle([22, 13 + hover, 25, 27 + hover], fill=PAL["Q"])                    # bamboo tube
+    for y in (17, 22):
+        d.line([(22, y + hover), (25, y + hover)], fill=PAL["q"])
+    d.line([(8, 22), (12, 18 + hover)], fill=PAL["f"])                               # outstretched hand
+    for i, (x, y) in enumerate(((4, 8), (27, 6), (6, 16), (28, 30), (2, 24))):       # buzzing beetles
+        bx, by = x + (f + i) % 2, y - (f + i) % 2
+        d.point([(bx, by), (bx + 1, by)], fill=PAL["G"] if i % 2 else PAL["g"])
+    for x in range(10, 24, 3):                                                       # charm beads
+        d.point((x, 27), fill=PAL["A"])
+    if f == 2:  # casting: the tube glows
+        d.ellipse([20, 9, 27, 15], fill=PAL["C"])
+    add_outline(img)
+    return img
+
+
+def boss_bungisngis(f):
+    """Bungisngis, the one-eyed giant who never stops laughing; frame 2 raises the club."""
+    img = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    skin, shade = (150, 120, 76), (106, 84, 52)
+    b = (0, 1, 0)[f]
+    d.ellipse([6, 12 + b, 26, 30], fill=skin)                     # belly
+    d.ellipse([9, 2 + b, 23, 16 + b], fill=skin)                   # head
+    d.ellipse([13, 5 + b, 19, 11 + b], fill=PAL["W"])             # the one eye
+    d.ellipse([15, 7 + b, 17, 9 + b], fill=PAL["X"] if f == 2 else PAL["E"])
+    d.polygon([(11, 12 + b), (21, 12 + b), (19, 15 + b), (13, 15 + b)], fill=PAL["r"])  # grin
+    for x in (13, 15, 17, 19):
+        d.point((x, 12 + b), fill=PAL["W"])
+    d.polygon([(10, 13 + b), (8, 9 + b), (11, 12 + b)], fill=PAL["H"])   # tusks
+    d.polygon([(22, 13 + b), (24, 9 + b), (21, 12 + b)], fill=PAL["H"])
+    d.rectangle([9, 24, 23, 28], fill=PAL["r"])                  # bahag
+    d.rectangle([8, 28, 12, 31], fill=shade)                     # legs
+    d.rectangle([20, 28, 24, 31], fill=shade)
+    if f == 2:                                                   # club raised overhead
+        d.line([(26, 18), (28, 2)], fill=PAL["n"], width=3)
+        d.ellipse([25, 0, 31, 6], fill=PAL["N"])
+    else:                                                        # club resting
+        d.line([(26, 16), (30, 30)], fill=PAL["n"], width=3)
+        d.ellipse([27, 26, 31, 31], fill=PAL["N"])
+    d.line([(6, 16 + b), (3, 24)], fill=shade, width=2)          # arm
+    add_outline(img)
+    return img
+
+
+def boss_oryol(f):
+    """Oryol of the Ibalong epic: a woman above, a coiled serpent below, gold at her throat."""
+    img = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    scale, dark, belly = (70, 120, 70), (40, 80, 48), PAL["Q"]
+    sway = (0, 1, -1)[f]
+    # two stacked coils of serpent body, banded with scales, and a tail curling out to the side
+    d.ellipse([1, 23, 23, 31], fill=scale)
+    d.ellipse([9, 18, 30, 27], fill=scale)
+    for x in range(4, 22, 3):
+        d.line([(x, 24), (x + 1, 30)], fill=dark)
+    for x in range(12, 29, 3):
+        d.line([(x, 19), (x + 1, 26)], fill=dark)
+    d.arc([1, 23, 23, 31], 20, 160, fill=belly)
+    d.arc([9, 18, 30, 27], 20, 160, fill=belly)
+    d.line([(29, 22), (31, 17 + sway), (29, 14 + sway), (27, 15 + sway)], fill=scale, width=2)
+    d.polygon([(12, 22), (13, 12), (19, 12), (20, 21)], fill=scale)  # waist rising from the coils
+    for y in (15, 18):
+        d.line([(13, y), (19, y)], fill=dark)
+    d.rectangle([12, 11, 20, 16], fill=PAL["F"])                  # shoulders
+    d.ellipse([12 + sway, 3, 20 + sway, 12], fill=PAL["F"])        # head
+    d.polygon([(11 + sway, 4), (21 + sway, 4), (23 + sway, 18), (9 + sway, 18)], fill=PAL["D"])  # long hair
+    d.ellipse([13 + sway, 4, 19 + sway, 11], fill=PAL["F"])
+    d.point([(14 + sway, 7), (17 + sway, 7)], fill=PAL["E"])
+    d.line([(15 + sway, 9), (16 + sway, 9)], fill=PAL["r"])
+    d.line([(12, 13), (20, 13)], fill=PAL["A"])                  # gold collar
+    d.point([(14, 14), (16, 14), (18, 14)], fill=PAL["Y"])
+    if f == 2:  # singing: arms raised, notes rising
+        d.line([(12, 14), (7, 6)], fill=PAL["F"])
+        d.line([(20, 14), (25, 6)], fill=PAL["F"])
+        d.point([(5, 3), (27, 2), (26, 4)], fill=PAL["C"])
+    else:
+        d.line([(12, 14), (9, 20)], fill=PAL["F"])
+        d.line([(20, 14), (23, 20)], fill=PAL["F"])
+    add_outline(img)
+    return img
+
+
+BOSS_ART = {"aswang": (boss_aswang, 4), "mambabarang": (boss_mambabarang, 3), "bungisngis": (boss_bungisngis, 3), "oryol": (boss_oryol, 3)}
+
+
+def fx_bolt():
+    """A lightning bolt, 8x32, for Kidlat's ultimate."""
+    img = Image.new("RGBA", (8, 32), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    pts = [(4, 0), (2, 8), (5, 12), (2, 20), (5, 24), (3, 31)]
+    d.line(pts, fill=PAL["Y"], width=3)
+    d.line(pts, fill=PAL["W"], width=1)
+    return img
+
+
+def fx_boom(f):
+    """Explosion for the lantaka and Alon's ultimate."""
+    img = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    r = (9, 14)[f]
+    d.ellipse([16 - r, 16 - r, 16 + r, 16 + r], fill=PAL["O"])
+    d.ellipse([16 - r + 4, 16 - r + 4, 16 + r - 4, 16 + r - 4], fill=PAL["Y"] if f == 0 else PAL["A"])
+    if f == 1:
+        d.ellipse([12, 12, 20, 20], fill=(0, 0, 0, 0))
+    return img
+
+
+UI_ICONS.update({
+    # a padlock for locked levels, heroes and weapons
+    "lock": (8, [
+        "..sss...",
+        ".s...s..",
+        ".s...s..",
+        "yyyyyyy.",
+        "yAAkAAy.",
+        "yAAkAAy.",
+        "yyyyyyy.",
+    ]),
+})
+BTN_ULT = [  # kris and moon: the ultimate
+    "",
+    "......YYY.......",
+    ".....Y...Y......",
+    "....Y.....W.....",
+    "....Y....W......",
+    "....Y...W.......",
+    ".....Y.W........",
+    "......W.........",
+    ".....W.YYY......",
+    "....y...........",
+    "...y............",
+]
+
 # ---------------------------------------------------------------- main
 def main():
     import shutil
@@ -2016,6 +2372,12 @@ def main():
         save(rows_to_img(rows, 8, 8, outline=False), f"sprites/projectiles/{name}.png")
     for f in range(2):
         save(slash_fx(f), f"sprites/fx/slash_{f}.png", 4)
+        save(fx_boom(f), f"sprites/fx/boom_{f}.png", 4)
+    save(fx_bolt(), "sprites/fx/bolt.png", 4)
+    for name, (fn, frames) in BOSS_ART.items():
+        for f in range(frames):
+            save(fn(f), f"sprites/enemies/{name}_{f}.png")
+        save(fn(0), f"portraits/{name}.png")
     for name, rows in ITEMS.items():
         save(rows_to_img(rows), f"sprites/items/{name}.png")
     save(rows_to_img(DAMBANA), "sprites/deco/dambana.png")
@@ -2043,6 +2405,7 @@ def main():
     save(button(BTN_DODGE, (24, 50, 60), (150, 200, 200), size=22), "ui/btn_dodge.png", 4)
     save(button(BTN_LIGHT, (60, 44, 16), PAL["Y"]), "ui/btn_skill.png", 4)
     save(button(BTN_PAUSE, (30, 26, 40), (160, 150, 170), size=22), "ui/btn_pause.png", 4)
+    save(button(BTN_ULT, (44, 20, 56), PAL["M"]), "ui/btn_ult.png", 4)
     save(title_bg(), "screens/title_bg.png", SCREEN_SCALE)
     save(select_bg(), "screens/select_bg.png", SCREEN_SCALE)
     save(defeat_bg(), "screens/gameover_bg.png", SCREEN_SCALE)
@@ -2058,6 +2421,8 @@ def main():
     save(portrait(PAL["F"], PAL["f"], (58, 48, 50), PAL["w"], "bun", ("tapis", "wrinkles", "streak", "earrings")), "portraits/amihan.png")
     save(portrait(PAL["F"], PAL["f"], PAL["D"], PAL["H"], "long", ("mask", "beads")), "portraits/haliya.png")
     save(bakunawa_portrait(), "portraits/bakunawa.png")
+    save(portrait(PAL["f"], PAL["n"], PAL["D"], PAL["k"], "short", ("putong", "beads")), "portraits/banog.png")
+    save(portrait(PAL["F"], PAL["f"], PAL["D"], PAL["w"], "short", ("earrings",)), "portraits/alon.png")
     for name, fn in (("01_mactan", story_mactan), ("02_maharlika", story_maharlika), ("03_legend", story_legend),
                      ("04_haliya", story_haliya), ("05_eclipse", story_eclipse), ("06_call", story_call),
                      ("07_noise", story_noise), ("08_dawn", story_dawn)):
@@ -2069,6 +2434,12 @@ def main():
         for v, sfx in enumerate("ab"):
             plan.append((f"pulo{i}_{sfx}", "combat", f"pulo{i}", 200 + i * 10 + v))
     plan.append(("shore", "shore", "shore", 300))
+    # the campaign: five chapters of four islands and a boss ground (chapter five fights on the shore)
+    for ch, theme in enumerate(("pulo1", "pulo2", "pulo3", "pulo4", "shore"), start=1):
+        for n in range(1, 5):
+            plan.append((f"c{ch}_{n}", "combat", theme, 500 + ch * 10 + n))
+        if ch < 5:
+            plan.append((f"c{ch}_5", "arena", theme, 560 + ch))
     for name, kind, theme, seed in plan:
         g = make_island(seed, kind)
         layouts[name] = {"kind": kind, "grid": g}
