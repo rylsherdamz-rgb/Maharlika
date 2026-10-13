@@ -12,6 +12,7 @@ export interface RunStats {
   coins: number;
   time: number;
   boons: BoonId[];
+  coop?: boolean;
 }
 
 function fmtTime(s: number) {

@@ -18,10 +18,12 @@ function StatRow({ icon, value, color }: { icon: ImgKey; value: number; color: s
 export default function SelectScreen({
   onBack,
   onPick,
+  onCoop,
   onStory,
 }: {
   onBack: () => void;
   onPick: (id: HeroId) => void;
+  onCoop: (id: HeroId) => void;
   onStory: (id: HeroId) => void;
 }) {
   const { width, height } = useWindowDimensions();
@@ -99,6 +101,7 @@ export default function SelectScreen({
       <View style={styles.footer}>
         <PixelButton label="BACK" onPress={onBack} color="#5a4a78" size={10} />
         <PixelButton label={`${hero.name.toUpperCase()}'S STORY`} onPress={() => onStory(sel)} color="#5a4a78" size={10} style={{ marginLeft: 16 }} />
+        <PixelButton label="CO-OP" onPress={() => onCoop(sel)} color="#2c5a60" size={10} style={{ marginLeft: 16 }} />
         <PixelButton label="SET SAIL" onPress={() => onPick(sel)} color={hero.color} style={{ marginLeft: 16 }} />
       </View>
     </View>

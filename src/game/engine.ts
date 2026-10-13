@@ -37,6 +37,7 @@ export interface Mods {
 }
 
 export interface Hero {
+  slot: number; // player number, 0 = the host
   def: HeroDef;
   x: number;
   y: number;
@@ -62,6 +63,12 @@ export interface Hero {
   walk: number;
   skillHits: number; // skill-burst shots that may still strike the Bakunawa this cast
   mods: Mods;
+  boons: BoonId[];
+  choice: BoonId[] | null; // blessings offered at the dambana, waiting for this player to pick
+  shrineUsed: boolean;
+  down: boolean; // out of health: a teammate standing close brings them back
+  revive: number; // seconds of a teammate's help so far
+  gone: boolean; // the player's phone left the game
 }
 
 export interface Enemy {
@@ -142,6 +149,7 @@ export interface Bullet {
   poison?: number;
   hit?: Set<number>;
   skill?: boolean; // part of a skill burst
+  owner?: number; // slot of the hero who fired it
 }
 
 export type PickupKind = 'coin' | 'energy_orb' | 'potion_health';
@@ -172,14 +180,12 @@ export interface Input {
 }
 
 export interface Game {
-  hero: Hero;
+  heroes: Hero[];
   enemies: Enemy[];
   bullets: Bullet[];
   pickups: Pickup[];
   texts: FloatText[];
-  shrine: { x: number; y: number; used: boolean } | null;
-  choice: BoonId[] | null;
-  boons: BoonId[];
+  shrine: { x: number; y: number } | null;
   boat: { x: number; y: number } | null;
   route: RoomName[];
   stage: number;
@@ -212,46 +218,85 @@ export function stageLabel(g: Game) {
   return STAGES[g.stage - 1].title;
 }
 
-export function newGame(heroId: HeroId): Game {
+export const REVIVE_TIME = 2;
+const REVIVE_RANGE = 20;
+const NO_INPUT: Input = { mx: 0, my: 0, attack: false, skill: false, dodge: false };
+
+function makeHero(heroId: HeroId, slot: number): Hero {
   const def = HEROES.find((h) => h.id === heroId)!;
+  return {
+    slot,
+    def,
+    x: ENTRY.x,
+    y: ENTRY.y,
+    hp: def.hp,
+    maxHp: def.hp,
+    armor: def.armor,
+    maxArmor: def.armor,
+    light: 0,
+    facing: 1,
+    aim: 0,
+    moving: false,
+    atkCd: 0,
+    swing: 0,
+    swingAim: 0,
+    spin: 0,
+    invuln: 0,
+    sinceHit: 10,
+    armorTick: 0,
+    dodgeCd: 0,
+    dash: 0,
+    dashDx: 0,
+    dashDy: 0,
+    walk: 0,
+    skillHits: 0,
+    mods: { dmg: 1, rate: 1, speed: 1, pierce: false, reach: 1, regen: 1, dodgeCd: 1, herbs: 0, harvest: false },
+    boons: [],
+    choice: null,
+    shrineUsed: false,
+    down: false,
+    revive: 0,
+    gone: false,
+  };
+}
+
+/** Heroes still on their feet. */
+export function standing(g: Game) {
+  return g.heroes.filter((h) => !h.down);
+}
+
+/** The closest hero still standing (or the host's, if everyone is down). */
+function nearestHero(g: Game, x: number, y: number) {
+  let best = g.heroes[0];
+  let bd = Infinity;
+  for (const h of g.heroes) {
+    if (h.down) continue;
+    const d = dist(h.x, h.y, x, y);
+    if (d < bd) {
+      bd = d;
+      best = h;
+    }
+  }
+  return best;
+}
+
+/** More players, tougher creatures: +60% health per extra hero. */
+function partyScale(g: Game) {
+  return 1 + 0.6 * (g.heroes.length - 1);
+}
+
+/** One hero per player; slot 0 is the host (or the only player). */
+export function newGame(heroIds: HeroId[]): Game {
   const route: RoomName[] = ['port'];
   for (let i = 1; i <= STAGES.length; i++) route.push(pick([`pulo${i}_a`, `pulo${i}_b`]) as RoomName);
   route.push('shore');
   const g: Game = {
-    hero: {
-      def,
-      x: ENTRY.x,
-      y: ENTRY.y,
-      hp: def.hp,
-      maxHp: def.hp,
-      armor: def.armor,
-      maxArmor: def.armor,
-      light: 0,
-      facing: 1,
-      aim: 0,
-      moving: false,
-      atkCd: 0,
-      swing: 0,
-      swingAim: 0,
-      spin: 0,
-      invuln: 0,
-      sinceHit: 10,
-      armorTick: 0,
-      dodgeCd: 0,
-      dash: 0,
-      dashDx: 0,
-      dashDy: 0,
-      walk: 0,
-      skillHits: 0,
-      mods: { dmg: 1, rate: 1, speed: 1, pierce: false, reach: 1, regen: 1, dodgeCd: 1, herbs: 0, harvest: false },
-    },
+    heroes: heroIds.map(makeHero),
     enemies: [],
     bullets: [],
     pickups: [],
     texts: [],
     shrine: null,
-    choice: null,
-    boons: [],
     boat: null,
     route,
     stage: 0,
@@ -278,7 +323,6 @@ export function newGame(heroId: HeroId): Game {
 }
 
 function enterRoom(g: Game, stage: number) {
-  const h = g.hero;
   g.stage = stage;
   g.room = g.route[stage];
   g.grid = roomData.rooms[g.room].grid;
@@ -292,14 +336,25 @@ function enterRoom(g: Game, stage: number) {
   g.gongs = [];
   g.eclipse = 0;
   if (stage > 0) sfx(g, 'sail');
-  h.x = ENTRY.x;
-  h.y = ENTRY.y;
-  h.spin = h.swing = h.dash = 0;
+  g.heroes.forEach((h, i) => {
+    // land side by side on the beach
+    h.x = ENTRY.x + (i % 2) * 12;
+    h.y = ENTRY.y + (i < 2 ? 0 : 1) * 14 - (g.heroes.length > 1 ? 7 : 0);
+    h.spin = h.swing = h.dash = 0;
+    h.shrineUsed = false;
+    h.choice = null;
+    if (h.down && !h.gone) {
+      // the crew pulls the fallen aboard; they wake on the next shore
+      h.down = false;
+      h.revive = 0;
+      h.hp = Math.min(h.maxHp, 2);
+    }
+    if (h.mods.harvest && stage > 0) {
+      h.hp = Math.min(h.maxHp, h.hp + 1);
+      addText(g, h.x, h.y - 12, '+1 LAKAPATI', '#62b24a');
+    }
+  });
   g.wave = 0;
-  if (h.mods.harvest && stage > 0) {
-    h.hp = Math.min(h.maxHp, h.hp + 1);
-    addText(g, h.x, h.y - 12, '+1 LAKAPATI', '#62b24a');
-  }
   if (g.room === 'port') {
     g.waves = 0;
     g.boat = { ...DOCK };
@@ -308,7 +363,7 @@ function enterRoom(g: Game, stage: number) {
   } else if (g.room === 'shore') {
     g.waves = 1;
     g.banner = { text: SHORE.title, baybayin: SHORE.baybayin, sub: SHORE.line, t: 3 };
-    g.dialog = { lines: bossDialogue(h.def.id), i: 0 };
+    g.dialog = { lines: bossDialogue(g.heroes[0].def.id), i: 0 };
     // it surfaces off the far (east) shore, away from the landing beach
     const ring = coastRing(g);
     const start = ring[nearestRing(ring, ROOM_W, ENTRY.y, true)];
@@ -405,7 +460,7 @@ function randomFloor(g: Game, minDistFromHero: number) {
     if (g.grid[ty][tx] !== FLOOR || g.grid[ty + 1]?.[tx] !== FLOOR) continue;
     const x = (tx + 0.5) * TILE;
     const y = (ty + 0.5) * TILE;
-    if (dist(x, y, g.hero.x, g.hero.y) < minDistFromHero) continue;
+    if (g.heroes.some((h) => dist(x, y, h.x, h.y) < minDistFromHero)) continue;
     return { x, y };
   }
   return { x: CENTER.x, y: CENTER.y };
@@ -415,7 +470,7 @@ function randomFloor(g: Game, minDistFromHero: number) {
 function spawnEnemy(g: Game, type: EnemyType, x: number, y: number) {
   const def = ENEMIES[type];
   const scale = 1 + (g.stage - 1) * 0.15;
-  const hp = type === 'bakunawa' ? def.hp : Math.round(def.hp * scale);
+  const hp = Math.round(def.hp * (type === 'bakunawa' ? 1 : scale) * partyScale(g));
   g.enemies.push({
     id: g.nextId++,
     type,
@@ -437,7 +492,7 @@ function spawnEnemy(g: Game, type: EnemyType, x: number, y: number) {
 function spawnWave(g: Game) {
   g.wave++;
   const pool = STAGES[Math.min(g.stage, STAGES.length) - 1].pool;
-  const n = 3 + g.stage + (g.wave - 1);
+  const n = 3 + g.stage + (g.wave - 1) + (g.heroes.length - 1) * 2;
   for (let i = 0; i < n; i++) {
     const p = randomFloor(g, 90);
     spawnEnemy(g, pick(pool), p.x, p.y);
@@ -472,9 +527,8 @@ function shoot(g: Game, x: number, y: number, angle: number, speed: number, dmg:
   return b;
 }
 
-function hurtHero(g: Game, dmg: number) {
-  const h = g.hero;
-  if (h.invuln > 0 || h.dash > 0 || g.result) return;
+function hurtHero(g: Game, h: Hero, dmg: number) {
+  if (h.down || h.invuln > 0 || h.dash > 0 || g.result) return;
   let left = dmg;
   const absorbed = Math.min(h.armor, left);
   h.armor -= absorbed;
@@ -487,18 +541,26 @@ function hurtHero(g: Game, dmg: number) {
   sfx(g, 'hurt');
   if (h.hp <= 0) {
     h.hp = 0;
-    g.result = 'dead';
-    sfx(g, 'lose');
+    h.down = true;
+    h.revive = 0;
+    h.choice = null;
+    if (standing(g).length === 0) {
+      g.result = 'dead';
+      sfx(g, 'lose');
+    } else {
+      addText(g, h.x, h.y - 16, `${h.def.name.toUpperCase()} IS DOWN`, '#ff5a5a');
+    }
   }
 }
 
-function damageEnemy(g: Game, e: Enemy, dmg: number) {
+/** `by` is the hero who struck (their blessings apply and they gain light); poison has no striker. */
+function damageEnemy(g: Game, e: Enemy, dmg: number, by?: Hero) {
   if (e.hp <= 0 || (e.boss && bossHidden(e.boss))) return;
   const stunned = e.boss?.mode === 'stun';
-  const d = Math.round(dmg * g.hero.mods.dmg * (stunned ? 2 : 1) * 10) / 10;
+  const d = Math.round(dmg * (by?.mods.dmg ?? 1) * (stunned ? 2 : 1) * 10) / 10;
   e.hp -= d;
   e.flash = 0.1;
-  g.hero.light = Math.min(LIGHT_MAX, g.hero.light + d * 1.3);
+  if (by) by.light = Math.min(LIGHT_MAX, by.light + d * 1.3);
   addText(g, e.x, e.y - 10, `${Math.round(d)}`, stunned ? '#ffe882' : '#ffffff');
   sfx(g, 'hit');
   if (e.hp <= 0) {
@@ -514,23 +576,24 @@ function killEnemy(g: Game, e: Enemy) {
   for (let i = 0; i < def.coins; i++) dropPickup(g, 'coin', e.x, e.y);
   const orbs = e.type === 'bakunawa' ? 10 : 1 + Math.floor(Math.random() * 2);
   for (let i = 0; i < orbs; i++) dropPickup(g, 'energy_orb', e.x, e.y);
-  if (Math.random() < 0.06 + g.hero.mods.herbs) dropPickup(g, 'potion_health', e.x, e.y);
+  if (Math.random() < 0.06 + Math.max(...g.heroes.map((h) => h.mods.herbs))) dropPickup(g, 'potion_health', e.x, e.y);
 }
 
 // ---------------------------------------------------------------- blessings
-function boonOptions(g: Game): BoonId[] {
-  const left = (Object.keys(BOONS) as BoonId[]).filter((b) => !g.boons.includes(b));
+function boonOptions(h: Hero): BoonId[] {
+  const left = (Object.keys(BOONS) as BoonId[]).filter((b) => !h.boons.includes(b));
   const out: BoonId[] = [];
   while (out.length < 3 && left.length) out.push(left.splice(Math.floor(Math.random() * left.length), 1)[0]);
   return out;
 }
 
-/** Apply the blessing the player picked at the dambana. */
-export function chooseBoon(g: Game, id: BoonId) {
-  const h = g.hero;
+/** Apply the blessing a player picked at the dambana. */
+export function chooseBoon(g: Game, slot: number, id: BoonId) {
+  const h = g.heroes[slot];
+  if (!h?.choice?.includes(id)) return;
   const m = h.mods;
-  g.boons.push(id);
-  g.choice = null;
+  h.boons.push(id);
+  h.choice = null;
   switch (id) {
     case 'apolaki':
       m.dmg *= 1.25;
@@ -574,10 +637,11 @@ export function advanceDialog(g: Game) {
 }
 
 // ---------------------------------------------------------------- update
-export function update(g: Game, input: Input, dt: number) {
+/** Advance the world by `dt`. `inputs[slot]` drives each hero; a missing input stands still. */
+export function update(g: Game, inputs: Input[], dt: number) {
   if (g.result) return;
-  if (g.dialog || g.choice) {
-    input.skill = input.dodge = false;
+  if (g.dialog) {
+    for (const input of inputs) input.skill = input.dodge = false;
     return;
   }
   g.time += dt;
@@ -586,13 +650,15 @@ export function update(g: Game, input: Input, dt: number) {
     g.banner.t -= dt;
     if (g.banner.t <= 0) g.banner = null;
   }
-  updateHero(g, input, dt);
+  for (const h of g.heroes) updateHero(g, h, inputs[h.slot] ?? NO_INPUT, dt);
+  updateRevives(g, dt);
   updateEnemies(g, dt);
   updateBullets(g, dt);
   updatePickups(g, dt);
   updateShore(g, dt);
   if (g.npc) {
-    g.npc.talking = dist(g.hero.x, g.hero.y, g.npc.x, g.npc.y) < 36;
+    const npc = g.npc;
+    npc.talking = g.heroes.some((h) => dist(h.x, h.y, npc.x, npc.y) < 36);
     if (g.npc.talking) g.npc.line = HALIYA_LINES[Math.floor(g.time / 4) % HALIYA_LINES.length];
   }
   for (const t of g.texts) {
@@ -610,22 +676,61 @@ export function update(g: Game, input: Input, dt: number) {
       sfx(g, 'victory');
     } else {
       g.boat = { ...DOCK };
-      g.shrine = { x: CENTER.x, y: CENTER.y - TILE, used: false };
+      g.shrine = { x: CENTER.x, y: CENTER.y - TILE };
       g.banner = { text: 'THE ISLAND IS SAFE', sub: 'Visit the dambana, then sail on.', t: 2 };
     }
   }
-  if (g.shrine && !g.shrine.used && dist(g.hero.x, g.hero.y, g.shrine.x, g.shrine.y) < 20) {
-    g.shrine.used = true;
-    const opts = boonOptions(g);
-    if (opts.length) g.choice = opts;
+  // every hero gets their own blessing at the dambana
+  const shrine = g.shrine;
+  for (const h of standing(g)) {
+    if (shrine && !h.shrineUsed && dist(h.x, h.y, shrine.x, shrine.y) < 20) {
+      h.shrineUsed = true;
+      const opts = boonOptions(h);
+      if (opts.length) h.choice = opts;
+    }
   }
-  if (g.boat && dist(g.hero.x, g.hero.y, g.boat.x, g.boat.y) < 10) {
+  // anyone can launch the balangay once nobody is still choosing a blessing
+  const boat = g.boat;
+  if (boat && !g.heroes.some((h) => h.choice) && standing(g).some((h) => dist(h.x, h.y, boat.x, boat.y) < 10)) {
     enterRoom(g, g.stage + 1);
   }
 }
 
-function nearestTarget(g: Game) {
-  const h = g.hero;
+/** A downed hero gets back up after a teammate stays beside them for a moment. */
+function updateRevives(g: Game, dt: number) {
+  for (const h of g.heroes) {
+    if (!h.down || h.gone) continue;
+    const helped = g.heroes.some((o) => !o.down && dist(o.x, o.y, h.x, h.y) < REVIVE_RANGE);
+    h.revive = helped ? h.revive + dt : Math.max(0, h.revive - dt * 0.5);
+    if (h.revive >= REVIVE_TIME) {
+      h.down = false;
+      h.revive = 0;
+      h.hp = Math.min(h.maxHp, 2);
+      h.invuln = 1.5;
+      addText(g, h.x, h.y - 16, 'BANGON!', '#ffe882');
+      sfx(g, 'heal');
+    }
+  }
+}
+
+/** A player's phone dropped out: their hero leaves the field for good. */
+export function playerLeft(g: Game, slot: number) {
+  const h = g.heroes[slot];
+  if (!h || h.gone) return;
+  h.gone = true;
+  h.down = true;
+  h.hp = 0;
+  h.choice = null;
+  addText(g, h.x, h.y - 16, `${h.def.name.toUpperCase()} LEFT`, '#b2a8c4');
+  if (standing(g).length === 0) g.result = 'dead';
+}
+
+/** Whether a hero is shown the blessing cards right now. */
+export function choosing(h: Hero) {
+  return !!h.choice && !h.down;
+}
+
+function nearestTarget(g: Game, h: Hero) {
   let best: Enemy | null = null;
   let bd = 190;
   for (const e of g.enemies) {
@@ -647,13 +752,12 @@ function angleDiff(a: number, b: number) {
 }
 
 /** Melee strike: hits creatures in an arc and cuts enemy shots out of the air. */
-function slash(g: Game, aim: number, reach: number, arc: number, dmg: number) {
-  const h = g.hero;
+function slash(g: Game, h: Hero, aim: number, reach: number, arc: number, dmg: number) {
   const cy = h.y + 3;
   for (const e of g.enemies) {
     if (e.spawn > 0 || e.hp <= 0) continue;
     const d = dist(h.x, cy, e.x, e.y);
-    if (d < reach + ENEMIES[e.type].radius && angleDiff(Math.atan2(e.y - cy, e.x - h.x), aim) < arc) damageEnemy(g, e, dmg);
+    if (d < reach + ENEMIES[e.type].radius && angleDiff(Math.atan2(e.y - cy, e.x - h.x), aim) < arc) damageEnemy(g, e, dmg, h);
   }
   for (const b of g.bullets) {
     if (b.fromHero) continue;
@@ -664,9 +768,14 @@ function slash(g: Game, aim: number, reach: number, arc: number, dmg: number) {
   }
 }
 
-function updateHero(g: Game, input: Input, dt: number) {
-  const h = g.hero;
+function updateHero(g: Game, h: Hero, input: Input, dt: number) {
   const m = h.mods;
+  if (h.down || h.choice) {
+    // the fallen wait for help; a player at the dambana is busy choosing
+    h.moving = false;
+    input.skill = input.dodge = false;
+    return;
+  }
   h.invuln = Math.max(0, h.invuln - dt);
   h.atkCd = Math.max(0, h.atkCd - dt);
   h.dodgeCd = Math.max(0, h.dodgeCd - dt);
@@ -715,41 +824,40 @@ function updateHero(g: Game, input: Input, dt: number) {
   h.moving = mag > 0.15 || h.dash > 0;
   if (h.moving) h.walk += dt;
 
-  const target = nearestTarget(g);
+  const target = nearestTarget(g, h);
   if (target) h.aim = Math.atan2(target.y - h.y, target.x - h.x);
   else if (mag > 0.15) h.aim = Math.atan2(my, mx);
   h.facing = Math.cos(h.aim) < 0 ? -1 : 1;
 
   if (input.skill) {
     input.skill = false;
-    if (h.light >= LIGHT_MAX) castSkill(g, mx, my);
+    if (h.light >= LIGHT_MAX) castSkill(g, h);
   }
 
   const w = WEAPONS[h.def.weapon];
   if (input.attack && h.atkCd <= 0) {
     if (w.melee) {
-      slash(g, h.aim, w.radius * m.reach, (75 * Math.PI) / 180, w.damage);
+      slash(g, h, h.aim, w.radius * m.reach, (75 * Math.PI) / 180, w.damage);
       h.swing = 0.14;
       h.swingAim = h.aim;
       sfx(g, 'slash');
     } else {
       const gx = h.x + Math.cos(h.aim) * 9;
       const gy = h.y + 3 + Math.sin(h.aim) * 9;
-      shoot(g, gx, gy, h.aim + rand(-w.spread, w.spread), w.speed, w.damage, true, w.sprite!, w.radius, w.pierce || m.pierce, w.poison);
+      shoot(g, gx, gy, h.aim + rand(-w.spread, w.spread), w.speed, w.damage, true, w.sprite!, w.radius, w.pierce || m.pierce, w.poison).owner = h.slot;
       sfx(g, w.sprite === 'shot_arrow' ? 'bow' : w.sprite === 'shot_spirit' ? 'orb' : 'dart');
     }
     h.atkCd = w.rate * m.rate;
   }
 }
 
-function castSkill(g: Game, mx: number, my: number) {
-  const h = g.hero;
+function castSkill(g: Game, h: Hero) {
   h.light = 0;
   h.skillHits = BOSS_SKILL_HITS;
   sfx(g, 'skill');
   switch (h.def.id) {
     case 'kidlat':
-      slash(g, 0, 46 * h.mods.reach, Math.PI + 0.01, 14);
+      slash(g, h, 0, 46 * h.mods.reach, Math.PI + 0.01, 14);
       h.spin = 0.35;
       h.invuln = Math.max(h.invuln, 0.4);
       g.shake = 0.2;
@@ -758,12 +866,19 @@ function castSkill(g: Game, mx: number, my: number) {
     case 'liksi':
       for (let i = 0; i < 24; i++) {
         const a = (i / 24) * Math.PI * 2;
-        shoot(g, h.x, h.y + 2, a, 260, 4, true, 'shot_arrow', 2.5, true).skill = true;
-        shoot(g, h.x, h.y + 2, a + Math.PI / 24, 200, 4, true, 'shot_arrow', 2.5, true).skill = true;
+        for (const [off, speed] of [[0, 260], [Math.PI / 24, 200]]) {
+          const b = shoot(g, h.x, h.y + 2, a + off, speed, 4, true, 'shot_arrow', 2.5, true);
+          b.skill = true;
+          b.owner = h.slot;
+        }
       }
       break;
     case 'mayumi':
-      for (let i = 0; i < 16; i++) shoot(g, h.x, h.y + 2, (i / 16) * Math.PI * 2, 150, 7, true, 'shot_spirit', 4, true).skill = true;
+      for (let i = 0; i < 16; i++) {
+        const b = shoot(g, h.x, h.y + 2, (i / 16) * Math.PI * 2, 150, 7, true, 'shot_spirit', 4, true);
+        b.skill = true;
+        b.owner = h.slot;
+      }
       g.shake = 0.15;
       break;
     case 'amihan':
@@ -775,13 +890,13 @@ function castSkill(g: Game, mx: number, my: number) {
 }
 
 // ---------------------------------------------------------------- creatures
-/** BFS distance (in tiles) from the hero's tile to every walkable tile. */
-function flowField(g: Game) {
+/** BFS distance (in tiles) from a hero's tile to every walkable tile. */
+function flowField(g: Game, h: Hero) {
   const H = g.grid.length;
   const W = g.grid[0].length;
   const field = new Array<number>(W * H).fill(Infinity);
-  const sx = Math.floor(g.hero.x / TILE);
-  const sy = Math.floor((g.hero.y + 3) / TILE);
+  const sx = Math.floor(h.x / TILE);
+  const sy = Math.floor((h.y + 3) / TILE);
   if (g.grid[sy]?.[sx] !== FLOOR) return field;
   const queue = [sy * W + sx];
   field[queue[0]] = 0;
@@ -803,8 +918,8 @@ function flowField(g: Game) {
 }
 
 /** Walk straight at the hero when in sight, otherwise down the flow field. */
-function chaseDir(g: Game, e: Enemy, field: number[], ux: number, uy: number): [number, number] {
-  if (lineOfSight(g, e.x, e.y + 3, g.hero.x, g.hero.y + 3)) return [ux, uy];
+function chaseDir(g: Game, e: Enemy, h: Hero, field: number[], ux: number, uy: number): [number, number] {
+  if (lineOfSight(g, e.x, e.y + 3, h.x, h.y + 3)) return [ux, uy];
   const W = g.grid[0].length;
   const tx = Math.floor(e.x / TILE);
   const ty = Math.floor((e.y + 3) / TILE);
@@ -827,8 +942,13 @@ function chaseDir(g: Game, e: Enemy, field: number[], ux: number, uy: number): [
 }
 
 function updateEnemies(g: Game, dt: number) {
-  const h = g.hero;
-  const field = flowField(g);
+  // each creature hunts the closest hero still standing
+  const fields = new Map<number, number[]>();
+  const fieldFor = (h: Hero) => {
+    let f = fields.get(h.slot);
+    if (!f) fields.set(h.slot, (f = flowField(g, h)));
+    return f;
+  };
   for (const e of g.enemies) {
     e.flash = Math.max(0, e.flash - dt);
     if (e.spawn > 0) {
@@ -851,10 +971,11 @@ function updateEnemies(g: Game, dt: number) {
     e.t += dt;
     e.cd -= dt;
     const def = ENEMIES[e.type];
+    const h = nearestHero(g, e.x, e.y);
     const dx = h.x - e.x;
     const dy = h.y - e.y;
     const d = Math.hypot(dx, dy) || 1;
-    const [ux, uy] = chaseDir(g, e, field, dx / d, dy / d);
+    const [ux, uy] = chaseDir(g, e, h, fieldFor(h), dx / d, dy / d);
     e.facing = dx < 0 ? -1 : 1;
     const hw = def.radius - 1;
     const aim = Math.atan2(dy, dx);
@@ -890,7 +1011,7 @@ function updateEnemies(g: Game, dt: number) {
         break;
       }
     }
-    if (d < def.radius + 5) hurtHero(g, def.contact);
+    for (const o of g.heroes) if (dist(o.x, o.y, e.x, e.y) < def.radius + 5) hurtHero(g, o, def.contact);
   }
   g.enemies = g.enemies.filter(present);
 }
@@ -986,7 +1107,7 @@ function setMode(b: Boss, mode: BossMode) {
 /** Plot a swim along the coast to a new spot near (not on top of) the hero. */
 function planSwim(g: Game, e: Enemy, b: Boss) {
   const ring = coastRing(g);
-  const h = g.hero;
+  const h = nearestHero(g, e.x, e.y);
   const from = nearestRing(ring, e.x, e.y);
   const good = ring
     .map((p, i) => ({ p, i }))
@@ -1007,7 +1128,7 @@ function planSwim(g: Game, e: Enemy, b: Boss) {
 }
 
 function startRoar(g: Game, e: Enemy, b: Boss) {
-  const h = g.hero;
+  const h = nearestHero(g, e.x, e.y);
   b.move = pick(MOVES[b.phase].filter((m) => m !== b.move));
   if (b.move === 'summon' && g.enemies.length > (b.phase === 3 ? 5 : 3)) b.move = 'fan';
   setMode(b, 'roar');
@@ -1072,7 +1193,7 @@ function fireMove(g: Game, e: Enemy, b: Boss) {
 }
 
 function updateBoss(g: Game, e: Enemy, b: Boss, dt: number) {
-  const h = g.hero;
+  const h = nearestHero(g, e.x, e.y);
   const first = b.t === 0;
   b.t += dt;
   e.t += dt;
@@ -1196,7 +1317,9 @@ function updateBoss(g: Game, e: Enemy, b: Boss, dt: number) {
     if (b.trail.length > 48) b.trail.pop();
   }
 
-  if (bossBites(b) && dist(h.x, h.y, e.x, e.y) < ENEMIES.bakunawa.radius + 5) hurtHero(g, ENEMIES.bakunawa.contact);
+  if (bossBites(b)) {
+    for (const o of g.heroes) if (dist(o.x, o.y, e.x, e.y) < ENEMIES.bakunawa.radius + 5) hurtHero(g, o, ENEMIES.bakunawa.contact);
+  }
 }
 
 function ringGong(g: Game, gong: Gong) {
@@ -1256,7 +1379,6 @@ function updateShore(g: Game, dt: number) {
 }
 
 function updateBullets(g: Game, dt: number) {
-  const h = g.hero;
   for (const b of g.bullets) {
     b.x += b.vx * dt;
     b.y += b.vy * dt;
@@ -1266,15 +1388,16 @@ function updateBullets(g: Game, dt: number) {
       continue;
     }
     if (b.fromHero) {
+      const h = b.owner === undefined ? undefined : g.heroes[b.owner];
       for (const e of g.enemies) {
         if (e.spawn > 0 || e.hp <= 0 || b.hit?.has(e.id) || (e.boss && bossHidden(e.boss))) continue;
         if (dist(b.x, b.y, e.x, e.y) < ENEMIES[e.type].radius + b.r) {
           // a point-blank skill burst would land every shot on the serpent's head at once
-          if (e.boss && b.skill) {
+          if (e.boss && b.skill && h) {
             if (h.skillHits <= 0) continue;
             h.skillHits--;
           }
-          damageEnemy(g, e, b.dmg);
+          damageEnemy(g, e, b.dmg, h);
           if (b.poison) {
             e.poison = b.poison;
             if (e.poisonTick <= 0) e.poisonTick = 0.5;
@@ -1287,9 +1410,13 @@ function updateBullets(g: Game, dt: number) {
         }
       }
       for (const gong of g.gongs) if (b.life > 0 && dist(b.x, b.y, gong.x, gong.y) < 8 + b.r) ringGong(g, gong);
-    } else if (dist(b.x, b.y, h.x, h.y + 2) < b.r + 4) {
-      b.life = 0;
-      hurtHero(g, b.dmg);
+    } else {
+      for (const h of g.heroes) {
+        if (h.down || dist(b.x, b.y, h.x, h.y + 2) >= b.r + 4) continue;
+        b.life = 0;
+        hurtHero(g, h, b.dmg);
+        break;
+      }
     }
   }
   g.bullets = g.bullets.filter((b) => b.life > 0);
@@ -1297,10 +1424,10 @@ function updateBullets(g: Game, dt: number) {
 }
 
 function updatePickups(g: Game, dt: number) {
-  const h = g.hero;
   const keep: Pickup[] = [];
   for (const p of g.pickups) {
     p.t += dt;
+    const h = nearestHero(g, p.x, p.y);
     const d = dist(h.x, h.y, p.x, p.y);
     if ((p.kind === 'coin' || p.kind === 'energy_orb') && d < 44) {
       p.x += ((h.x - p.x) / d) * 120 * dt;

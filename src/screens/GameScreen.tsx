@@ -2,8 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { GestureResponderEvent, Image, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { IMG, ImgKey } from '../assets';
 import { initAudio, isMuted, playMusic, playSound, setMuted } from '../audio';
-import { BOONS, BOSS_NAME, BOSS_PHASES, ENEMIES, HeroId, LIGHT_MAX, WEAPONS } from '../game/data';
-import { advanceDialog, Boss, bossSink, chooseBoon, Enemy, Game, Input, isWater, Mark, newGame, ROOM_H, ROOM_W, stageLabel, update } from '../game/engine';
+import { BoonId, BOONS, BOSS_NAME, BOSS_PHASES, ENEMIES, HeroId, LIGHT_MAX, WEAPONS } from '../game/data';
+import { advanceDialog, Boss, bossSink, chooseBoon, Enemy, Game, Hero, Input, isWater, Mark, newGame, playerLeft, REVIVE_TIME, ROOM_H, ROOM_W, SoundId, stageLabel, update } from '../game/engine';
+import type { Link } from '../net/link';
+import { TICK_MS } from '../net/protocol';
+import { decodeGame, encodeGame } from '../net/snapshot';
 import { BaybayinText, COLORS, Panel, PixelButton, PixelText, Sprite } from '../ui';
 import { RunStats } from './ResultScreen';
 
@@ -25,10 +28,40 @@ function Pips({ value, max, full, empty }: { value: number; max: number; full: I
   );
 }
 
-export default function GameScreen({ heroId, onEnd, onQuit }: { heroId: HeroId; onEnd: (s: RunStats) => void; onQuit: () => void }) {
+/**
+ * One run. Solo, or co-op: the host phone (`link.role === 'host'`) simulates and streams the world,
+ * a joining phone (`'client'`) only draws what the host sends and sends back its controls.
+ */
+/** A teammate's portrait and health under the HUD. */
+function Teammate({ p }: { p: Hero }) {
+  return (
+    <View style={[styles.mate, { opacity: p.gone ? 0.35 : 1 }]}>
+      <Image source={IMG[`portraits_${p.def.id}` as ImgKey]} fadeDuration={0} style={[styles.matePortrait, { borderColor: p.def.color }]} />
+      <PixelText size={7} color={p.down ? '#ff8a7a' : COLORS.text}>
+        {p.gone ? 'LEFT' : p.down ? 'DOWN' : `${p.hp}/${p.maxHp}`}
+      </PixelText>
+    </View>
+  );
+}
+
+export default function GameScreen({
+  heroes,
+  slot = 0,
+  link,
+  onEnd,
+  onQuit,
+}: {
+  heroes: HeroId[];
+  slot?: number;
+  link?: Link;
+  onEnd: (s: RunStats) => void;
+  onQuit: () => void;
+}) {
   const { width: W, height: H } = useWindowDimensions();
   const gameRef = useRef<Game>(null as unknown as Game);
-  if (!gameRef.current) gameRef.current = newGame(heroId);
+  if (!gameRef.current) gameRef.current = newGame(heroes);
+  const coop = !!link;
+  const [lost, setLost] = useState<string | null>(null);
   const input = useRef<Input>({ mx: 0, my: 0, attack: false, skill: false, dodge: false }).current;
   const keys = useRef({ mx: 0, my: 0, attack: false }).current;
   const touches = useRef(new Map<number, Control>()).current;
@@ -62,37 +95,78 @@ export default function GameScreen({ heroId, onEnd, onQuit }: { heroId: HeroId; 
     initAudio();
     let raf = 0;
     let last = Date.now();
+    let lastNet = 0;
+    let outbox: SoundId[] = []; // sounds the joiners have not heard yet
+    if (link?.role === 'host') {
+      link.bind({
+        onChoose: (who, id) => chooseBoon(gameRef.current, who, id),
+        onAdvance: () => advanceDialog(gameRef.current),
+        onLeft: (who) => playerLeft(gameRef.current, who),
+      });
+    } else if (link?.role === 'client') {
+      link.bind({
+        onState: (json) => {
+          const next = decodeGame(json);
+          for (const id of next.sounds) playSound(id);
+          next.sounds = [];
+          gameRef.current = next;
+        },
+        onClose: (reason) => {
+          if (!endRef.current.done) setLost(reason);
+        },
+      });
+    }
     const loop = () => {
       const now = Date.now();
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       const g = gameRef.current;
-      if (!pausedRef.current) {
-        const frameInput = { ...input, mx: input.mx + keys.mx, my: input.my + keys.my, attack: input.attack || keys.attack };
-        update(g, frameInput, dt);
+      const frameInput = { ...input, mx: input.mx + keys.mx, my: input.my + keys.my, attack: input.attack || keys.attack };
+      if (link?.role === 'client') {
+        link.input(frameInput);
+        input.skill = input.dodge = false;
+        if (now - lastNet >= TICK_MS) {
+          lastNet = now;
+          link.flush();
+        }
+      } else if (!pausedRef.current || coop) {
+        // the world only stops for a pause when nobody else is playing
+        const inputs = link?.role === 'host' ? link.takeInputs() : [];
+        inputs[slot] = frameInput;
+        update(g, inputs, dt);
         input.skill = frameInput.skill;
         input.dodge = frameInput.dodge;
         for (const id of g.sounds) playSound(id);
-        g.sounds.length = 0;
-        // the islands' tune, the war drums while the Bakunawa is up, silence once the run is decided
-        const serpent = g.enemies.some((e) => e.boss && e.hp > 0);
-        playMusic(g.result ? null : g.room === 'shore' ? (serpent ? 'bakunawa' : null) : 'islands');
-        if (g.result && !endRef.current.done) {
-          endRef.current.done = true;
-          setTimeout(
-            () =>
-              endRef.current.onEnd({
-                hero: heroId,
-                victory: g.result === 'victory',
-                stage: stageLabel(g),
-                kills: g.kills,
-                coins: g.coins,
-                time: g.time,
-                boons: [...g.boons],
-              }),
-            g.result === 'victory' ? 1200 : 900,
-          );
+        if (link?.role === 'host') {
+          outbox.push(...g.sounds);
+          if (now - lastNet >= TICK_MS) {
+            lastNet = now;
+            link.broadcast({ t: 'state', g: encodeGame(g, outbox) });
+            outbox = [];
+          }
         }
+        g.sounds.length = 0;
+      }
+      // the islands' tune, the war drums while the Bakunawa is up, silence once the run is decided
+      const serpent = g.enemies.some((e) => e.boss && e.hp > 0);
+      playMusic(g.result ? null : g.room === 'shore' ? (serpent ? 'bakunawa' : null) : 'islands');
+      if (g.result && !endRef.current.done) {
+        endRef.current.done = true;
+        const me = g.heroes[slot] ?? g.heroes[0];
+        setTimeout(
+          () =>
+            endRef.current.onEnd({
+              hero: me.def.id,
+              victory: g.result === 'victory',
+              stage: stageLabel(g),
+              kills: g.kills,
+              coins: g.coins,
+              time: g.time,
+              boons: [...me.boons],
+              coop,
+            }),
+          g.result === 'victory' ? 1200 : 900,
+        );
       }
       setFrame((f) => (f + 1) % 1000000);
       raf = requestAnimationFrame(loop);
@@ -101,8 +175,20 @@ export default function GameScreen({ heroId, onEnd, onQuit }: { heroId: HeroId; 
     return () => {
       cancelAnimationFrame(raf);
       playMusic(null);
+      link?.close();
     };
   }, []);
+
+  /** Dialogue and blessings go to the host when this phone is only a joiner. */
+  const advance = () => {
+    if (link?.role === 'client') link.advance();
+    else advanceDialog(gameRef.current);
+  };
+  const choose = (id: BoonId) => {
+    if (link?.role === 'client') link.choose(id);
+    else chooseBoon(gameRef.current, slot, id);
+  };
+  const me = () => gameRef.current.heroes[slot] ?? gameRef.current.heroes[0];
 
   // ------------------------------------------------------------ keyboard (web build)
   useEffect(() => {
@@ -118,13 +204,14 @@ export default function GameScreen({ heroId, onEnd, onQuit }: { heroId: HeroId; 
       const g = gameRef.current;
       if (!down.has(k) && !pausedRef.current) {
         if (g.dialog && (k === ' ' || k === 'enter' || k === 'j')) {
-          advanceDialog(g);
+          advance();
           down.add(k);
           return;
         }
-        if (g.choice && ['1', '2', '3'].includes(k)) {
-          const id = g.choice[Number(k) - 1];
-          if (id) chooseBoon(g, id);
+        const offer = me().choice;
+        if (offer && ['1', '2', '3'].includes(k)) {
+          const id = offer[Number(k) - 1];
+          if (id) choose(id);
         }
         if (k === 'k') input.skill = true;
         if (k === 'shift' || k === 'l') input.dodge = true;
@@ -150,9 +237,9 @@ export default function GameScreen({ heroId, onEnd, onQuit }: { heroId: HeroId; 
 
   const onTouchStart = (e: GestureResponderEvent) => {
     const g = gameRef.current;
-    if (pausedRef.current || g.choice) return;
+    if (pausedRef.current || me().choice) return;
     if (g.dialog) {
-      advanceDialog(g);
+      advance();
       return;
     }
     for (const t of e.nativeEvent.changedTouches) {
@@ -208,7 +295,7 @@ export default function GameScreen({ heroId, onEnd, onQuit }: { heroId: HeroId; 
 
   // ------------------------------------------------------------ render
   const g = gameRef.current;
-  const h = g.hero;
+  const h = g.heroes[slot] ?? g.heroes[0];
   const s = Math.min(W / ROOM_W, H / ROOM_H);
   const shake = g.shake > 0 ? (Math.random() - 0.5) * 6 * g.shake * s : 0;
   const ox = (W - ROOM_W * s) / 2 + shake;
@@ -233,31 +320,47 @@ export default function GameScreen({ heroId, onEnd, onQuit }: { heroId: HeroId; 
   );
 
   const layers: { y: number; node: React.ReactNode[] }[] = [];
-  const weapon = WEAPONS[h.def.weapon];
-
-  // hero, weapon and blade effects
-  {
-    const frame = h.moving ? Math.floor(h.walk * 8) % 2 : 0;
-    const blink = h.invuln > 0 && h.dash <= 0 && Math.floor(g.time * 20) % 2 === 0;
-    const deg = (h.aim * 180) / Math.PI;
-    const reach = weapon.melee ? 7 : 5;
-    const wx = h.x + Math.cos(h.aim) * reach;
-    const wy = h.y + 3 + Math.sin(h.aim) * reach;
-    const nodes: React.ReactNode[] = [
-      shadow(h.x, h.y + 8, 10, 'hs'),
-      sprite(`heroes_${h.def.id}_${frame}`, h.x, h.y, 16, { transform: [{ scaleX: h.facing }], opacity: blink ? 0.35 : h.dash > 0 ? 0.55 : 1 }, 'hero'),
-      sprite(`weapons_${weapon.id}`, wx, wy, 14, { transform: [{ rotate: `${deg}deg` }, { scaleY: h.facing }] }, 'weapon'),
-    ];
-    if (h.swing > 0) {
-      const sa = (h.swingAim * 180) / Math.PI;
-      nodes.push(sprite('fx_slash_0', h.x + Math.cos(h.swingAim) * 8, h.y + 3 + Math.sin(h.swingAim) * 8, 34, { transform: [{ rotate: `${sa}deg` }], opacity: Math.min(1, h.swing * 10) }, 'slash'));
-    }
-    if (h.spin > 0) {
-      for (let i = 0; i < 4; i++) {
-        nodes.push(sprite('fx_slash_1', h.x, h.y + 3, 70, { transform: [{ rotate: `${g.time * 1400 + i * 90}deg` }] }, `spin${i}`));
+  // heroes, their weapons and blade effects; teammates wear their player number
+  for (const p of g.heroes) {
+    if (p.gone) continue;
+    const k = `h${p.slot}`;
+    const weapon = WEAPONS[p.def.weapon];
+    const frame = p.moving ? Math.floor(p.walk * 8) % 2 : 0;
+    const blink = p.invuln > 0 && p.dash <= 0 && Math.floor(g.time * 20) % 2 === 0;
+    const nodes: React.ReactNode[] = [shadow(p.x, p.y + 8, 10, `${k}s`)];
+    if (p.down) {
+      // fallen: lying on the sand, a ring fills while a teammate helps them up
+      nodes.push(sprite(`heroes_${p.def.id}_0`, p.x, p.y + 4, 16, { transform: [{ rotate: '90deg' }], opacity: 0.6 }, `${k}b`));
+      nodes.push(
+        <View key={`${k}r`} style={{ position: 'absolute', left: (p.x - 9) * s, top: (p.y - 14) * s, width: 18 * s, height: 3 * s, backgroundColor: 'rgba(8,18,24,0.8)' }}>
+          <View style={{ width: `${(p.revive / REVIVE_TIME) * 100}%`, height: '100%', backgroundColor: COLORS.gold }} />
+        </View>,
+      );
+    } else {
+      const deg = (p.aim * 180) / Math.PI;
+      const reach = weapon.melee ? 7 : 5;
+      nodes.push(
+        sprite(`heroes_${p.def.id}_${frame}`, p.x, p.y, 16, { transform: [{ scaleX: p.facing }], opacity: blink ? 0.35 : p.dash > 0 ? 0.55 : 1 }, `${k}b`),
+        sprite(`weapons_${weapon.id}`, p.x + Math.cos(p.aim) * reach, p.y + 3 + Math.sin(p.aim) * reach, 14, { transform: [{ rotate: `${deg}deg` }, { scaleY: p.facing }] }, `${k}w`),
+      );
+      if (p.swing > 0) {
+        const sa = (p.swingAim * 180) / Math.PI;
+        nodes.push(sprite('fx_slash_0', p.x + Math.cos(p.swingAim) * 8, p.y + 3 + Math.sin(p.swingAim) * 8, 34, { transform: [{ rotate: `${sa}deg` }], opacity: Math.min(1, p.swing * 10) }, `${k}sl`));
+      }
+      if (p.spin > 0) {
+        for (let i = 0; i < 4; i++) {
+          nodes.push(sprite('fx_slash_1', p.x, p.y + 3, 70, { transform: [{ rotate: `${g.time * 1400 + i * 90}deg` }] }, `${k}sp${i}`));
+        }
       }
     }
-    layers.push({ y: h.y, node: nodes });
+    if (g.heroes.length > 1) {
+      nodes.push(
+        <PixelText key={`${k}n`} size={Math.max(6, 2.6 * s)} color={p.def.color} style={{ position: 'absolute', left: p.x * s - 20, width: 40, textAlign: 'center', top: (p.y - 15) * s - 8 }}>
+          {p.slot === slot ? 'IKAW' : `P${p.slot + 1}`}
+        </PixelText>,
+      );
+    }
+    layers.push({ y: p.y, node: nodes });
   }
 
   /** The Bakunawa: coils and tail along its wake in the sea, then the head, its reach when it bites, and its daze. */
@@ -351,7 +454,7 @@ export default function GameScreen({ heroId, onEnd, onQuit }: { heroId: HeroId; 
   }
 
   if (g.shrine) {
-    const glow = g.shrine.used ? 0 : 0.35 + 0.25 * Math.sin(g.time * 4);
+    const glow = h.shrineUsed ? 0 : 0.35 + 0.25 * Math.sin(g.time * 4);
     layers.push({
       y: g.shrine.y,
       node: [
@@ -359,7 +462,7 @@ export default function GameScreen({ heroId, onEnd, onQuit }: { heroId: HeroId; 
           key="shrineGlow"
           style={{ position: 'absolute', left: (g.shrine.x - 14) * s, top: (g.shrine.y - 6) * s, width: 28 * s, height: 20 * s, borderRadius: 14 * s, backgroundColor: `rgba(255,220,130,${glow})` }}
         />,
-        sprite('deco_dambana', g.shrine.x, g.shrine.y, 16, g.shrine.used ? { opacity: 0.7 } : undefined, 'shrine'),
+        sprite('deco_dambana', g.shrine.x, g.shrine.y, 16, h.shrineUsed ? { opacity: 0.7 } : undefined, 'shrine'),
       ],
     });
   }
@@ -450,13 +553,16 @@ export default function GameScreen({ heroId, onEnd, onQuit }: { heroId: HeroId; 
               <View style={[styles.lampFill, { width: `${lightFrac * 100}%`, backgroundColor: ready ? COLORS.gold : COLORS.light }]} />
             </View>
           </View>
-          {g.boons.length > 0 && (
+          {h.boons.length > 0 && (
             <View style={styles.pips}>
-              {g.boons.map((b) => (
+              {h.boons.map((b) => (
                 <Sprite key={b} name={`ui_boon_${b}` as ImgKey} size={16} />
               ))}
             </View>
           )}
+          {g.heroes.filter((p) => p.slot !== h.slot).map((p) => (
+            <Teammate key={p.slot} p={p} />
+          ))}
         </View>
       </View>
       <View style={styles.topRight} pointerEvents="none">
@@ -517,7 +623,7 @@ export default function GameScreen({ heroId, onEnd, onQuit }: { heroId: HeroId; 
       </View>
 
       {/* the dambana: choose a blessing */}
-      {g.choice && (
+      {h.choice && (
         <View style={styles.overlay}>
           <BaybayinText size={20} color={COLORS.light}>ᜇᜋ᜔ᜊᜈ</BaybayinText>
           <PixelText size={14} color={COLORS.gold}>
@@ -527,10 +633,10 @@ export default function GameScreen({ heroId, onEnd, onQuit }: { heroId: HeroId; 
             An old god answers your offering. Choose one blessing.
           </PixelText>
           <View style={styles.cards}>
-            {g.choice.map((id, i) => {
+            {h.choice.map((id, i) => {
               const b = BOONS[id];
               return (
-                <Pressable key={id} onPress={() => chooseBoon(g, id)} style={({ pressed }) => [styles.card, pressed && { borderColor: COLORS.gold }]}>
+                <Pressable key={id} onPress={() => choose(id)} style={({ pressed }) => [styles.card, pressed && { borderColor: COLORS.gold }]}>
                   <Sprite name={`ui_boon_${id}` as ImgKey} size={48} />
                   <PixelText size={11} color={COLORS.gold} style={{ marginTop: 6 }}>
                     {b.deity}
@@ -553,6 +659,41 @@ export default function GameScreen({ heroId, onEnd, onQuit }: { heroId: HeroId; 
               );
             })}
           </View>
+        </View>
+      )}
+
+      {coop && !h.choice && g.boat && g.heroes.some((p) => p.choice) && (
+        <View pointerEvents="none" style={[styles.banner, { top: H * 0.7 }]}>
+          <PixelText size={8} color={COLORS.dim}>
+            Waiting at the dambana for your crew to choose…
+          </PixelText>
+        </View>
+      )}
+
+      {h.down && !g.result && (
+        <View pointerEvents="none" style={[styles.banner, { top: H * 0.62 }]}>
+          <PixelText size={12} color="#ff8a7a">
+            {h.gone ? 'YOU LEFT THE GAME' : 'YOU ARE DOWN'}
+          </PixelText>
+          {!h.gone && (
+            <PixelText size={8} color={COLORS.text}>
+              A teammate standing beside you will lift you up.
+            </PixelText>
+          )}
+        </View>
+      )}
+
+      {lost && (
+        <View style={styles.overlay}>
+          <Panel style={{ alignItems: 'center', padding: 24, maxWidth: 420 }}>
+            <PixelText size={14} color={COLORS.gold} style={{ marginBottom: 8 }}>
+              THE TIDE PARTED US
+            </PixelText>
+            <PixelText size={8} style={{ marginBottom: 16, textAlign: 'center' }}>
+              {lost}
+            </PixelText>
+            <PixelButton label="RETURN TO TONDO" onPress={onQuit} style={{ width: 220 }} />
+          </Panel>
         </View>
       )}
 
@@ -586,6 +727,11 @@ export default function GameScreen({ heroId, onEnd, onQuit }: { heroId: HeroId; 
             <PixelText size={16} color={COLORS.gold} style={{ marginBottom: 18 }}>
               PAUSED
             </PixelText>
+            {coop && (
+              <PixelText size={7} color={COLORS.dim} style={{ marginTop: -10, marginBottom: 12 }}>
+                The others are still fighting.
+              </PixelText>
+            )}
             <PixelButton label="RESUME" onPress={() => setPause(false)} style={{ marginBottom: 10, width: 200 }} />
             <PixelButton
               label={muted ? 'SOUND: OFF' : 'SOUND: ON'}
@@ -596,7 +742,7 @@ export default function GameScreen({ heroId, onEnd, onQuit }: { heroId: HeroId; 
               color="#2c5a60"
               style={{ marginBottom: 10, width: 200 }}
             />
-            <PixelButton label="RETURN TO TONDO" onPress={onQuit} color="#5a4a78" style={{ width: 200 }} />
+            <PixelButton label={coop ? 'LEAVE THE GAME' : 'RETURN TO TONDO'} onPress={onQuit} color="#5a4a78" style={{ width: 200 }} />
           </Panel>
         </View>
       )}
@@ -657,6 +803,8 @@ const styles = StyleSheet.create({
   medalFrame: { position: 'absolute', width: 56, height: 56 },
   medalPortrait: { position: 'absolute', left: 12, top: 10, width: 32, height: 32 },
   pips: { flexDirection: 'row', gap: 2 },
+  mate: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  matePortrait: { width: 18, height: 18, borderWidth: 1 },
   lamp: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   lampTrack: { width: 84, height: 8, backgroundColor: 'rgba(8,18,24,0.8)', borderWidth: 1, borderColor: '#7a5a2a' },
   lampFill: { position: 'absolute', left: 0, top: 0, bottom: 0 },

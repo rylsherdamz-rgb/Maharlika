@@ -6,6 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import { HeroId } from './src/game/data';
 import { ENDING, EPILOGUE, INTRO } from './src/game/story';
 import CodexScreen from './src/screens/CodexScreen';
+import CoopScreen, { CoopStart } from './src/screens/CoopScreen';
 import GameScreen from './src/screens/GameScreen';
 import ResultScreen, { RunStats } from './src/screens/ResultScreen';
 import SelectScreen from './src/screens/SelectScreen';
@@ -15,7 +16,8 @@ import TitleScreen from './src/screens/TitleScreen';
 type Screen =
   | { name: 'title' }
   | { name: 'select' }
-  | { name: 'game'; hero: HeroId; run: number }
+  | { name: 'game'; heroes: HeroId[]; slot: number; link?: CoopStart['link']; run: number }
+  | { name: 'coop'; hero: HeroId }
   | { name: 'result'; stats: RunStats }
   | { name: 'intro'; then: 'select' | 'title' }
   | { name: 'ending'; stats: RunStats }
@@ -29,7 +31,11 @@ export default function App() {
 
   const start = (hero: HeroId) => {
     setRun((r) => r + 1);
-    setScreen({ name: 'game', hero, run: run + 1 });
+    setScreen({ name: 'game', heroes: [hero], slot: 0, run: run + 1 });
+  };
+  const startCoop = ({ heroes, slot, link }: CoopStart) => {
+    setRun((r) => r + 1);
+    setScreen({ name: 'game', heroes, slot, link, run: run + 1 });
   };
 
   let content: React.ReactNode = null;
@@ -70,6 +76,7 @@ export default function App() {
           <SelectScreen
             onBack={() => setScreen({ name: 'title' })}
             onPick={start}
+            onCoop={(hero) => setScreen({ name: 'coop', hero })}
             onStory={(id) => setScreen({ name: 'codex', entry: id, back: { name: 'select' } })}
           />
         );
@@ -78,17 +85,22 @@ export default function App() {
         content = (
           <GameScreen
             key={screen.run}
-            heroId={screen.hero}
+            heroes={screen.heroes}
+            slot={screen.slot}
+            link={screen.link}
             onEnd={(stats) => setScreen(stats.victory ? { name: 'ending', stats } : { name: 'result', stats })}
             onQuit={() => setScreen({ name: 'title' })}
           />
         );
         break;
+      case 'coop':
+        content = <CoopScreen hero={screen.hero} onStart={startCoop} onBack={() => setScreen({ name: 'select' })} />;
+        break;
       case 'result':
         content = (
           <ResultScreen
             stats={screen.stats}
-            onRetry={() => start(screen.stats.hero)}
+            onRetry={() => (screen.stats.coop ? setScreen({ name: 'coop', hero: screen.stats.hero }) : start(screen.stats.hero))}
             onMenu={() => setScreen({ name: 'title' })}
           />
         );
