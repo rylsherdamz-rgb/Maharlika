@@ -20,8 +20,8 @@ export default function StoryScreen({
   const panel = panels[i];
   const full = panel.text.length;
 
+  // the text restarts from zero whenever `next` moves to a new panel
   useEffect(() => {
-    setShown(0);
     const start = Date.now();
     const id = setInterval(() => {
       const n = Math.floor(((Date.now() - start) / 1000) * CHARS_PER_SEC);
@@ -33,7 +33,10 @@ export default function StoryScreen({
 
   const next = () => {
     if (shown < full) setShown(full);
-    else if (i < panels.length - 1) setI(i + 1);
+    else if (i < panels.length - 1) {
+      setShown(0);
+      setI(i + 1);
+    }
     else onDone();
   };
 

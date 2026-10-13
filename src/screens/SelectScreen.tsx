@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Image, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { IMG, ImgKey } from '../assets';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ImgKey } from '../assets';
 import { HEROES, HeroId, WEAPONS } from '../game/data';
 import { COLORS, CoverImage, Panel, PixelButton, PixelText, Sprite, useTicker } from '../ui';
 
