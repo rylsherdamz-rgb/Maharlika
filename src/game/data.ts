@@ -1,7 +1,17 @@
-export type HeroId = 'kidlat' | 'liksi' | 'mayumi' | 'amihan';
-export type WeaponId = 'kampilan' | 'pana' | 'agimat' | 'sumpit';
-export type EnemyType = 'duwende' | 'manananggal' | 'tikbalang' | 'kapre' | 'bakunawa';
-export type BulletSprite = 'shot_arrow' | 'shot_spirit' | 'shot_dart' | 'shot_enemy';
+export type HeroId = 'kidlat' | 'liksi' | 'mayumi' | 'amihan' | 'banog' | 'alon';
+export type WeaponId = 'kampilan' | 'pana' | 'agimat' | 'sumpit' | 'sibat' | 'lantaka' | 'kris' | 'itak' | 'tirador';
+export type BossType = 'aswang' | 'mambabarang' | 'bungisngis' | 'oryol' | 'bakunawa';
+export type EnemyType = 'duwende' | 'manananggal' | 'tikbalang' | 'kapre' | 'sigbin' | 'santelmo' | 'tiyanak' | BossType;
+export type BulletSprite =
+  | 'shot_arrow'
+  | 'shot_spirit'
+  | 'shot_dart'
+  | 'shot_enemy'
+  | 'shot_ball'
+  | 'shot_pebble'
+  | 'shot_fire'
+  | 'shot_bug'
+  | 'shot_star';
 export type BoonId =
   | 'apolaki'
   | 'mayari'
@@ -23,8 +33,15 @@ export interface HeroDef {
   speed: number;
   weapon: WeaponId;
   skill: { name: string; desc: string };
+  /** The ultimate: a second power that charges slowly, from kills and damage. */
+  ult: { name: string; desc: string };
   color: string;
+  /** Heroes beyond the first four are earned in the campaign or bought at the tindahan. */
+  unlock?: { chapter: number; price: number };
 }
+
+/** The ultimate meter fills from kills (+8) and damage dealt; full at 100. */
+export const ULT_MAX = 100;
 
 /** Light (liwanag) fills as you deal damage and catch fireflies; a full lamp powers the skill. */
 export const LIGHT_MAX = 100;
@@ -41,6 +58,7 @@ export const HEROES: HeroDef[] = [
     speed: 76,
     weapon: 'kampilan',
     skill: { name: 'Bagyo', desc: 'Whirl the kampilan: strike all around and cut down shots' },
+    ult: { name: 'Kulog ng Mactan', desc: 'Lightning strikes every creature on the island and stuns it' },
     color: '#d63a30',
   },
   {
@@ -54,6 +72,7 @@ export const HEROES: HeroDef[] = [
     speed: 82,
     weapon: 'pana',
     skill: { name: 'Ulan ng Pana', desc: 'A storm of arrows in every direction' },
+    ult: { name: 'Ulan ng Bituin', desc: 'Star arrows rain on the nearest creatures for 3 seconds' },
     color: '#62b24a',
   },
   {
@@ -67,6 +86,7 @@ export const HEROES: HeroDef[] = [
     speed: 70,
     weapon: 'agimat',
     skill: { name: 'Anito Ring', desc: 'Release a ring of piercing spirit orbs' },
+    ult: { name: 'Anito', desc: 'A guardian spirit circles her for 8 seconds, firing at foes' },
     color: '#36a4a0',
   },
   {
@@ -80,7 +100,38 @@ export const HEROES: HeroDef[] = [
     speed: 74,
     weapon: 'sumpit',
     skill: { name: 'Tambal', desc: 'Heal 2 and restore every amulet' },
+    ult: { name: 'Hilom', desc: 'Heal the whole crew, lift the fallen and shield everyone briefly' },
     color: '#f08428',
+  },
+  {
+    id: 'banog',
+    name: 'Banog',
+    title: 'Bagani of Mindanao',
+    home: 'Lanao, Mindanao',
+    lore: 'Named for the great hawk. A bagani earns the red headcloth in battle.',
+    hp: 7,
+    armor: 6,
+    speed: 72,
+    weapon: 'sibat',
+    skill: { name: 'Kalasag', desc: 'Raise the shield: block every shot for 3 seconds' },
+    ult: { name: 'Dagit', desc: 'Dive like the hawk across the island, striking all in the path' },
+    color: '#b8323c',
+    unlock: { chapter: 2, price: 900 },
+  },
+  {
+    id: 'alon',
+    name: 'Alon',
+    title: 'Lantakero of Sulu',
+    home: 'Jolo, Sulu',
+    lore: 'Served the guns of a trading prau; reads the sea by its color.',
+    hp: 6,
+    armor: 4,
+    speed: 70,
+    weapon: 'lantaka',
+    skill: { name: 'Kanyon', desc: 'Fire a three-shot volley that bursts on impact' },
+    ult: { name: 'Bagyong Bakal', desc: 'Iron storm: shells burst on every creature in sight' },
+    color: '#e0a030',
+    unlock: { chapter: 4, price: 1400 },
   },
 ];
 
@@ -97,14 +148,45 @@ export interface WeaponDef {
   radius: number; // shot radius, or reach for melee
   pierce: boolean;
   poison?: number; // seconds of poison per hit
+  arc?: number; // melee: half-width of the swing in degrees (default 75)
+  count?: number; // ranged: shots per attack, fanned by `spread`
+  splash?: number; // ranged: bursts on impact, hitting everything within this radius
+  /** Coins at the tindahan; 0 = every hero starts with it. */
+  price: number;
 }
 
 export const WEAPONS: Record<WeaponId, WeaponDef> = {
-  kampilan: { id: 'kampilan', name: 'Kampilan', desc: 'Long blade. Cuts through enemy shots.', melee: true, damage: 7, rate: 0.38, speed: 0, spread: 0, radius: 26, pierce: true },
-  pana: { id: 'pana', name: 'Pana', desc: 'Bow. Fast, accurate arrows.', melee: false, damage: 3, rate: 0.24, speed: 300, spread: 0.04, sprite: 'shot_arrow', radius: 2.5, pierce: false },
-  agimat: { id: 'agimat', name: 'Agimat Rod', desc: 'Spirit orbs that pass through foes.', melee: false, damage: 5, rate: 0.46, speed: 160, spread: 0.02, sprite: 'shot_spirit', radius: 4, pierce: true },
-  sumpit: { id: 'sumpit', name: 'Sumpit', desc: 'Blowgun. Darts poison what they hit.', melee: false, damage: 1, rate: 0.2, speed: 280, spread: 0.06, sprite: 'shot_dart', radius: 2.5, pierce: false, poison: 2.4 },
+  kampilan: { id: 'kampilan', name: 'Kampilan', desc: 'Long blade. Cuts through enemy shots.', melee: true, damage: 7, rate: 0.38, speed: 0, spread: 0, radius: 26, pierce: true, price: 0 },
+  pana: { id: 'pana', name: 'Pana', desc: 'Bow. Fast, accurate arrows.', melee: false, damage: 3, rate: 0.24, speed: 300, spread: 0.04, sprite: 'shot_arrow', radius: 2.5, pierce: false, price: 0 },
+  agimat: { id: 'agimat', name: 'Agimat Rod', desc: 'Spirit orbs that pass through foes.', melee: false, damage: 5, rate: 0.46, speed: 160, spread: 0.02, sprite: 'shot_spirit', radius: 4, pierce: true, price: 0 },
+  sumpit: { id: 'sumpit', name: 'Sumpit', desc: 'Blowgun. Darts poison what they hit.', melee: false, damage: 1, rate: 0.2, speed: 280, spread: 0.06, sprite: 'shot_dart', radius: 2.5, pierce: false, poison: 2.4, price: 0 },
+  sibat: { id: 'sibat', name: 'Sibat', desc: 'Spear. A long, narrow thrust that pierces a line of foes.', melee: true, damage: 6, rate: 0.42, speed: 0, spread: 0, radius: 40, pierce: true, arc: 22, price: 600 },
+  lantaka: { id: 'lantaka', name: 'Lantaka', desc: 'Bronze swivel cannon. Slow shells that burst.', melee: false, damage: 8, rate: 0.85, speed: 140, spread: 0.02, sprite: 'shot_ball', radius: 3.5, pierce: false, splash: 22, price: 800 },
+  kris: { id: 'kris', name: 'Kris', desc: 'Wavy blade. Very fast, short cuts that make foes bleed.', melee: true, damage: 3, rate: 0.2, speed: 0, spread: 0, radius: 19, pierce: true, poison: 1.5, arc: 60, price: 700 },
+  itak: { id: 'itak', name: 'Itak', desc: 'Farm bolo. Wide, quick sweeps.', melee: true, damage: 5, rate: 0.3, speed: 0, spread: 0, radius: 22, pierce: true, arc: 105, price: 300 },
+  tirador: { id: 'tirador', name: 'Tirador', desc: 'Slingshot. Three pebbles at once.', melee: false, damage: 2, rate: 0.36, speed: 230, spread: 0.18, sprite: 'shot_pebble', radius: 2.5, pierce: false, count: 3, price: 400 },
 };
+
+/** Permanent upgrades bought at the tindahan, three ranks each. */
+export type PerkId = 'buhay' | 'lakas' | 'liwanag';
+export const PERKS: Record<PerkId, { name: string; desc: string; per: string; prices: number[] }> = {
+  buhay: { name: 'Buhay', desc: 'More life', per: '+1 health per rank', prices: [300, 700, 1300] },
+  lakas: { name: 'Lakas', desc: 'Strength', per: '+10% damage per rank', prices: [400, 900, 1600] },
+  liwanag: { name: 'Liwanag', desc: 'Light', per: 'Skill and ultimate charge 15% faster per rank', prices: [300, 700, 1300] },
+};
+export type Perks = Record<PerkId, number>;
+export const NO_PERKS: Perks = { buhay: 0, lakas: 0, liwanag: 0 };
+
+/** What one player brings to a run: hero, weapon and tindahan upgrades. */
+export interface Loadout {
+  hero: HeroId;
+  weapon: WeaponId;
+  perks: Perks;
+}
+
+export function defaultLoadout(hero: HeroId): Loadout {
+  return { hero, weapon: HEROES.find((h) => h.id === hero)!.weapon, perks: { ...NO_PERKS } };
+}
 
 export interface EnemyDef {
   name: string;
@@ -114,6 +196,9 @@ export interface EnemyDef {
   contact: number;
   size: number;
   coins: number;
+  flies?: boolean; // crosses water
+  /** Bosses: the title on the boss bar and the name of each phase. */
+  boss?: { title: string; phases: string[] };
 }
 
 export const ENEMIES: Record<EnemyType, EnemyDef> = {
@@ -121,12 +206,17 @@ export const ENEMIES: Record<EnemyType, EnemyDef> = {
   manananggal: { name: 'Manananggal', hp: 5, speed: 52, radius: 5, contact: 1, size: 16, coins: 1 },
   tikbalang: { name: 'Tikbalang', hp: 10, speed: 30, radius: 6, contact: 1, size: 16, coins: 2 },
   kapre: { name: 'Kapre', hp: 15, speed: 20, radius: 6, contact: 1, size: 16, coins: 2 },
-  bakunawa: { name: 'Bakunawa', hp: 420, speed: 0, radius: 13, contact: 2, size: 32, coins: 30 },
+  sigbin: { name: 'Sigbin', hp: 9, speed: 34, radius: 6, contact: 1, size: 16, coins: 2 },
+  santelmo: { name: 'Santelmo', hp: 8, speed: 24, radius: 5, contact: 1, size: 16, coins: 2, flies: true },
+  tiyanak: { name: 'Tiyanak', hp: 4, speed: 58, radius: 4, contact: 1, size: 14, coins: 1 },
+  aswang: { name: 'Aswang', hp: 300, speed: 40, radius: 11, contact: 2, size: 32, coins: 20, boss: { title: 'ASWANG', phases: ['ANG KAPITBAHAY', 'ANG HALIMAW'] } },
+  mambabarang: { name: 'Mambabarang', hp: 320, speed: 0, radius: 10, contact: 1, size: 32, coins: 22, boss: { title: 'MAMBABARANG', phases: ['ANG KULAM', 'ANG PUGAD'] } },
+  bungisngis: { name: 'Bungisngis', hp: 380, speed: 22, radius: 13, contact: 2, size: 32, coins: 25, boss: { title: 'BUNGISNGIS', phases: ['ANG HALAKHAK', 'ANG POOT'] } },
+  oryol: { name: 'Oryol', hp: 360, speed: 30, radius: 11, contact: 2, size: 32, coins: 28, boss: { title: 'ORYOL', phases: ['ANG AWIT', 'ANG AHAS'] } },
+  bakunawa: { name: 'Bakunawa', hp: 420, speed: 0, radius: 13, contact: 2, size: 32, coins: 30, boss: { title: 'BAKUNAWA', phases: ['ANG PAG-AHON', 'ANG ALON', 'LAMON NG BUWAN'] } },
 };
 
-export const BOSS_NAME = 'BAKUNAWA';
-/** Shown beside the name on the boss bar: the rising, the tide, the eclipse. */
-export const BOSS_PHASES = ['ANG PAG-AHON', 'ANG ALON', 'LAMON NG BUWAN'];
+export const BOSSES: BossType[] = ['aswang', 'mambabarang', 'bungisngis', 'oryol', 'bakunawa'];
 
 export interface BoonDef {
   id: BoonId;

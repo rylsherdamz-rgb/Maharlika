@@ -1,0 +1,210 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useSyncExternalStore } from 'react';
+import { CHAPTERS, levelById, ModeId, MODES, Reward, Run } from './game/campaign';
+import { HEROES, HeroId, Loadout, NO_PERKS, PerkId, PERKS, Perks, WeaponId, WEAPONS } from './game/data';
+
+/** Everything the game remembers between sessions, on this phone only. */
+export interface SaveData {
+  v: 1;
+  coins: number; // barya
+  heroes: HeroId[];
+  weapons: WeaponId[];
+  equip: Partial<Record<HeroId, WeaponId>>;
+  perks: Perks;
+  levels: Record<string, { stars: number; time: number }>;
+  endless: number; // best wave on the watch
+  claimed: string[]; // chapter rewards already given
+  muted: boolean;
+}
+
+const KEY = 'maharlika.save.v1';
+const STARTERS: HeroId[] = ['kidlat', 'liksi', 'mayumi', 'amihan'];
+
+function fresh(): SaveData {
+  return {
+    v: 1,
+    coins: 0,
+    heroes: [...STARTERS],
+    weapons: STARTERS.map((h) => HEROES.find((d) => d.id === h)!.weapon),
+    equip: {},
+    perks: { ...NO_PERKS },
+    levels: {},
+    endless: 0,
+    claimed: [],
+    muted: false,
+  };
+}
+
+let data: SaveData = fresh();
+const listeners = new Set<() => void>();
+
+function commit(next: SaveData) {
+  data = next;
+  for (const l of listeners) l();
+  AsyncStorage.setItem(KEY, JSON.stringify(next)).catch(() => {
+    // storage can be unavailable (private browsing); the game still plays
+  });
+}
+
+/** Read the save once at start-up. A missing or damaged save starts fresh. */
+export async function loadSave() {
+  try {
+    const raw = await AsyncStorage.getItem(KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<SaveData>;
+      data = { ...fresh(), ...parsed, perks: { ...NO_PERKS, ...parsed.perks } };
+      for (const l of listeners) l();
+    }
+  } catch {
+    data = fresh();
+  }
+}
+
+export function getSave() {
+  return data;
+}
+
+export function useSave(): SaveData {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    () => data,
+  );
+}
+
+// ---------------------------------------------------------------- loadouts
+export function ownsHero(id: HeroId) {
+  return data.heroes.includes(id);
+}
+
+export function ownsWeapon(id: WeaponId) {
+  return data.weapons.includes(id);
+}
+
+export function equippedWeapon(hero: HeroId): WeaponId {
+  const w = data.equip[hero];
+  return w && ownsWeapon(w) ? w : HEROES.find((h) => h.id === hero)!.weapon;
+}
+
+export function loadoutFor(hero: HeroId): Loadout {
+  return { hero, weapon: equippedWeapon(hero), perks: { ...data.perks } };
+}
+
+export function equip(hero: HeroId, weapon: WeaponId) {
+  if (!ownsWeapon(weapon)) return;
+  commit({ ...data, equip: { ...data.equip, [hero]: weapon } });
+}
+
+export function setMutedSave(muted: boolean) {
+  commit({ ...data, muted });
+}
+
+// ---------------------------------------------------------------- the tindahan (shop)
+function spend(price: number, change: (d: SaveData) => SaveData) {
+  if (data.coins < price) return false;
+  commit(change({ ...data, coins: data.coins - price }));
+  return true;
+}
+
+function grantHero(d: SaveData, id: HeroId): SaveData {
+  if (d.heroes.includes(id)) return d;
+  const weapon = HEROES.find((h) => h.id === id)!.weapon;
+  return { ...d, heroes: [...d.heroes, id], weapons: d.weapons.includes(weapon) ? d.weapons : [...d.weapons, weapon] };
+}
+
+export function buyHero(id: HeroId) {
+  const price = HEROES.find((h) => h.id === id)?.unlock?.price ?? 0;
+  return !ownsHero(id) && spend(price, (d) => grantHero(d, id));
+}
+
+export function buyWeapon(id: WeaponId) {
+  return !ownsWeapon(id) && spend(WEAPONS[id].price, (d) => ({ ...d, weapons: [...d.weapons, id] }));
+}
+
+export function perkPrice(id: PerkId): number | null {
+  return PERKS[id].prices[data.perks[id]] ?? null;
+}
+
+export function buyPerk(id: PerkId) {
+  const price = perkPrice(id);
+  return price !== null && spend(price, (d) => ({ ...d, perks: { ...d.perks, [id]: d.perks[id] + 1 } }));
+}
+
+// ---------------------------------------------------------------- progress
+export function levelCleared(id: string) {
+  return (data.levels[id]?.stars ?? 0) > 0;
+}
+
+/** Level 1-1 is always open; every other level opens when the one before it is cleared. */
+export function levelOpen(id: string) {
+  const all = CHAPTERS.flatMap((c) => c.levels);
+  const i = all.findIndex((l) => l.id === id);
+  return i === 0 || (i > 0 && levelCleared(all[i - 1].id));
+}
+
+export function modeOpen(id: ModeId) {
+  const after = MODES.find((m) => m.id === id)?.after;
+  return !after || levelCleared(after) || data.claimed.includes(`mode:${id}`);
+}
+
+export interface RunOutcome {
+  victory: boolean;
+  coins: number; // picked up during the run
+  time: number;
+  hurts: number; // hits the crew took
+  players: number;
+  wave: number; // endless: wave reached
+}
+
+export interface RunRewards {
+  coins: number;
+  stars: number; // campaign only
+  firstClear: boolean;
+  unlocked: Reward[];
+  best?: boolean; // a new endless record
+}
+
+/** Bank what a run earned and give out any first-clear rewards. */
+export function recordRun(run: Run, out: RunOutcome): RunRewards {
+  let d = { ...data };
+  let coins = out.coins;
+  let stars = 0;
+  let firstClear = false;
+  let best = false;
+  const unlocked: Reward[] = [];
+  if (run.mode === 'campaign') {
+    const level = levelById(run.level);
+    if (level && out.victory) {
+      stars = 1 + (out.hurts <= 2 * out.players ? 1 : 0) + (out.time <= level.par ? 1 : 0);
+      const prev = d.levels[run.level];
+      firstClear = !prev;
+      coins += 15 * level.chapter + (firstClear ? 40 : 0) + (level.kind === 'boss' ? 60 : 0);
+      d.levels = { ...d.levels, [run.level]: { stars: Math.max(stars, prev?.stars ?? 0), time: Math.min(out.time, prev?.time ?? Infinity) } };
+      const chapter = CHAPTERS[level.chapter - 1];
+      const key = `chapter:${chapter.n}`;
+      if (level.kind === 'boss' && !d.claimed.includes(key)) {
+        d.claimed = [...d.claimed, key];
+        unlocked.push(chapter.reward);
+        const r = chapter.reward;
+        if (r.kind === 'hero') d = grantHero(d, r.id);
+        else if (r.kind === 'weapon' && !d.weapons.includes(r.id)) d.weapons = [...d.weapons, r.id];
+        else if (r.kind === 'mode') d.claimed = [...d.claimed, `mode:${r.id}`];
+      }
+    }
+  } else if (run.mode === 'voyage') {
+    coins += out.victory ? 200 : 0;
+  } else if (run.mode === 'endless') {
+    coins += out.wave * 6;
+    if (out.wave > d.endless) {
+      d.endless = out.wave;
+      best = true;
+    }
+  } else if (run.mode === 'bossrush') {
+    coins += out.victory ? 400 : 0;
+  }
+  d.coins += coins;
+  commit(d);
+  return { coins, stars, firstClear, unlocked, best };
+}

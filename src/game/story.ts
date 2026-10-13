@@ -77,6 +77,10 @@ export const EPILOGUE: Record<HeroId, string> = {
     'Mayumi stayed on the shore until morning, singing to the water. The old songs say the Bakunawa loved the moons. She thinks they are right, and that it is lonely down there.',
   amihan:
     'Amihan went home to Siquijor with her pouch empty and a hundred wounds mended. She slept for two days, and the island let her.',
+  banog:
+    'Banog carved one more line into the shaft of his sibat and went home to Lanao by the long road, so the hawks could see him pass.',
+  alon:
+    'Alon polished the lantaka until it shone like the moon it had defended, then traded it for a fishing boat. He kept the powder horn.',
 };
 
 export interface Bio {
@@ -165,6 +169,42 @@ export const GUARDIAN_BIOS: Record<HeroId, Bio> = {
     ],
     quote: 'I have mended worse than you. Come, let us see how you heal.',
   },
+  banog: {
+    id: 'banog',
+    name: 'Banog',
+    epithet: 'Bagani of Mindanao',
+    sprite: 'heroes_banog_0',
+    portrait: 'portraits_banog',
+    facts: [
+      ['Age', '23'],
+      ['Home', 'The lakeshore of Lanao'],
+      ['Weapon', 'Sibat (spear) and kalasag (shield)'],
+      ['Joins', 'After the Mambabarang falls (chapter 2)'],
+    ],
+    story: [
+      'Among several peoples of Mindanao, the bagani were the proven warriors, and a red headcloth, the tangkulo, marked one who had earned the name. Banog earned his young and has worn it quietly since.',
+      'He fights with the sibat, a long spear, behind a wooden kalasag. Where Kidlat charges, Banog waits for the opening, then strikes once.',
+    ],
+    quote: 'The hawk does not chase. It waits, and then it does not miss.',
+  },
+  alon: {
+    id: 'alon',
+    name: 'Alon',
+    epithet: 'Lantakero of Sulu',
+    sprite: 'heroes_alon_0',
+    portrait: 'portraits_alon',
+    facts: [
+      ['Age', '27'],
+      ['Home', 'Jolo, Sulu'],
+      ['Weapon', 'Lantaka (bronze swivel cannon)'],
+      ['Joins', 'After Oryol (chapter 4)'],
+    ],
+    story: [
+      'The lantaka were small bronze cannons cast in the sultanates of the south and mounted on the rails of trading and war boats. Alon served the guns of a Sulu prau from the age of twelve, and wears the bright pis syabit headcloth of the Tausug.',
+      'He is slow to anger, loud to laugh, and the only one of the crew who can hit a moving boat from another moving boat.',
+    ],
+    quote: 'Everybody in a line, please. It saves powder.',
+  },
 };
 
 export const HALIYA_BIO: Bio = {
@@ -244,6 +284,94 @@ export const CREATURE_BIOS: Record<EnemyType, Bio> = {
     ],
     quote: 'Little warriors on the sand. The moon was mine before your kings had names.',
     source: 'Visayan and Bicolano mythology',
+  },
+  sigbin: {
+    id: 'sigbin',
+    name: 'Sigbin',
+    epithet: 'The one that walks backward',
+    sprite: 'enemies_sigbin_0',
+    facts: [['Found', 'Siquijor, Bohol'], ['Behavior', 'Gathers itself, then charges']],
+    story: [
+      'A creature of Visayan belief, something like a hornless goat or a long-eared dog, said to walk backward with its head lowered between its hind legs. Some say it is kept by certain families, the sigbinan, and that it is drawn to shadows.',
+    ],
+    source: 'Visayan folklore',
+  },
+  santelmo: {
+    id: 'santelmo',
+    name: 'Santelmo',
+    epithet: 'The wandering fire',
+    sprite: 'enemies_santelmo_0',
+    facts: [['Found', 'Mount Banahaw, Ibalong'], ['Behavior', 'Floats over water, bursts into flame']],
+    story: [
+      'Balls of fire seen drifting over fields, forests and the sea at night, said to be restless spirits. The common name comes from St. Elmo\'s fire; the game keeps it because that is what people call it.',
+    ],
+    source: 'Pan-Philippine folk belief',
+  },
+  tiyanak: {
+    id: 'tiyanak',
+    name: 'Tiyanak',
+    epithet: 'The crying in the forest',
+    sprite: 'enemies_tiyanak_0',
+    facts: [['Found', 'Punso Fields, Ibalong'], ['Behavior', 'Small, fast, in packs']],
+    story: [
+      'A forest creature that cries like a lost infant to lure travelers, then shows its true form. Turning your clothes inside out is said to make it lose interest, the same trick used against the tikbalang.',
+    ],
+    source: 'Tagalog folklore',
+  },
+  aswang: {
+    id: 'aswang',
+    name: 'Aswang',
+    epithet: 'The neighbor at night',
+    sprite: 'enemies_aswang_0',
+    portrait: 'portraits_aswang',
+    facts: [['Found', 'Punso Fields (chapter 1)'], ['Forms', 'Villager by day, beast by night'], ['Tell', 'A long, thin tongue']],
+    story: [
+      'The best known creature of Philippine folklore, especially in Capiz and Panay: an ordinary-seeming villager by day who becomes a beast by night, often a great black dog or boar. Stories warn of the long tongue and of eyes that show your reflection upside down.',
+      'In the game she shifts between the two: cursing as the villager, lunging as the hound, and calling tiyanak to her side.',
+    ],
+    quote: 'You knocked on my door every morning, little warrior. You never asked what I ate.',
+    source: 'Visayan folklore',
+  },
+  mambabarang: {
+    id: 'mambabarang',
+    name: 'Mambabarang',
+    epithet: 'Keeper of the beetles',
+    sprite: 'enemies_mambabarang_0',
+    portrait: 'portraits_mambabarang',
+    facts: [['Found', 'Siquijor (chapter 2)'], ['Craft', 'Barang: curses carried by insects']],
+    story: [
+      'In the folk belief of Siquijor and Bohol, a mambabarang is a sorcerer who keeps beetles, centipedes and other insects in bamboo tubes and sends them into a victim to cause illness. The craft is called barang.',
+      'Siquijor is also the island of healers. The mambabarang and the mananambal like Amihan are two sides of the same old knowledge.',
+    ],
+    quote: 'Your healer sleeps in the next valley. Shall I send her a gift?',
+    source: 'Visayan folk belief',
+  },
+  bungisngis: {
+    id: 'bungisngis',
+    name: 'Bungisngis',
+    epithet: 'The giant who laughs',
+    sprite: 'enemies_bungisngis_0',
+    portrait: 'portraits_bungisngis',
+    facts: [['Found', 'Mount Banahaw (chapter 3)'], ['Weak spot', 'When it stumbles, its eye is open']],
+    story: [
+      'A one-eyed giant of Tagalog and Visayan folk tales, named for its endless giggling (bungisngis). It is enormously strong, with tusks and a club, and in the stories it is beaten not by force but by being tricked.',
+    ],
+    quote: 'Hee hee! Small! So small! Hee hee hee!',
+    source: 'Tagalog and Visayan folk tales',
+  },
+  oryol: {
+    id: 'oryol',
+    name: 'Oryol',
+    epithet: 'The serpent with the sweet voice',
+    sprite: 'enemies_oryol_0',
+    portrait: 'portraits_oryol',
+    facts: [['Found', 'Ibalong (chapter 4)'], ['Epic', 'Ibalong, of Bicol']],
+    story: [
+      'In the Bicolano epic Ibalong, Oryol is a cunning serpent who could take a beautiful form and whose voice charmed all who heard it. The hero Handyong could not defeat her in battle; in the end she helped him clear the land of monsters.',
+      'Here the eclipse has turned her song against the islands. Beat her, and she may remember the side she chose in the epic.',
+    ],
+    quote: 'Handyong could not catch me either. Listen, instead. Only listen.',
+    source: 'Ibalong (Bicolano epic)',
   },
 };
 

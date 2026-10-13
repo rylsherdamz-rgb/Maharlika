@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { GestureResponderEvent, Image, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { IMG, ImgKey } from '../assets';
 import { initAudio, isMuted, playMusic, playSound, setMuted } from '../audio';
-import { BoonId, BOONS, BOSS_NAME, BOSS_PHASES, ENEMIES, HeroId, LIGHT_MAX, WEAPONS } from '../game/data';
+import { BoonId, BOONS, ENEMIES, HeroId, LIGHT_MAX, WEAPONS } from '../game/data';
 import { advanceDialog, Boss, bossSink, chooseBoon, Enemy, Game, Hero, Input, isWater, Mark, newGame, playerLeft, REVIVE_TIME, ROOM_H, ROOM_W, SoundId, stageLabel, update } from '../game/engine';
 import type { Link } from '../net/link';
 import { TICK_MS } from '../net/protocol';
@@ -584,7 +584,7 @@ export default function GameScreen({
       {boss?.boss && (
         <View pointerEvents="none" style={[styles.bossBar, { left: W * 0.3, width: W * 0.4 }]}>
           <PixelText size={8} color={boss.boss.mode === 'stun' ? COLORS.gold : '#ff8a7a'}>
-            {`${BOSS_NAME} · ${boss.boss.mode === 'stun' ? 'NABINGI' : BOSS_PHASES[boss.boss.phase - 1]}`}
+            {`${ENEMIES.bakunawa.boss!.title} · ${boss.boss.mode === 'stun' ? 'NABINGI' : ENEMIES.bakunawa.boss!.phases[boss.boss.phase - 1]}`}
           </PixelText>
           <View style={styles.bossTrack}>
             <View style={[styles.lampFill, { width: `${(Math.max(0, boss.hp) / boss.maxHp) * 100}%`, backgroundColor: boss.boss.mode === 'stun' ? COLORS.gold : COLORS.red }]} />
