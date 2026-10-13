@@ -209,10 +209,10 @@ export const ENEMIES: Record<EnemyType, EnemyDef> = {
   sigbin: { name: 'Sigbin', hp: 9, speed: 34, radius: 6, contact: 1, size: 16, coins: 2 },
   santelmo: { name: 'Santelmo', hp: 8, speed: 24, radius: 5, contact: 1, size: 16, coins: 2, flies: true },
   tiyanak: { name: 'Tiyanak', hp: 4, speed: 58, radius: 4, contact: 1, size: 14, coins: 1 },
-  aswang: { name: 'Aswang', hp: 300, speed: 40, radius: 11, contact: 2, size: 32, coins: 20, boss: { title: 'ASWANG', phases: ['ANG KAPITBAHAY', 'ANG HALIMAW'] } },
-  mambabarang: { name: 'Mambabarang', hp: 320, speed: 0, radius: 10, contact: 1, size: 32, coins: 22, boss: { title: 'MAMBABARANG', phases: ['ANG KULAM', 'ANG PUGAD'] } },
-  bungisngis: { name: 'Bungisngis', hp: 380, speed: 22, radius: 13, contact: 2, size: 32, coins: 25, boss: { title: 'BUNGISNGIS', phases: ['ANG HALAKHAK', 'ANG POOT'] } },
-  oryol: { name: 'Oryol', hp: 360, speed: 30, radius: 11, contact: 2, size: 32, coins: 28, boss: { title: 'ORYOL', phases: ['ANG AWIT', 'ANG AHAS'] } },
+  aswang: { name: 'Aswang', hp: 360, speed: 40, radius: 11, contact: 2, size: 32, coins: 20, boss: { title: 'ASWANG', phases: ['ANG KAPITBAHAY', 'ANG HALIMAW'] } },
+  mambabarang: { name: 'Mambabarang', hp: 380, speed: 0, radius: 10, contact: 1, size: 32, coins: 22, boss: { title: 'MAMBABARANG', phases: ['ANG KULAM', 'ANG PUGAD'] } },
+  bungisngis: { name: 'Bungisngis', hp: 460, speed: 22, radius: 13, contact: 2, size: 32, coins: 25, boss: { title: 'BUNGISNGIS', phases: ['ANG HALAKHAK', 'ANG POOT'] } },
+  oryol: { name: 'Oryol', hp: 430, speed: 30, radius: 11, contact: 2, size: 32, coins: 28, boss: { title: 'ORYOL', phases: ['ANG AWIT', 'ANG AHAS'] } },
   bakunawa: { name: 'Bakunawa', hp: 420, speed: 0, radius: 13, contact: 2, size: 32, coins: 30, boss: { title: 'BAKUNAWA', phases: ['ANG PAG-AHON', 'ANG ALON', 'LAMON NG BUWAN'] } },
 };
 

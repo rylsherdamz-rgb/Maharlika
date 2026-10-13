@@ -1,8 +1,8 @@
 import * as Network from 'expo-network';
-import type { BoonId, HeroId } from '../game/data';
+import type { BoonId, HeroId, Loadout } from '../game/data';
 import type { Input } from '../game/engine';
 import { ClientMsg, HostMsg, lineReader, MAX_PLAYERS, PORT, PROTOCOL_VERSION } from './protocol';
-import { getTcp, TcpServer, TcpSocket } from './tcp';
+import { getTcp, TcpLib, TcpServer, TcpSocket } from './tcp';
 
 /** Co-op needs the TCP module, which ships in installed builds (EAS / dev build) but not Expo Go or web. */
 export function coopAvailable() {
@@ -111,8 +111,8 @@ const idle = (): Input => ({ mx: 0, my: 0, attack: false, skill: false, dodge: f
  */
 export class HostLink {
   readonly role = 'host';
-  /** Hero per lobby seat; seat 0 is the host. */
-  seats: (HeroId | null)[];
+  /** What each lobby seat brings; seat 0 is the host. */
+  seats: (Loadout | null)[];
   /** Seat -> game slot, fixed when the game starts. */
   private slotOf = new Map<number, number>();
   private socks = new Map<number, TcpSocket>();
@@ -126,19 +126,19 @@ export class HostLink {
   onError?: (msg: string) => void;
   started = false;
 
-  constructor(hostHero: HeroId) {
-    this.seats = [hostHero];
+  constructor(host: Loadout) {
+    this.seats = [host];
   }
 
-  open() {
-    const tcp = getTcp();
+  /** Listen on the home Wi-Fi, or (with the relay transport) in the online room `room`. */
+  open(tcp: TcpLib | null = getTcp(), room = '0.0.0.0') {
     if (!tcp) {
       this.onError?.('Co-op needs the installed app (not Expo Go or web).');
       return;
     }
     this.server = tcp.createServer((sock) => this.accept(sock));
     this.server.on('error', (e) => this.onError?.(`Could not host: ${e.message}`));
-    this.server.listen({ port: PORT, host: '0.0.0.0' });
+    this.server.listen({ port: PORT, host: room });
   }
 
   private accept(sock: TcpSocket) {
@@ -155,7 +155,7 @@ export class HostLink {
           return;
         }
         if (msg.t === 'probe') {
-          send(sock, { t: 'here', hero: this.seats[0]!, players: this.players(), open: !this.started && this.seats.length < MAX_PLAYERS, v: PROTOCOL_VERSION });
+          send(sock, { t: 'here', hero: this.seats[0]!.hero, players: this.players(), open: !this.started && this.seats.length < MAX_PLAYERS, v: PROTOCOL_VERSION });
           return;
         }
         if (msg.t === 'hello') {
@@ -171,24 +171,19 @@ export class HostLink {
             sock.destroy();
             return;
           }
-          this.seats[seat] = msg.hero;
+          this.seats[seat] = msg.loadout;
           this.socks.set(seat, sock);
           send(sock, { t: 'welcome', slot: seat });
           this.lobbyChanged();
           return;
         }
         if (seat < 0) return;
-        if (msg.t === 'pick' && !this.started) {
-          this.seats[seat] = msg.hero;
-          this.lobbyChanged();
-          return;
-        }
         const slot = this.slotOf.get(seat);
         if (slot === undefined) return;
         if (msg.t === 'input') {
           const cur = this.inputs[slot] ?? idle();
           // skill and dodge are presses: keep them set until the engine uses them
-          this.inputs[slot] = { mx: msg.mx, my: msg.my, attack: msg.a, skill: cur.skill || msg.s, dodge: cur.dodge || msg.d };
+          this.inputs[slot] = { mx: msg.mx, my: msg.my, attack: msg.a, skill: cur.skill || msg.s, dodge: cur.dodge || msg.d, ult: cur.ult || msg.u };
         } else if (msg.t === 'choose') this.onChoose?.(slot, msg.id);
         else if (msg.t === 'advance') this.onAdvance?.();
       }),
@@ -213,8 +208,9 @@ export class HostLink {
   private lobbyChanged() {
     // trim empty seats at the end so the list stays tidy
     while (this.seats.length > 1 && this.seats[this.seats.length - 1] === null) this.seats.pop();
-    this.broadcast({ t: 'lobby', heroes: this.seats });
-    this.onLobby?.([...this.seats]);
+    const heroes = this.seats.map((s) => s?.hero ?? null);
+    this.broadcast({ t: 'lobby', heroes });
+    this.onLobby?.(heroes);
   }
 
   /** The game screen takes over the in-game events once play starts. */
@@ -222,27 +218,23 @@ export class HostLink {
     Object.assign(this, handlers);
   }
 
-  setHostHero(hero: HeroId) {
-    this.seats[0] = hero;
-    this.lobbyChanged();
-  }
-
   players() {
     return this.seats.filter((s) => s !== null).length;
   }
 
   /** Close the lobby: pack the seated players into game slots and tell everyone their slot. */
-  start(): HeroId[] {
+  start(): Loadout[] {
     this.started = true;
-    const heroes: HeroId[] = [];
-    this.seats.forEach((hero, seat) => {
-      if (!hero) return;
-      this.slotOf.set(seat, heroes.length);
-      heroes.push(hero);
+    const loadouts: Loadout[] = [];
+    this.seats.forEach((lo, seat) => {
+      if (!lo) return;
+      this.slotOf.set(seat, loadouts.length);
+      loadouts.push(lo);
     });
-    this.inputs = heroes.map(idle);
+    this.inputs = loadouts.map(idle);
+    const heroes = loadouts.map((l) => l.hero);
     for (const [seat, sock] of this.socks) send(sock, { t: 'start', slot: this.slotOf.get(seat)!, heroes });
-    return heroes;
+    return loadouts;
   }
 
   broadcast(msg: HostMsg) {
@@ -259,7 +251,7 @@ export class HostLink {
   /** Hand over the controls the engine should use this frame. */
   takeInputs(): Input[] {
     const out = this.inputs.map((i) => ({ ...i }));
-    for (const i of this.inputs) i.skill = i.dodge = false;
+    for (const i of this.inputs) i.skill = i.dodge = i.ult = false;
     return out;
   }
 
@@ -287,17 +279,17 @@ export class ClientLink {
   onLeft?: (slot: number) => void;
   onClose?: (reason: string) => void;
   private closed = false;
-  private pending = { skill: false, dodge: false };
+  private pending = { skill: false, dodge: false, ult: false };
 
-  join(host: string, hero: HeroId) {
-    const tcp = getTcp();
+  /** `host` is an address on the Wi-Fi, or an online room code when `tcp` is the relay. */
+  join(host: string, loadout: Loadout, tcp: TcpLib | null = getTcp()) {
     if (!tcp) {
       this.onClose?.('Co-op needs the installed app (not Expo Go or web).');
       return;
     }
     const sock = tcp.createConnection({ host, port: PORT, connectTimeout: 5000 }, () => {
       sock.setNoDelay(true);
-      send(sock, { t: 'hello', hero, v: PROTOCOL_VERSION });
+      send(sock, { t: 'hello', loadout, v: PROTOCOL_VERSION });
     });
     this.sock = sock;
     sock.setEncoding('utf8');
@@ -352,14 +344,11 @@ export class ClientLink {
     Object.assign(this, handlers);
   }
 
-  pick(hero: HeroId) {
-    if (this.sock) send(this.sock, { t: 'pick', hero });
-  }
-
   /** Called every frame; presses are remembered until the next send. */
   input(i: Input) {
     if (i.skill) this.pending.skill = true;
     if (i.dodge) this.pending.dodge = true;
+    if (i.ult) this.pending.ult = true;
     this.last = i;
   }
   private last: Input = idle();
@@ -368,8 +357,8 @@ export class ClientLink {
   flush() {
     if (!this.sock) return;
     const i = this.last;
-    send(this.sock, { t: 'input', mx: Math.round(i.mx * 100) / 100, my: Math.round(i.my * 100) / 100, a: i.attack, s: this.pending.skill, d: this.pending.dodge });
-    this.pending = { skill: false, dodge: false };
+    send(this.sock, { t: 'input', mx: Math.round(i.mx * 100) / 100, my: Math.round(i.my * 100) / 100, a: i.attack, s: this.pending.skill, d: this.pending.dodge, u: this.pending.ult });
+    this.pending = { skill: false, dodge: false, ult: false };
   }
 
   choose(id: BoonId) {

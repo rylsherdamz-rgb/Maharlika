@@ -1,5 +1,5 @@
 import type { ImgKey } from '../assets';
-import type { EnemyType, HeroId } from './data';
+import type { BossType, EnemyType, HeroId } from './data';
 
 /*
  * MAHARLIKA: story text.
@@ -455,11 +455,21 @@ export interface DialogueLine {
   side: 'left' | 'right';
 }
 
-export function bossDialogue(hero: HeroId): DialogueLine[] {
+/** What Haliya says to each great spirit before the fight. */
+const HALIYA_TO: Record<BossType, string> = {
+  aswang: 'Show them your other face, neighbor. They are not afraid of it.',
+  mambabarang: 'Put the beetles back in their tubes, sorcerer, or we will do it for you.',
+  bungisngis: 'Laugh all you like, old giant. Every story ends with you tricked.',
+  oryol: 'You chose Handyong once, Oryol. Choose the islands again.',
+  bakunawa: 'Not this moon, serpent. Not while I wear this mask.',
+};
+
+export function bossDialogue(boss: BossType, hero: HeroId): DialogueLine[] {
   const g = GUARDIAN_BIOS[hero];
+  const b = CREATURE_BIOS[boss];
   return [
-    { speaker: 'BAKUNAWA', portrait: 'portraits_bakunawa', side: 'right', text: CREATURE_BIOS.bakunawa.quote! },
-    { speaker: 'HALIYA', portrait: 'portraits_haliya', side: 'left', text: 'Not this moon, serpent. Not while I wear this mask.' },
+    { speaker: b.name.toUpperCase(), portrait: b.portrait!, side: 'right', text: b.quote! },
+    { speaker: 'HALIYA', portrait: 'portraits_haliya', side: 'left', text: HALIYA_TO[boss] },
     { speaker: g.name.toUpperCase(), portrait: g.portrait!, side: 'left', text: g.quote! },
   ];
 }

@@ -1,7 +1,10 @@
 import { Image, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { IMG, ImgKey } from '../assets';
+import type { Run } from '../game/campaign';
 import { BoonId, BOONS, HeroId } from '../game/data';
 import { DEFEAT_LINES } from '../game/story';
+import type { RunRewards } from '../save';
+import { rewardLabel, rewardSprite } from './CampaignScreen';
 import { COLORS, CoverImage, Panel, PixelButton, PixelText, Sprite, useTicker } from '../ui';
 
 export interface RunStats {
@@ -13,6 +16,10 @@ export interface RunStats {
   time: number;
   boons: BoonId[];
   coop?: boolean;
+  run: Run;
+  hurts: number;
+  players: number;
+  wave: number;
 }
 
 function fmtTime(s: number) {
@@ -23,20 +30,24 @@ function fmtTime(s: number) {
 
 export default function ResultScreen({
   stats,
+  rewards,
   onRetry,
   onMenu,
+  onNext,
 }: {
   stats: RunStats;
+  rewards: RunRewards;
   onRetry: () => void;
   onMenu: () => void;
+  onNext?: () => void;
 }) {
   const { width, height } = useWindowDimensions();
   const t = useTicker(200);
   const textW = Math.min(width * 0.5, 400);
   const rows: [ImgKey, string, string][] = [
-    ['ui_moon', 'REACHED', stats.stage],
+    ['ui_moon', stats.run.mode === 'endless' ? 'WAVE' : 'REACHED', stats.run.mode === 'endless' ? `${stats.wave}` : stats.stage],
     ['ui_skull', 'BANISHED', `${stats.kills}`],
-    ['items_coin', 'BARYA', `${stats.coins}`],
+    ['items_coin', 'BARYA', `+${rewards.coins}`],
     ['ui_gem', 'TIME', fmtTime(stats.time)],
   ];
   return (
@@ -62,6 +73,31 @@ export default function ResultScreen({
                 {label}
               </PixelText>
               <PixelText size={9}>{value}</PixelText>
+            </View>
+          ))}
+          {stats.run.mode === 'campaign' && stats.victory && (
+            <View style={[styles.row, { marginTop: 4 }]}>
+              {[0, 1, 2].map((i) => (
+                <Sprite key={i} name="ui_star" size={18} style={{ opacity: i < rewards.stars ? 1 : 0.2, marginRight: 4 }} />
+              ))}
+              {rewards.firstClear && (
+                <PixelText size={7} color={COLORS.gold} style={{ marginLeft: 6 }}>
+                  FIRST CLEAR
+                </PixelText>
+              )}
+            </View>
+          )}
+          {rewards.best && (
+            <PixelText size={8} color={COLORS.gold} style={{ marginTop: 4 }}>
+              NEW BEST WATCH
+            </PixelText>
+          )}
+          {rewards.unlocked.map((r) => (
+            <View key={rewardLabel(r)} style={styles.unlock}>
+              <Sprite name={rewardSprite(r)} size={28} />
+              <PixelText size={8} color={COLORS.gold} style={{ marginLeft: 8, flex: 1 }}>
+                {rewardLabel(r)}
+              </PixelText>
             </View>
           ))}
           {stats.boons.length > 0 && (
@@ -93,7 +129,8 @@ export default function ResultScreen({
       )}
       <View style={styles.footer}>
         <PixelButton label="MENU" onPress={onMenu} color="#5a4a78" size={10} />
-        <PixelButton label={stats.victory ? 'PLAY AGAIN' : 'RETRY'} onPress={onRetry} color={COLORS.gold} style={{ marginLeft: 16 }} />
+        <PixelButton label={stats.victory ? 'PLAY AGAIN' : 'RETRY'} onPress={onRetry} color={onNext ? '#5a4a78' : COLORS.gold} size={onNext ? 10 : 12} style={{ marginLeft: 16 }} />
+        {onNext && <PixelButton label="NEXT ISLAND" onPress={onNext} color={COLORS.gold} style={{ marginLeft: 16 }} />}
       </View>
     </View>
   );
@@ -105,6 +142,7 @@ const styles = StyleSheet.create({
   panel: { marginLeft: 24, minWidth: 220 },
   row: { flexDirection: 'row', alignItems: 'center', marginVertical: 3 },
   label: { marginLeft: 10, width: 96 },
+  unlock: { flexDirection: 'row', alignItems: 'center', marginTop: 6, padding: 4, borderWidth: 1, borderColor: COLORS.gold },
   footer: { flexDirection: 'row' },
   apo: { flexDirection: 'row', alignItems: 'center', marginBottom: 10, padding: 8, maxWidth: 460, backgroundColor: 'rgba(8,18,24,0.88)', borderWidth: 2, borderColor: COLORS.edge },
   apoPortrait: { width: 44, height: 44 },

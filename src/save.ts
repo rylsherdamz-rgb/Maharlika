@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 import { CHAPTERS, levelById, ModeId, MODES, Reward, Run } from './game/campaign';
 import { HEROES, HeroId, Loadout, NO_PERKS, PerkId, PERKS, Perks, WeaponId, WEAPONS } from './game/data';
+import { DEFAULT_RELAY } from './net/relay';
 
 /** Everything the game remembers between sessions, on this phone only. */
 export interface SaveData {
@@ -15,6 +16,7 @@ export interface SaveData {
   endless: number; // best wave on the watch
   claimed: string[]; // chapter rewards already given
   muted: boolean;
+  relay: string; // online co-op server address
 }
 
 const KEY = 'maharlika.save.v1';
@@ -32,6 +34,7 @@ function fresh(): SaveData {
     endless: 0,
     claimed: [],
     muted: false,
+    relay: DEFAULT_RELAY,
   };
 }
 
@@ -99,6 +102,10 @@ export function equip(hero: HeroId, weapon: WeaponId) {
 
 export function setMutedSave(muted: boolean) {
   commit({ ...data, muted });
+}
+
+export function setRelay(relay: string) {
+  commit({ ...data, relay: relay.trim() });
 }
 
 // ---------------------------------------------------------------- the tindahan (shop)

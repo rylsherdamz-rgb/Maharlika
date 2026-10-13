@@ -1,16 +1,22 @@
-import roomData from './rooms.json';
+import { LandBoss, landBossDefeated, newLandBoss, updateLandBoss } from './bosses';
+import { CHAPTERS, levelById, Run } from './campaign';
 import {
   BoonId,
   BOONS,
+  BOSSES,
+  BossType,
   BulletSprite,
   ENEMIES,
   EnemyType,
   HEROES,
   HeroDef,
-  HeroId,
   LIGHT_MAX,
+  Loadout,
+  ULT_MAX,
+  WeaponId,
   WEAPONS,
 } from './data';
+import roomData from './rooms.json';
 import { bossDialogue, DialogueLine, HALIYA_LINES, PORT, SHORE, STAGES } from './story';
 
 export const TILE = roomData.tile;
@@ -21,7 +27,7 @@ export type RoomName = keyof typeof roomData.rooms;
 const FLOOR = 0;
 const WATER = 4;
 const ENTRY = { x: 2.5 * TILE, y: 7.5 * TILE };
-const CENTER = { x: 11.5 * TILE, y: 7.5 * TILE };
+export const CENTER = { x: 11.5 * TILE, y: 7.5 * TILE };
 const DOCK = { x: 20.5 * TILE, y: 7.5 * TILE };
 
 export interface Mods {
@@ -62,6 +68,16 @@ export interface Hero {
   dashDy: number;
   walk: number;
   skillHits: number; // skill-burst shots that may still strike the Bakunawa this cast
+  weapon: WeaponId;
+  ult: number; // the ultimate meter, 0..ULT_MAX
+  charge: number; // how fast light and the ultimate fill (the liwanag perk)
+  shield: number; // Banog's kalasag: seconds left, blocks all harm
+  spirit: number; // Mayumi's anito: seconds left
+  stars: number; // Liksi's star rain: seconds left
+  dagit: number; // Banog's hawk dive: seconds left
+  dagitHit: number[]; // creatures already struck by this dive
+  slow: number; // charmed by Oryol's song: seconds left at half speed
+  fxCd: number; // shared timer for the ultimates that strike repeatedly
   mods: Mods;
   boons: BoonId[];
   choice: BoonId[] | null; // blessings offered at the dambana, waiting for this player to pick
@@ -85,7 +101,11 @@ export interface Enemy {
   facing: 1 | -1;
   poison: number;
   poisonTick: number;
-  boss?: Boss;
+  stun: number; // seconds unable to act
+  elite: boolean; // a champion: bigger, five times the health
+  ai: { mode: string; t: number; dx: number; dy: number }; // small creatures' own plans (the sigbin's charge)
+  boss?: Boss; // the Bakunawa
+  lb?: LandBoss; // the other great spirits
 }
 
 export type BossMode = 'rise' | 'idle' | 'roar' | 'lunge' | 'dive' | 'swim' | 'stun' | 'dying';
@@ -150,6 +170,47 @@ export interface Bullet {
   hit?: Set<number>;
   skill?: boolean; // part of a skill burst
   owner?: number; // slot of the hero who fired it
+  splash?: number; // bursts on impact within this radius
+  homing?: number; // turns toward the nearest hero, radians per second
+}
+
+/** One stop on a run: an island and what waits on it. */
+export interface Stop {
+  room: RoomName;
+  kind: 'port' | 'waves' | 'survive' | 'elite' | 'boss' | 'endless';
+  label: string; // short, for the HUD ("2-3", "TONDO")
+  title: string;
+  baybayin?: string;
+  line: string;
+  pool: EnemyType[];
+  waves: number;
+  seconds?: number;
+  elite?: EnemyType;
+  boss?: BossType;
+  tier: number;
+}
+
+/** A visual flourish from an ultimate or an explosion. */
+export interface Fx {
+  id: number;
+  kind: 'bolt' | 'boom' | 'star';
+  x: number;
+  y: number;
+  t: number;
+  max: number;
+}
+
+/** Something on the ground that goes off: a cursed jar, a venom pool, a thrown boulder, a falling shell. */
+export interface Hazard {
+  id: number;
+  kind: 'jar' | 'pool' | 'boulder' | 'shell';
+  x: number;
+  y: number;
+  r: number;
+  t: number;
+  max: number;
+  dmg: number;
+  owner?: number;
 }
 
 export type PickupKind = 'coin' | 'energy_orb' | 'potion_health';
@@ -177,6 +238,7 @@ export interface Input {
   attack: boolean;
   skill: boolean; // edge-triggered, cleared by engine
   dodge: boolean; // edge-triggered, cleared by engine
+  ult?: boolean; // edge-triggered, cleared by engine
 }
 
 export interface Game {
@@ -187,7 +249,8 @@ export interface Game {
   texts: FloatText[];
   shrine: { x: number; y: number } | null;
   boat: { x: number; y: number } | null;
-  route: RoomName[];
+  run: Run;
+  route: Stop[];
   stage: number;
   room: RoomName;
   grid: number[][];
@@ -203,34 +266,42 @@ export interface Game {
   gongs: Gong[];
   eclipse: number; // 0..1, how dark the eclipse has made the shore
   sounds: SoundId[]; // played and cleared by the screen each frame
+  fx: Fx[];
+  hazards: Hazard[];
+  timer: number; // survive: seconds still to hold out
+  spawnCd: number;
+  hurts: number; // hits the crew has taken (for the campaign's stars)
   npc: { x: number; y: number; talking: boolean; line: string } | null;
   result: 'dead' | 'victory' | null;
   nextId: number;
 }
 
-const rand = (a: number, b: number) => a + Math.random() * (b - a);
-const dist = (ax: number, ay: number, bx: number, by: number) => Math.hypot(ax - bx, ay - by);
-const pick = <T>(a: T[]) => a[Math.floor(Math.random() * a.length)];
+export const rand = (a: number, b: number) => a + Math.random() * (b - a);
+export const dist = (ax: number, ay: number, bx: number, by: number) => Math.hypot(ax - bx, ay - by);
+export const pick = <T>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 
 export function stageLabel(g: Game) {
-  if (g.room === 'port') return 'TONDO';
-  if (g.room === 'shore') return 'ALBAY';
-  return STAGES[g.stage - 1].title;
+  return g.route[g.stage]?.label ?? '';
+}
+
+export function currentStop(g: Game) {
+  return g.route[g.stage];
 }
 
 export const REVIVE_TIME = 2;
 const REVIVE_RANGE = 20;
 const NO_INPUT: Input = { mx: 0, my: 0, attack: false, skill: false, dodge: false };
 
-function makeHero(heroId: HeroId, slot: number): Hero {
-  const def = HEROES.find((h) => h.id === heroId)!;
+function makeHero(lo: Loadout, slot: number): Hero {
+  const def = HEROES.find((h) => h.id === lo.hero)!;
+  const hp = def.hp + lo.perks.buhay;
   return {
     slot,
     def,
     x: ENTRY.x,
     y: ENTRY.y,
-    hp: def.hp,
-    maxHp: def.hp,
+    hp,
+    maxHp: hp,
     armor: def.armor,
     maxArmor: def.armor,
     light: 0,
@@ -250,7 +321,17 @@ function makeHero(heroId: HeroId, slot: number): Hero {
     dashDy: 0,
     walk: 0,
     skillHits: 0,
-    mods: { dmg: 1, rate: 1, speed: 1, pierce: false, reach: 1, regen: 1, dodgeCd: 1, herbs: 0, harvest: false },
+    weapon: lo.weapon,
+    ult: 0,
+    charge: 1 + 0.15 * lo.perks.liwanag,
+    shield: 0,
+    spirit: 0,
+    stars: 0,
+    dagit: 0,
+    dagitHit: [],
+    slow: 0,
+    fxCd: 0,
+    mods: { dmg: 1 + 0.1 * lo.perks.lakas, rate: 1, speed: 1, pierce: false, reach: 1, regen: 1, dodgeCd: 1, herbs: 0, harvest: false },
     boons: [],
     choice: null,
     shrineUsed: false,
@@ -266,7 +347,7 @@ export function standing(g: Game) {
 }
 
 /** The closest hero still standing (or the host's, if everyone is down). */
-function nearestHero(g: Game, x: number, y: number) {
+export function nearestHero(g: Game, x: number, y: number) {
   let best = g.heroes[0];
   let bd = Infinity;
   for (const h of g.heroes) {
@@ -285,23 +366,53 @@ function partyScale(g: Game) {
   return 1 + 0.6 * (g.heroes.length - 1);
 }
 
-/** One hero per player; slot 0 is the host (or the only player). */
-export function newGame(heroIds: HeroId[]): Game {
-  const route: RoomName[] = ['port'];
-  for (let i = 1; i <= STAGES.length; i++) route.push(pick([`pulo${i}_a`, `pulo${i}_b`]) as RoomName);
-  route.push('shore');
+const CREATURES: EnemyType[] = ['duwende', 'manananggal', 'tikbalang', 'kapre', 'sigbin', 'santelmo', 'tiyanak'];
+const ARENAS: RoomName[] = ['c1_5', 'c2_5', 'c3_5', 'c4_5'];
+
+/** Turn a run into its islands. */
+export function buildRoute(run: Run): Stop[] {
+  switch (run.mode) {
+    case 'campaign': {
+      const lv = levelById(run.level) ?? CHAPTERS[0].levels[0];
+      const ch = CHAPTERS[lv.chapter - 1];
+      return [
+        { room: lv.room, kind: lv.kind, label: lv.id, title: lv.title, baybayin: ch.baybayin, line: lv.line, pool: lv.pool, waves: lv.waves, seconds: lv.seconds, elite: lv.elite, boss: lv.boss, tier: lv.tier },
+      ];
+    }
+    case 'voyage': {
+      const route: Stop[] = [{ room: 'port', kind: 'port', label: 'TONDO', title: PORT.title, baybayin: PORT.baybayin, line: PORT.line, pool: [], waves: 0, tier: 1 }];
+      STAGES.forEach((st, i) =>
+        route.push({ room: pick([`pulo${i + 1}_a`, `pulo${i + 1}_b`]) as RoomName, kind: 'waves', label: st.title, title: st.title, baybayin: st.baybayin, line: st.line, pool: st.pool, waves: 2, tier: i + 1 }),
+      );
+      route.push({ room: 'shore', kind: 'boss', label: 'ALBAY', title: SHORE.title, baybayin: SHORE.baybayin, line: SHORE.line, pool: [], waves: 0, boss: 'bakunawa', tier: 5 });
+      return route;
+    }
+    case 'endless':
+      return [{ room: pick(ARENAS), kind: 'endless', label: 'BANTAY', title: 'ANG BANTAY', baybayin: 'ᜊᜈ᜔ᜆᜌ᜔', line: 'Hold the island. They will not stop coming.', pool: CREATURES, waves: 0, tier: 1 }];
+    case 'bossrush':
+      return BOSSES.map((boss, i) => {
+        const ch = CHAPTERS[i];
+        return { room: ch.levels[4].room, kind: 'boss' as const, label: ENEMIES[boss].name.toUpperCase(), title: ENEMIES[boss].boss!.title, baybayin: ch.baybayin, line: ch.levels[4].line, pool: [], waves: 0, boss, tier: i + 1 };
+      });
+  }
+}
+
+/** One loadout per player; slot 0 is the host (or the only player). */
+export function newGame(loadouts: Loadout[], run: Run = { mode: 'voyage' }): Game {
+  const route = buildRoute(run);
   const g: Game = {
-    heroes: heroIds.map(makeHero),
+    heroes: loadouts.map(makeHero),
     enemies: [],
     bullets: [],
     pickups: [],
     texts: [],
     shrine: null,
     boat: null,
+    run,
     route,
     stage: 0,
-    room: 'port',
-    grid: roomData.rooms.port.grid,
+    room: route[0].room,
+    grid: roomData.rooms[route[0].room].grid,
     wave: 0,
     waves: 0,
     coins: 0,
@@ -314,6 +425,11 @@ export function newGame(heroIds: HeroId[]): Game {
     gongs: [],
     eclipse: 0,
     sounds: [],
+    fx: [],
+    hazards: [],
+    timer: 0,
+    spawnCd: 0,
+    hurts: 0,
     npc: null,
     result: null,
     nextId: 1,
@@ -323,8 +439,9 @@ export function newGame(heroIds: HeroId[]): Game {
 }
 
 function enterRoom(g: Game, stage: number) {
+  const stop = g.route[stage];
   g.stage = stage;
-  g.room = g.route[stage];
+  g.room = stop.room;
   g.grid = roomData.rooms[g.room].grid;
   g.enemies = [];
   g.bullets = [];
@@ -334,13 +451,17 @@ function enterRoom(g: Game, stage: number) {
   g.npc = null;
   g.marks = [];
   g.gongs = [];
+  g.fx = [];
+  g.hazards = [];
   g.eclipse = 0;
+  g.timer = stop.seconds ?? 0;
+  g.spawnCd = 0;
   if (stage > 0) sfx(g, 'sail');
   g.heroes.forEach((h, i) => {
     // land side by side on the beach
     h.x = ENTRY.x + (i % 2) * 12;
     h.y = ENTRY.y + (i < 2 ? 0 : 1) * 14 - (g.heroes.length > 1 ? 7 : 0);
-    h.spin = h.swing = h.dash = 0;
+    h.spin = h.swing = h.dash = h.dagit = h.slow = 0;
     h.shrineUsed = false;
     h.choice = null;
     if (h.down && !h.gone) {
@@ -355,25 +476,31 @@ function enterRoom(g: Game, stage: number) {
     }
   });
   g.wave = 0;
-  if (g.room === 'port') {
-    g.waves = 0;
+  g.waves = stop.waves;
+  g.banner = { text: stop.title.toUpperCase(), baybayin: stop.baybayin, sub: stop.line, t: 3 };
+  if (stop.kind === 'port') {
     g.boat = { ...DOCK };
-    g.banner = { text: PORT.title, baybayin: PORT.baybayin, sub: PORT.line, t: 3 };
     g.npc = { x: 5.5 * TILE, y: 6.2 * TILE, talking: false, line: HALIYA_LINES[0] };
-  } else if (g.room === 'shore') {
+  } else if (stop.kind === 'boss' && stop.boss) {
+    spawnBoss(g, stop.boss);
+    g.dialog = { lines: bossDialogue(stop.boss, g.heroes[0].def.id), i: 0 };
+    g.wave = g.waves = 1;
+  } else if (stop.kind === 'survive') {
     g.waves = 1;
-    g.banner = { text: SHORE.title, baybayin: SHORE.baybayin, sub: SHORE.line, t: 3 };
-    g.dialog = { lines: bossDialogue(g.heroes[0].def.id), i: 0 };
+    spawnWave(g);
+  } else {
+    spawnWave(g);
+  }
+}
+
+function spawnBoss(g: Game, boss: BossType) {
+  if (boss === 'bakunawa') {
     // it surfaces off the far (east) shore, away from the landing beach
     const ring = coastRing(g);
     const start = ring[nearestRing(ring, ROOM_W, ENTRY.y, true)];
     spawnEnemy(g, 'bakunawa', start.x, start.y);
-    g.wave = 1;
   } else {
-    g.waves = 2;
-    const info = STAGES[stage - 1];
-    g.banner = { text: info.title, baybayin: info.baybayin, sub: info.line, t: 3.2 };
-    spawnWave(g);
+    spawnEnemy(g, boss, CENTER.x + 4 * TILE, CENTER.y);
   }
 }
 
@@ -395,7 +522,7 @@ function shotBlocked(g: Game, x: number, y: number) {
   return t !== FLOOR && t !== WATER;
 }
 
-function boxFree(g: Game, x: number, y: number, hw: number) {
+export function boxFree(g: Game, x: number, y: number, hw: number) {
   return (
     !solidAt(g, x - hw, y - 1) &&
     !solidAt(g, x + hw, y - 1) &&
@@ -404,7 +531,7 @@ function boxFree(g: Game, x: number, y: number, hw: number) {
   );
 }
 
-function moveBody(g: Game, o: { x: number; y: number }, dx: number, dy: number, hw: number) {
+export function moveBody(g: Game, o: { x: number; y: number }, dx: number, dy: number, hw: number) {
   if (boxFree(g, o.x + dx, o.y, hw)) o.x += dx;
   if (boxFree(g, o.x, o.y + dy, hw)) o.y += dy;
 }
@@ -449,11 +576,11 @@ export function isWater(g: Game, x: number, y: number) {
 }
 
 /** Queue a sound for the screen to play; repeats within a frame collapse into one. */
-function sfx(g: Game, id: SoundId) {
+export function sfx(g: Game, id: SoundId) {
   if (!g.sounds.includes(id)) g.sounds.push(id);
 }
 
-function randomFloor(g: Game, minDistFromHero: number) {
+export function randomFloor(g: Game, minDistFromHero: number) {
   for (let i = 0; i < 300; i++) {
     const tx = 3 + Math.floor(Math.random() * (roomData.width - 6));
     const ty = 2 + Math.floor(Math.random() * (roomData.height - 4));
@@ -467,11 +594,14 @@ function randomFloor(g: Game, minDistFromHero: number) {
 }
 
 // ---------------------------------------------------------------- spawning
-function spawnEnemy(g: Game, type: EnemyType, x: number, y: number) {
+export function spawnEnemy(g: Game, type: EnemyType, x: number, y: number, elite = false) {
   const def = ENEMIES[type];
-  const scale = 1 + (g.stage - 1) * 0.15;
-  const hp = Math.round(def.hp * (type === 'bakunawa' ? 1 : scale) * partyScale(g));
-  g.enemies.push({
+  const stop = g.route[g.stage];
+  // endless creatures toughen with every wave; bosses keep their own health
+  const tier = stop.kind === 'endless' ? 1 + g.wave * 0.4 : stop.tier;
+  const scale = def.boss ? 1 + (stop.kind === 'endless' ? g.wave * 0.04 : 0) : 1 + (tier - 1) * 0.15;
+  const hp = Math.round(def.hp * scale * partyScale(g) * (elite ? 5 : 1));
+  const e: Enemy = {
     id: g.nextId++,
     type,
     x,
@@ -480,26 +610,59 @@ function spawnEnemy(g: Game, type: EnemyType, x: number, y: number) {
     maxHp: hp,
     cd: rand(0.8, 2),
     t: Math.random() * 10,
-    spawn: type === 'bakunawa' ? 0 : 0.7,
+    spawn: def.boss ? 0 : 0.7,
     flash: 0,
     facing: -1,
     poison: 0,
     poisonTick: 0,
+    stun: 0,
+    elite,
+    ai: { mode: 'walk', t: rand(0.5, 2), dx: 0, dy: 0 },
     boss: type === 'bakunawa' ? newBoss(g, x, y) : undefined,
-  });
+  };
+  if (def.boss && type !== 'bakunawa') e.lb = newLandBoss(type as BossType);
+  g.enemies.push(e);
+  return e;
+}
+
+/** How big a creature is to hit, and to draw: champions are half again as large. */
+export function radiusOf(e: Enemy) {
+  return ENEMIES[e.type].radius + (e.elite ? 3 : 0);
 }
 
 function spawnWave(g: Game) {
   g.wave++;
-  const pool = STAGES[Math.min(g.stage, STAGES.length) - 1].pool;
-  const n = 3 + g.stage + (g.wave - 1) + (g.heroes.length - 1) * 2;
+  const stop = g.route[g.stage];
+  const extra = (g.heroes.length - 1) * 2;
+  if (stop.kind === 'endless') {
+    // a great spirit every fifth wave, the rest creatures in growing numbers
+    if (g.wave % 5 === 0) {
+      const boss = BOSSES[(g.wave / 5 - 1) % BOSSES.length];
+      spawnBoss(g, boss);
+      g.banner = { text: `WAVE ${g.wave}: ${ENEMIES[boss].name.toUpperCase()}`, sub: 'A great spirit comes for the watch.', t: 2.5 };
+      return;
+    }
+    const n = 3 + Math.floor(g.wave * 1.2) + extra;
+    for (let i = 0; i < n; i++) {
+      const p = randomFloor(g, 90);
+      spawnEnemy(g, pick(stop.pool.slice(0, Math.min(stop.pool.length, 2 + Math.floor(g.wave / 2)))), p.x, p.y);
+    }
+    g.banner = { text: `WAVE ${g.wave}`, t: 1.4 };
+    return;
+  }
+  const n = stop.kind === 'survive' ? 3 + stop.tier : 3 + stop.tier + (g.wave - 1) + extra;
   for (let i = 0; i < n; i++) {
     const p = randomFloor(g, 90);
-    spawnEnemy(g, pick(pool), p.x, p.y);
+    spawnEnemy(g, pick(stop.pool), p.x, p.y);
+  }
+  if (stop.kind === 'elite' && stop.elite && g.wave === 1) {
+    const p = randomFloor(g, 110);
+    spawnEnemy(g, stop.elite, p.x, p.y, true);
+    g.banner = { text: `CHAMPION ${ENEMIES[stop.elite].name.toUpperCase()}`, sub: stop.line, t: 2.4 };
   }
 }
 
-function addText(g: Game, x: number, y: number, text: string, color: string) {
+export function addText(g: Game, x: number, y: number, text: string, color: string) {
   g.texts.push({ id: g.nextId++, x, y, text, color, t: 0.8 });
 }
 
@@ -507,7 +670,7 @@ function dropPickup(g: Game, kind: PickupKind, x: number, y: number) {
   g.pickups.push({ id: g.nextId++, kind, x: x + rand(-4, 4), y: y + rand(-4, 4), t: 0 });
 }
 
-function shoot(g: Game, x: number, y: number, angle: number, speed: number, dmg: number, fromHero: boolean, sprite: BulletSprite, r = 2.5, pierce = false, poison?: number) {
+export function shoot(g: Game, x: number, y: number, angle: number, speed: number, dmg: number, fromHero: boolean, sprite: BulletSprite, r = 2.5, pierce = false, poison?: number) {
   const b: Bullet = {
     id: g.nextId++,
     x,
@@ -527,8 +690,15 @@ function shoot(g: Game, x: number, y: number, angle: number, speed: number, dmg:
   return b;
 }
 
-function hurtHero(g: Game, h: Hero, dmg: number) {
-  if (h.down || h.invuln > 0 || h.dash > 0 || g.result) return;
+export function hurtHero(g: Game, h: Hero, dmg: number) {
+  if (h.down || h.invuln > 0 || h.dash > 0 || h.dagit > 0 || g.result) return;
+  if (h.shield > 0) {
+    // the kalasag turns the blow aside
+    addText(g, h.x, h.y - 10, 'HARANG', '#82eed6');
+    h.invuln = 0.3;
+    return;
+  }
+  g.hurts++;
   let left = dmg;
   const absorbed = Math.min(h.armor, left);
   h.armor -= absorbed;
@@ -554,27 +724,32 @@ function hurtHero(g: Game, h: Hero, dmg: number) {
 }
 
 /** `by` is the hero who struck (their blessings apply and they gain light); poison has no striker. */
-function damageEnemy(g: Game, e: Enemy, dmg: number, by?: Hero) {
-  if (e.hp <= 0 || (e.boss && bossHidden(e.boss))) return;
-  const stunned = e.boss?.mode === 'stun';
+export function damageEnemy(g: Game, e: Enemy, dmg: number, by?: Hero) {
+  if (e.hp <= 0 || (e.boss && bossHidden(e.boss)) || e.lb?.mode === 'gone') return;
+  const stunned = e.boss?.mode === 'stun' || e.lb?.mode === 'stun';
   const d = Math.round(dmg * (by?.mods.dmg ?? 1) * (stunned ? 2 : 1) * 10) / 10;
   e.hp -= d;
   e.flash = 0.1;
-  if (by) by.light = Math.min(LIGHT_MAX, by.light + d * 1.3);
+  if (by) {
+    by.light = Math.min(LIGHT_MAX, by.light + d * 1.3 * by.charge);
+    by.ult = Math.min(ULT_MAX, by.ult + d * 0.25 * by.charge);
+  }
   addText(g, e.x, e.y - 10, `${Math.round(d)}`, stunned ? '#ffe882' : '#ffffff');
   sfx(g, 'hit');
   if (e.hp <= 0) {
-    killEnemy(g, e);
+    killEnemy(g, e, by);
     if (e.boss) bossDefeated(g, e);
+    else if (e.lb) landBossDefeated(g, e);
     else sfx(g, 'kill');
   }
 }
 
-function killEnemy(g: Game, e: Enemy) {
+function killEnemy(g: Game, e: Enemy, by?: Hero) {
   g.kills++;
+  if (by) by.ult = Math.min(ULT_MAX, by.ult + 8 * by.charge);
   const def = ENEMIES[e.type];
-  for (let i = 0; i < def.coins; i++) dropPickup(g, 'coin', e.x, e.y);
-  const orbs = e.type === 'bakunawa' ? 10 : 1 + Math.floor(Math.random() * 2);
+  for (let i = 0; i < def.coins * (e.elite ? 5 : 1); i++) dropPickup(g, 'coin', e.x, e.y);
+  const orbs = def.boss ? 10 : e.elite ? 5 : 1 + Math.floor(Math.random() * 2);
   for (let i = 0; i < orbs; i++) dropPickup(g, 'energy_orb', e.x, e.y);
   if (Math.random() < 0.06 + Math.max(...g.heroes.map((h) => h.mods.herbs))) dropPickup(g, 'potion_health', e.x, e.y);
 }
@@ -656,6 +831,8 @@ export function update(g: Game, inputs: Input[], dt: number) {
   updateBullets(g, dt);
   updatePickups(g, dt);
   updateShore(g, dt);
+  updateHazards(g, dt);
+  updateSurvive(g, dt);
   if (g.npc) {
     const npc = g.npc;
     npc.talking = g.heroes.some((h) => dist(h.x, h.y, npc.x, npc.y) < 36);
@@ -667,11 +844,12 @@ export function update(g: Game, inputs: Input[], dt: number) {
   }
   g.texts = g.texts.filter((t) => t.t > 0);
 
-  // island flow: waves, then the shrine and the boat
-  if (g.room !== 'port' && !g.boat && g.enemies.length === 0) {
-    if (g.wave < g.waves) {
+  // island flow: waves, then the shrine and the boat (or, on the last island, victory)
+  const stop = g.route[g.stage];
+  if (stop.kind !== 'port' && !g.boat && g.enemies.length === 0 && !(stop.kind === 'survive' && g.timer > 0)) {
+    if (stop.kind === 'endless' || g.wave < g.waves) {
       spawnWave(g);
-    } else if (g.room === 'shore') {
+    } else if (g.stage === g.route.length - 1) {
       g.result = 'victory';
       sfx(g, 'victory');
     } else {
@@ -694,6 +872,72 @@ export function update(g: Game, inputs: Input[], dt: number) {
   if (boat && !g.heroes.some((h) => h.choice) && standing(g).some((h) => dist(h.x, h.y, boat.x, boat.y) < 10)) {
     enterRoom(g, g.stage + 1);
   }
+}
+
+/** Survive levels: creatures keep coming until the timer runs out, then the night ends. */
+function updateSurvive(g: Game, dt: number) {
+  const stop = g.route[g.stage];
+  if (stop.kind !== 'survive' || g.timer <= 0) return;
+  g.timer -= dt;
+  g.spawnCd -= dt;
+  if (g.timer <= 0) {
+    g.timer = 0;
+    g.enemies = [];
+    g.bullets = g.bullets.filter((b) => b.fromHero);
+    g.banner = { text: 'MADALING-ARAW', sub: 'Dawn. The creatures melt back into the dark.', t: 2.5 };
+    return;
+  }
+  if (g.spawnCd <= 0 && g.enemies.length < 4 + stop.tier + g.heroes.length) {
+    g.spawnCd = Math.max(1.2, 3 - stop.tier * 0.3);
+    for (let i = 0; i < 2; i++) {
+      const p = randomFloor(g, 100);
+      spawnEnemy(g, pick(stop.pool), p.x, p.y);
+    }
+  }
+}
+
+/** Jars, venom pools, boulders and falling shells. */
+function updateHazards(g: Game, dt: number) {
+  for (const f of g.fx) f.t -= dt;
+  g.fx = g.fx.filter((f) => f.t > 0);
+  const keep: Hazard[] = [];
+  for (const z of g.hazards) {
+    z.t -= dt;
+    if (z.kind === 'pool') {
+      for (const h of g.heroes) if (dist(h.x, h.y + 4, z.x, z.y) < z.r) hurtHero(g, h, z.dmg);
+      if (z.t > 0) keep.push(z);
+      continue;
+    }
+    if (z.t > 0) {
+      keep.push(z);
+      continue;
+    }
+    if (z.kind === 'jar') {
+      for (let i = 0; i < 10; i++) shoot(g, z.x, z.y, (i / 10) * Math.PI * 2, 70, 1, false, 'shot_bug', 3);
+      addFx(g, 'boom', z.x, z.y, 0.35);
+      sfx(g, 'burst');
+    } else if (z.kind === 'boulder') {
+      for (const h of g.heroes) if (dist(h.x, h.y, z.x, z.y) < z.r) hurtHero(g, h, z.dmg);
+      for (let i = 0; i < 8; i++) shoot(g, z.x, z.y, (i / 8) * Math.PI * 2 + 0.2, 80, 1, false, 'shot_pebble', 3);
+      addFx(g, 'boom', z.x, z.y, 0.4);
+      g.shake = 0.3;
+      sfx(g, 'slam');
+    } else if (z.kind === 'shell') {
+      const by = z.owner === undefined ? undefined : g.heroes[z.owner];
+      for (const e of g.enemies) if (dist(e.x, e.y, z.x, z.y) < z.r + radiusOf(e)) damageEnemy(g, e, z.dmg, by);
+      addFx(g, 'boom', z.x, z.y, 0.35);
+      sfx(g, 'burst');
+    }
+  }
+  g.hazards = keep;
+}
+
+export function addFx(g: Game, kind: Fx['kind'], x: number, y: number, t: number) {
+  g.fx.push({ id: g.nextId++, kind, x, y, t, max: t });
+}
+
+export function addHazard(g: Game, kind: Hazard['kind'], x: number, y: number, r: number, t: number, dmg: number, owner?: number) {
+  g.hazards.push({ id: g.nextId++, kind, x, y, r, t, max: t, dmg, owner });
 }
 
 /** A downed hero gets back up after a teammate stays beside them for a moment. */
@@ -734,7 +978,7 @@ function nearestTarget(g: Game, h: Hero) {
   let best: Enemy | null = null;
   let bd = 190;
   for (const e of g.enemies) {
-    if (e.spawn > 0 || e.hp <= 0 || (e.boss && bossHidden(e.boss))) continue;
+    if (e.spawn > 0 || e.hp <= 0 || (e.boss && bossHidden(e.boss)) || e.lb?.mode === 'gone') continue;
     const d = dist(h.x, h.y, e.x, e.y);
     if (d < bd && lineOfSight(g, h.x, h.y + 2, e.x, e.y)) {
       bd = d;
@@ -757,7 +1001,15 @@ function slash(g: Game, h: Hero, aim: number, reach: number, arc: number, dmg: n
   for (const e of g.enemies) {
     if (e.spawn > 0 || e.hp <= 0) continue;
     const d = dist(h.x, cy, e.x, e.y);
-    if (d < reach + ENEMIES[e.type].radius && angleDiff(Math.atan2(e.y - cy, e.x - h.x), aim) < arc) damageEnemy(g, e, dmg, h);
+    // anything pressed right against the hero is struck whatever the swing's angle
+    if (d < reach + radiusOf(e) && (d < radiusOf(e) + 6 || angleDiff(Math.atan2(e.y - cy, e.x - h.x), aim) < arc)) {
+      damageEnemy(g, e, dmg, h);
+      const w = WEAPONS[h.weapon];
+      if (w.melee && w.poison) {
+        e.poison = w.poison;
+        if (e.poisonTick <= 0) e.poisonTick = 0.5;
+      }
+    }
   }
   for (const b of g.bullets) {
     if (b.fromHero) continue;
@@ -781,7 +1033,10 @@ function updateHero(g: Game, h: Hero, input: Input, dt: number) {
   h.dodgeCd = Math.max(0, h.dodgeCd - dt);
   h.swing = Math.max(0, h.swing - dt);
   h.spin = Math.max(0, h.spin - dt);
+  h.shield = Math.max(0, h.shield - dt);
+  h.slow = Math.max(0, h.slow - dt);
   h.sinceHit += dt;
+  updatePowers(g, h, dt);
 
   // amulets recharge after a quiet moment
   if (h.sinceHit > 3 / m.regen && h.armor < h.maxArmor) {
@@ -815,11 +1070,14 @@ function updateHero(g: Game, h: Hero, input: Input, dt: number) {
       sfx(g, 'dodge');
     }
   }
-  if (h.dash > 0) {
+  if (h.dagit > 0) {
+    // Banog's hawk dive carries him; nothing else moves him
+  } else if (h.dash > 0) {
     h.dash -= dt;
     moveBody(g, h, h.dashDx * 240 * dt, h.dashDy * 240 * dt, 5);
   } else {
-    moveBody(g, h, mx * h.def.speed * m.speed * dt, my * h.def.speed * m.speed * dt, 5);
+    const slow = h.slow > 0 ? 0.5 : 1;
+    moveBody(g, h, mx * h.def.speed * m.speed * slow * dt, my * h.def.speed * m.speed * slow * dt, 5);
   }
   h.moving = mag > 0.15 || h.dash > 0;
   if (h.moving) h.walk += dt;
@@ -833,21 +1091,127 @@ function updateHero(g: Game, h: Hero, input: Input, dt: number) {
     input.skill = false;
     if (h.light >= LIGHT_MAX) castSkill(g, h);
   }
+  if (input.ult) {
+    input.ult = false;
+    if (h.ult >= ULT_MAX) castUlt(g, h);
+  }
 
-  const w = WEAPONS[h.def.weapon];
-  if (input.attack && h.atkCd <= 0) {
+  const w = WEAPONS[h.weapon];
+  if (input.attack && h.atkCd <= 0 && h.dagit <= 0) {
     if (w.melee) {
-      slash(g, h, h.aim, w.radius * m.reach, (75 * Math.PI) / 180, w.damage);
+      slash(g, h, h.aim, w.radius * m.reach, ((w.arc ?? 75) * Math.PI) / 180, w.damage);
       h.swing = 0.14;
       h.swingAim = h.aim;
       sfx(g, 'slash');
     } else {
-      const gx = h.x + Math.cos(h.aim) * 9;
-      const gy = h.y + 3 + Math.sin(h.aim) * 9;
-      shoot(g, gx, gy, h.aim + rand(-w.spread, w.spread), w.speed, w.damage, true, w.sprite!, w.radius, w.pierce || m.pierce, w.poison).owner = h.slot;
-      sfx(g, w.sprite === 'shot_arrow' ? 'bow' : w.sprite === 'shot_spirit' ? 'orb' : 'dart');
+      // shots leave close to the body so a creature at point-blank range is still hit
+      const gx = h.x + Math.cos(h.aim) * 3;
+      const gy = h.y + 3 + Math.sin(h.aim) * 3;
+      const n = w.count ?? 1;
+      for (let i = 0; i < n; i++) {
+        const fan = n > 1 ? (i / (n - 1) - 0.5) * 2 * w.spread : rand(-w.spread, w.spread);
+        const b = shoot(g, gx, gy, h.aim + fan, w.speed, w.damage, true, w.sprite!, w.radius, w.pierce || m.pierce, w.poison);
+        b.owner = h.slot;
+        b.splash = w.splash;
+      }
+      sfx(g, w.sprite === 'shot_arrow' ? 'bow' : w.sprite === 'shot_spirit' ? 'orb' : w.sprite === 'shot_ball' ? 'burst' : 'dart');
     }
     h.atkCd = w.rate * m.rate;
+  }
+}
+
+/** The ultimates: big moments that change a fight, charged slowly by kills and damage. */
+function castUlt(g: Game, h: Hero) {
+  h.ult = 0;
+  h.skillHits = BOSS_SKILL_HITS;
+  sfx(g, 'stun');
+  addText(g, h.x, h.y - 18, `${h.def.ult.name.toUpperCase()}!`, '#ff8ad8');
+  g.shake = 0.35;
+  switch (h.def.id) {
+    case 'kidlat': // lightning on every creature
+      for (const e of [...g.enemies]) {
+        if (e.hp <= 0 || (e.boss && bossHidden(e.boss))) continue;
+        addFx(g, 'bolt', e.x, e.y, 0.45);
+        e.stun = Math.max(e.stun, 1.2);
+        damageEnemy(g, e, 18, h);
+      }
+      break;
+    case 'liksi':
+      h.stars = 3;
+      break;
+    case 'mayumi':
+      h.spirit = 8;
+      break;
+    case 'amihan': // heal the crew and lift the fallen
+      for (const o of g.heroes) {
+        if (o.gone) continue;
+        if (o.down) {
+          o.down = false;
+          o.revive = 0;
+          o.hp = 0;
+          addText(g, o.x, o.y - 16, 'BANGON!', '#ffe882');
+        }
+        o.hp = Math.min(o.maxHp, o.hp + 4);
+        o.armor = o.maxArmor;
+        o.invuln = Math.max(o.invuln, 2);
+        addFx(g, 'star', o.x, o.y - 6, 0.6);
+      }
+      sfx(g, 'heal');
+      break;
+    case 'banog': // the hawk's dive along the aim
+      h.dagit = 0.4;
+      h.dagitHit = [];
+      h.invuln = Math.max(h.invuln, 0.6);
+      break;
+    case 'alon': { // shells fall on the creatures in sight
+      const targets = g.enemies.filter((e) => e.hp > 0 && !(e.boss && bossHidden(e.boss))).slice(0, 10);
+      targets.forEach((e, i) => addHazard(g, 'shell', e.x, e.y, 26, 0.25 + i * 0.09, 16, h.slot));
+      break;
+    }
+  }
+}
+
+/** Powers that last a few seconds: the star rain, the anito, the hawk dive. */
+function updatePowers(g: Game, h: Hero, dt: number) {
+  h.fxCd -= dt;
+  if (h.stars > 0) {
+    h.stars -= dt;
+    if (h.fxCd <= 0) {
+      h.fxCd = 0.12;
+      // creatures first; a great spirit takes only as many stars as a skill burst could land
+      const live = g.enemies.filter((e) => e.hp > 0 && e.spawn <= 0 && !(e.boss && bossHidden(e.boss)) && (!ENEMIES[e.type].boss || h.skillHits > 0));
+      const small = live.filter((e) => !ENEMIES[e.type].boss);
+      if (live.length) {
+        const e = pick(small.length ? small : live);
+        if (ENEMIES[e.type].boss) h.skillHits--;
+        addFx(g, 'star', e.x, e.y, 0.3);
+        damageEnemy(g, e, 6, h);
+      }
+    }
+  }
+  if (h.spirit > 0) {
+    h.spirit -= dt;
+    if (h.fxCd <= 0) {
+      h.fxCd = 0.3;
+      const t = nearestTarget(g, h);
+      const a = g.time * 3;
+      const sx = h.x + Math.cos(a) * 14;
+      const sy = h.y + Math.sin(a) * 14;
+      if (t) {
+        const b = shoot(g, sx, sy, Math.atan2(t.y - sy, t.x - sx), 190, 5, true, 'shot_spirit', 4, true);
+        b.owner = h.slot;
+        b.skill = true;
+      }
+    }
+  }
+  if (h.dagit > 0) {
+    h.dagit -= dt;
+    moveBody(g, h, Math.cos(h.aim) * 420 * dt, Math.sin(h.aim) * 420 * dt, 5);
+    for (const e of g.enemies) {
+      if (e.hp <= 0 || h.dagitHit.includes(e.id) || dist(h.x, h.y, e.x, e.y) > radiusOf(e) + 12) continue;
+      h.dagitHit.push(e.id);
+      damageEnemy(g, e, 25, h);
+    }
   }
 }
 
@@ -885,6 +1249,19 @@ function castSkill(g: Game, h: Hero) {
       h.hp = Math.min(h.maxHp, h.hp + 2);
       h.armor = h.maxArmor;
       addText(g, h.x, h.y - 14, '+2 TAMBAL', '#62b24a');
+      break;
+    case 'banog':
+      h.shield = 3;
+      addText(g, h.x, h.y - 14, 'KALASAG!', '#82eed6');
+      break;
+    case 'alon':
+      for (const off of [-0.2, 0, 0.2]) {
+        const b = shoot(g, h.x, h.y + 2, h.aim + off, 160, 10, true, 'shot_ball', 3.5);
+        b.owner = h.slot;
+        b.splash = 26;
+        b.skill = true;
+      }
+      g.shake = 0.2;
       break;
   }
 }
@@ -963,8 +1340,16 @@ function updateEnemies(g: Game, dt: number) {
         damageEnemy(g, e, 1);
       }
     }
+    if (e.stun > 0) {
+      e.stun -= dt;
+      continue;
+    }
     if (e.boss) {
       updateBoss(g, e, e.boss, dt);
+      continue;
+    }
+    if (e.lb) {
+      updateLandBoss(g, e, e.lb, dt);
       continue;
     }
     if (e.hp <= 0) continue;
@@ -977,8 +1362,10 @@ function updateEnemies(g: Game, dt: number) {
     const d = Math.hypot(dx, dy) || 1;
     const [ux, uy] = chaseDir(g, e, h, fieldFor(h), dx / d, dy / d);
     e.facing = dx < 0 ? -1 : 1;
-    const hw = def.radius - 1;
+    const hw = radiusOf(e) - 1;
     const aim = Math.atan2(dy, dx);
+    const ai = e.ai;
+    ai.t -= dt;
 
     switch (e.type) {
       case 'duwende': {
@@ -1010,14 +1397,74 @@ function updateEnemies(g: Game, dt: number) {
         }
         break;
       }
+      case 'sigbin': {
+        // stalks, gathers itself (shaking), then charges in a straight line
+        if (ai.mode === 'walk') {
+          moveBody(g, e, ux * def.speed * dt, uy * def.speed * dt, hw);
+          if (ai.t <= 0 && d < 140) {
+            ai.mode = 'aim';
+            ai.t = 0.5;
+            ai.dx = dx / d;
+            ai.dy = dy / d;
+            addMark(g, 'line', e.x, e.y, e.x + ai.dx * 90, e.y + ai.dy * 90, 10, 0.5);
+          }
+        } else if (ai.mode === 'aim') {
+          if (ai.t <= 0) {
+            ai.mode = 'charge';
+            ai.t = 0.45;
+          }
+        } else {
+          const bx = e.x;
+          const by = e.y;
+          moveBody(g, e, ai.dx * 200 * dt, ai.dy * 200 * dt, hw);
+          if (ai.t <= 0 || (e.x === bx && e.y === by)) {
+            ai.mode = 'walk';
+            ai.t = rand(1.5, 2.5);
+          }
+        }
+        break;
+      }
+      case 'santelmo': {
+        // drifts over land and water alike, then bursts into a ring of fire
+        // it never settles over rocks or trees, where shots could not reach it
+        const want = d > 70 ? 1 : -0.4;
+        const nx = Math.max(TILE, Math.min(ROOM_W - TILE, e.x + (ux * want - uy * Math.sin(e.t)) * def.speed * dt));
+        const ny = Math.max(TILE, Math.min(ROOM_H - TILE, e.y + (uy * want + ux * Math.sin(e.t)) * def.speed * dt));
+        if (!shotBlocked(g, nx, e.y)) e.x = nx;
+        if (!shotBlocked(g, e.x, ny)) e.y = ny;
+        if (e.cd <= 0 && d < 200) {
+          for (let i = 0; i < 6; i++) shoot(g, e.x, e.y, (i / 6) * Math.PI * 2 + e.t, 65, 1, false, 'shot_fire', 3);
+          e.cd = rand(2.2, 3);
+        }
+        break;
+      }
+      case 'tiyanak': {
+        // scurries close, then leaps
+        if (ai.mode === 'leap') {
+          moveBody(g, e, ai.dx * 170 * dt, ai.dy * 170 * dt, hw);
+          if (ai.t <= 0) {
+            ai.mode = 'walk';
+            ai.t = rand(1, 1.8);
+          }
+        } else {
+          moveBody(g, e, ux * def.speed * dt, uy * def.speed * dt, hw);
+          if (ai.t <= 0 && d < 60) {
+            ai.mode = 'leap';
+            ai.t = 0.3;
+            ai.dx = dx / d;
+            ai.dy = dy / d;
+          }
+        }
+        break;
+      }
     }
-    for (const o of g.heroes) if (dist(o.x, o.y, e.x, e.y) < def.radius + 5) hurtHero(g, o, def.contact);
+    for (const o of g.heroes) if (dist(o.x, o.y, e.x, e.y) < radiusOf(e) + 5) hurtHero(g, o, def.contact * (e.elite ? 2 : 1));
   }
   g.enemies = g.enemies.filter(present);
 }
 
 /** Still on the field: alive, or the Bakunawa sinking after its defeat. */
-function present(e: Enemy) {
+export function present(e: Enemy) {
   return e.hp > 0 || (e.boss?.mode === 'dying' && e.boss.t < DEATH_TIME);
 }
 
@@ -1095,7 +1542,7 @@ function nearestRing(ring: Point[], x: number, y: number, surfacing = false) {
   return Math.max(0, best);
 }
 
-function addMark(g: Game, kind: Mark['kind'], x: number, y: number, x2: number, y2: number, w: number, t: number) {
+export function addMark(g: Game, kind: Mark['kind'], x: number, y: number, x2: number, y2: number, w: number, t: number) {
   g.marks.push({ id: g.nextId++, kind, x, y, x2, y2, w, t, max: t });
 }
 
@@ -1364,6 +1811,7 @@ function bossDefeated(g: Game, e: Enemy) {
   // the creatures it called flee with it
   g.enemies = g.enemies.filter((x) => x === e);
   g.banner = { text: 'MALAYA ANG BUWAN', sub: 'The Bakunawa lets the moon go.', t: DEATH_TIME + 1 };
+  g.eclipse = 0;
   sfx(g, 'defeat');
 }
 
@@ -1378,26 +1826,49 @@ function updateShore(g: Game, dt: number) {
   g.eclipse += (dark - g.eclipse) * Math.min(1, dt * 2);
 }
 
+/** A shell bursts: everything within its radius is struck. */
+function burst(g: Game, b: Bullet) {
+  if (!b.splash) return;
+  const by = b.owner === undefined ? undefined : g.heroes[b.owner];
+  for (const e of g.enemies) if (e.hp > 0 && dist(b.x, b.y, e.x, e.y) < b.splash + radiusOf(e)) damageEnemy(g, e, b.dmg * 0.6, by);
+  addFx(g, 'boom', b.x, b.y, 0.3);
+  b.splash = 0;
+}
+
 function updateBullets(g: Game, dt: number) {
   for (const b of g.bullets) {
+    if (b.homing && !b.fromHero) {
+      const h = nearestHero(g, b.x, b.y);
+      const want = Math.atan2(h.y - b.y, h.x - b.x);
+      const cur = Math.atan2(b.vy, b.vx);
+      let turn = want - cur;
+      while (turn > Math.PI) turn -= Math.PI * 2;
+      while (turn < -Math.PI) turn += Math.PI * 2;
+      const a = cur + Math.max(-b.homing * dt, Math.min(b.homing * dt, turn));
+      const sp = Math.hypot(b.vx, b.vy);
+      b.vx = Math.cos(a) * sp;
+      b.vy = Math.sin(a) * sp;
+    }
     b.x += b.vx * dt;
     b.y += b.vy * dt;
     b.life -= dt;
     if (shotBlocked(g, b.x, b.y)) {
+      burst(g, b);
       b.life = 0;
       continue;
     }
     if (b.fromHero) {
       const h = b.owner === undefined ? undefined : g.heroes[b.owner];
       for (const e of g.enemies) {
-        if (e.spawn > 0 || e.hp <= 0 || b.hit?.has(e.id) || (e.boss && bossHidden(e.boss))) continue;
-        if (dist(b.x, b.y, e.x, e.y) < ENEMIES[e.type].radius + b.r) {
+        if (e.spawn > 0 || e.hp <= 0 || b.hit?.has(e.id) || (e.boss && bossHidden(e.boss)) || e.lb?.mode === 'gone') continue;
+        if (dist(b.x, b.y, e.x, e.y) < radiusOf(e) + b.r) {
           // a point-blank skill burst would land every shot on the serpent's head at once
           if (e.boss && b.skill && h) {
             if (h.skillHits <= 0) continue;
             h.skillHits--;
           }
           damageEnemy(g, e, b.dmg, h);
+          if (b.splash) burst(g, b);
           if (b.poison) {
             e.poison = b.poison;
             if (e.poisonTick <= 0) e.poisonTick = 0.5;
@@ -1410,6 +1881,7 @@ function updateBullets(g: Game, dt: number) {
         }
       }
       for (const gong of g.gongs) if (b.life > 0 && dist(b.x, b.y, gong.x, gong.y) < 8 + b.r) ringGong(g, gong);
+      if (b.life - dt <= 0 && b.life > 0) burst(g, b);
     } else {
       for (const h of g.heroes) {
         if (h.down || dist(b.x, b.y, h.x, h.y + 2) >= b.r + 4) continue;

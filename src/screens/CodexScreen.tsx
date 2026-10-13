@@ -30,7 +30,7 @@ export function codexTabFor(id: string): Tab {
   return TABS.find((t) => t.entries.some((e) => e.id === id))?.id ?? 'guardians';
 }
 
-/** Kwento ("stories"): readable bios for every guardian, creature and place. */
+/** Alamat ("legends"): the lore book, with readable bios for every hero, creature, god and place. */
 export default function CodexScreen({ initial, onBack }: { initial?: string; onBack: () => void }) {
   const [tab, setTab] = useState<Tab>(initial ? codexTabFor(initial) : 'guardians');
   const entries = TABS.find((t) => t.id === tab)!.entries;
@@ -44,7 +44,7 @@ export default function CodexScreen({ initial, onBack }: { initial?: string; onB
       <View style={styles.shade} />
       <View style={styles.header}>
         <PixelText size={14} color={COLORS.gold}>
-          KWENTO
+          ALAMAT
         </PixelText>
         <View style={styles.tabs}>
           {TABS.map((t) => (

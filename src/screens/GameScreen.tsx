@@ -2,15 +2,39 @@ import { useEffect, useRef, useState } from 'react';
 import { GestureResponderEvent, Image, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { IMG, ImgKey } from '../assets';
 import { initAudio, isMuted, playMusic, playSound, setMuted } from '../audio';
-import { BoonId, BOONS, ENEMIES, HeroId, LIGHT_MAX, WEAPONS } from '../game/data';
-import { advanceDialog, Boss, bossSink, chooseBoon, Enemy, Game, Hero, Input, isWater, Mark, newGame, playerLeft, REVIVE_TIME, ROOM_H, ROOM_W, SoundId, stageLabel, update } from '../game/engine';
+import { landBossFrame } from '../game/bosses';
+import type { Run } from '../game/campaign';
+import { BoonId, BOONS, ENEMIES, LIGHT_MAX, Loadout, ULT_MAX, WEAPONS } from '../game/data';
+import {
+  advanceDialog,
+  Boss,
+  bossSink,
+  chooseBoon,
+  currentStop,
+  Enemy,
+  Game,
+  Hazard,
+  Hero,
+  Input,
+  isWater,
+  Mark,
+  newGame,
+  playerLeft,
+  REVIVE_TIME,
+  ROOM_H,
+  ROOM_W,
+  SoundId,
+  stageLabel,
+  update,
+} from '../game/engine';
+import { setMutedSave } from '../save';
 import type { Link } from '../net/link';
 import { TICK_MS } from '../net/protocol';
 import { blendGame, decodeGame, encodeGame } from '../net/snapshot';
 import { BaybayinText, COLORS, Panel, PixelButton, PixelText, Sprite } from '../ui';
 import { RunStats } from './ResultScreen';
 
-type Control = 'stick' | 'attack' | 'skill' | 'dodge' | 'pause';
+type Control = 'stick' | 'attack' | 'skill' | 'dodge' | 'ult' | 'pause';
 const STICK_R = 44;
 const SEA = '#0c2c3e';
 /** Trail positions (newest first) where the Bakunawa's coils break the water; the last is its tail. */
@@ -28,10 +52,6 @@ function Pips({ value, max, full, empty }: { value: number; max: number; full: I
   );
 }
 
-/**
- * One run. Solo, or co-op: the host phone (`link.role === 'host'`) simulates and streams the world,
- * a joining phone (`'client'`) only draws what the host sends and sends back its controls.
- */
 /** A teammate's portrait and health under the HUD. */
 function Teammate({ p }: { p: Hero }) {
   return (
@@ -44,14 +64,20 @@ function Teammate({ p }: { p: Hero }) {
   );
 }
 
+/**
+ * One run. Solo, or co-op: the host phone (`link.role === 'host'`) simulates and streams the world,
+ * a joining phone (`'client'`) only draws what the host sends and sends back its controls.
+ */
 export default function GameScreen({
-  heroes,
+  loadouts,
+  run,
   slot = 0,
   link,
   onEnd,
   onQuit,
 }: {
-  heroes: HeroId[];
+  loadouts: Loadout[];
+  run: Run;
   slot?: number;
   link?: Link;
   onEnd: (s: RunStats) => void;
@@ -59,13 +85,13 @@ export default function GameScreen({
 }) {
   const { width: W, height: H } = useWindowDimensions();
   const gameRef = useRef<Game>(null as unknown as Game);
-  if (!gameRef.current) gameRef.current = newGame(heroes);
+  if (!gameRef.current) gameRef.current = newGame(loadouts, run);
   const coop = !!link;
   const [lost, setLost] = useState<string | null>(null);
   // a joiner keeps the previous snapshot to blend toward the newest one
   const prevRef = useRef<Game | null>(null);
   const recvAt = useRef(0);
-  const input = useRef<Input>({ mx: 0, my: 0, attack: false, skill: false, dodge: false }).current;
+  const input = useRef<Input>({ mx: 0, my: 0, attack: false, skill: false, dodge: false, ult: false }).current;
   const keys = useRef({ mx: 0, my: 0, attack: false }).current;
   const touches = useRef(new Map<number, Control>()).current;
   const [stick, setStick] = useState<{ ox: number; oy: number; kx: number; ky: number } | null>(null);
@@ -80,6 +106,7 @@ export default function GameScreen({
   const attackBtn = { x: W - 80, y: H - 80, r: 48 };
   const dodgeBtn = { x: W - 178, y: H - 50, r: 30 };
   const skillBtn = { x: W - 66, y: H - 182, r: 34 };
+  const ultBtn = { x: W - 172, y: H - 142, r: 30 };
   const pauseBtn = { x: W - 28, y: 26, r: 22 };
 
   const setPause = (p: boolean) => {
@@ -129,7 +156,7 @@ export default function GameScreen({
       const frameInput = { ...input, mx: input.mx + keys.mx, my: input.my + keys.my, attack: input.attack || keys.attack };
       if (link?.role === 'client') {
         link.input(frameInput);
-        input.skill = input.dodge = false;
+        input.skill = input.dodge = input.ult = false;
         if (now - lastNet >= TICK_MS) {
           lastNet = now;
           link.flush();
@@ -141,6 +168,7 @@ export default function GameScreen({
         update(g, inputs, dt);
         input.skill = frameInput.skill;
         input.dodge = frameInput.dodge;
+        input.ult = frameInput.ult;
         for (const id of g.sounds) playSound(id);
         if (link?.role === 'host') {
           outbox.push(...g.sounds);
@@ -169,6 +197,10 @@ export default function GameScreen({
               time: g.time,
               boons: [...me.boons],
               coop,
+              run: g.run,
+              hurts: g.hurts,
+              players: g.heroes.length,
+              wave: g.wave,
             }),
           g.result === 'victory' ? 1200 : 900,
         );
@@ -219,6 +251,7 @@ export default function GameScreen({
           if (id) choose(id);
         }
         if (k === 'k') input.skill = true;
+        if (k === 'u' || k === 'i') input.ult = true;
         if (k === 'shift' || k === 'l') input.dodge = true;
       }
       if (!down.has(k) && (k === 'escape' || k === 'p')) setPause(!pausedRef.current);
@@ -254,12 +287,14 @@ export default function GameScreen({
       if (hit(pauseBtn, x, y)) c = 'pause';
       else if (hit(attackBtn, x, y)) c = 'attack';
       else if (hit(skillBtn, x, y)) c = 'skill';
+      else if (hit(ultBtn, x, y)) c = 'ult';
       else if (hit(dodgeBtn, x, y)) c = 'dodge';
       else if (x < W * 0.5 && ![...touches.values()].includes('stick')) c = 'stick';
       if (!c) continue;
       touches.set(id, c);
       if (c === 'attack') input.attack = true;
       if (c === 'skill') input.skill = true;
+      if (c === 'ult') input.ult = true;
       if (c === 'dodge') input.dodge = true;
       if (c === 'pause') setPause(true);
       if (c === 'stick') setStick({ ox: x, oy: y, kx: x, ky: y });
@@ -329,7 +364,7 @@ export default function GameScreen({
   for (const p of g.heroes) {
     if (p.gone) continue;
     const k = `h${p.slot}`;
-    const weapon = WEAPONS[p.def.weapon];
+    const weapon = WEAPONS[p.weapon];
     const frame = p.moving ? Math.floor(p.walk * 8) % 2 : 0;
     const blink = p.invuln > 0 && p.dash <= 0 && Math.floor(g.time * 20) % 2 === 0;
     const nodes: React.ReactNode[] = [shadow(p.x, p.y + 8, 10, `${k}s`)];
@@ -344,8 +379,19 @@ export default function GameScreen({
     } else {
       const deg = (p.aim * 180) / Math.PI;
       const reach = weapon.melee ? 7 : 5;
+      if (p.shield > 0) {
+        // the kalasag: a ring of light
+        nodes.push(
+          <View key={`${k}sh`} style={{ position: 'absolute', left: (p.x - 12) * s, top: (p.y - 10) * s, width: 24 * s, height: 24 * s, borderRadius: 12 * s, borderWidth: 1.5 * s, borderColor: 'rgba(130,238,214,0.85)', backgroundColor: 'rgba(130,238,214,0.12)' }} />,
+        );
+      }
+      if (p.spirit > 0) {
+        const a = g.time * 3;
+        nodes.push(sprite('projectiles_shot_spirit', p.x + Math.cos(a) * 14, p.y + Math.sin(a) * 14, 10, undefined, `${k}sp`));
+      }
+      if (p.slow > 0) nodes.push(sprite('projectiles_shot_star', p.x, p.y - 14 + Math.sin(g.time * 8), 7, undefined, `${k}ch`));
       nodes.push(
-        sprite(`heroes_${p.def.id}_${frame}`, p.x, p.y, 16, { transform: [{ scaleX: p.facing }], opacity: blink ? 0.35 : p.dash > 0 ? 0.55 : 1 }, `${k}b`),
+        sprite(`heroes_${p.def.id}_${frame}`, p.x, p.y, 16, { transform: [{ scaleX: p.facing }], opacity: blink ? 0.35 : p.dash > 0 || p.dagit > 0 ? 0.55 : 1, tintColor: p.slow > 0 && Math.floor(g.time * 6) % 2 === 0 ? '#ff8ad8' : undefined }, `${k}b`),
         sprite(`weapons_${weapon.id}`, p.x + Math.cos(p.aim) * reach, p.y + 3 + Math.sin(p.aim) * reach, 14, { transform: [{ rotate: `${deg}deg` }, { scaleY: p.facing }] }, `${k}w`),
       );
       if (p.swing > 0) {
@@ -444,19 +490,40 @@ export default function GameScreen({
     }
     const def = ENEMIES[e.type];
     const spawning = e.spawn > 0;
-    const tint = e.flash > 0 ? '#ffffff' : e.poison > 0 && Math.floor(g.time * 6) % 2 === 0 ? '#9be36d' : undefined;
-    layers.push({
-      y: e.y,
-      node: [
-        shadow(e.x, e.y + def.size / 2, def.size * 0.6, `es${e.id}`),
-        sprite(`enemies_${e.type}_${anim}`, e.x, e.y, def.size, {
-          transform: [{ scaleX: -e.facing }, { scale: spawning ? 1 - e.spawn * 0.6 : 1 }],
-          opacity: spawning ? 0.4 + 0.4 * Math.sin(g.time * 30) : 1,
-          tintColor: tint,
-        }, `e${e.id}`),
-      ],
-    });
+    const tint = e.flash > 0 ? '#ffffff' : e.stun > 0 ? '#ffe882' : e.poison > 0 && Math.floor(g.time * 6) % 2 === 0 ? '#9be36d' : undefined;
+    const size = def.size * (e.elite ? 1.5 : 1);
+    const nodes: React.ReactNode[] = [shadow(e.x, e.y + size / 2, size * 0.6, `es${e.id}`)];
+    if (e.elite) {
+      nodes.push(
+        <View key={`el${e.id}`} style={{ position: 'absolute', left: (e.x - size * 0.45) * s, top: (e.y + size * 0.35) * s, width: size * 0.9 * s, height: 5 * s, borderRadius: 3 * s, borderWidth: s, borderColor: COLORS.gold }} />,
+      );
+    }
+    let name = `enemies_${e.type}_${anim}`;
+    let flip = -e.facing;
+    if (e.lb) {
+      // the great spirits on land: frames follow what they are doing
+      const f = landBossFrame(e.lb, anim);
+      name = `enemies_${e.type}_${f}`;
+      flip = e.type === 'aswang' && e.lb.form === 1 ? e.facing : 1;
+      if (e.lb.mode === 'stun') {
+        for (let i = 0; i < 3; i++) {
+          const a = g.time * 4 + (i * Math.PI * 2) / 3;
+          nodes.push(sprite('ui_star', e.x + Math.cos(a) * 12, e.y - 22 + Math.sin(a) * 4, 8, undefined, `lz${e.id}${i}`));
+        }
+      }
+    }
+    nodes.push(
+      sprite(name, e.x, e.y, size, {
+        transform: [{ scaleX: flip }, { scale: spawning ? 1 - e.spawn * 0.6 : 1 }],
+        opacity: spawning ? 0.4 + 0.4 * Math.sin(g.time * 30) : e.lb?.mode === 'tele' && (e.lb.move === 'shift' || e.lb.move === 'blink') ? 0.5 : 1,
+        tintColor: tint,
+      }, `e${e.id}`),
+    );
+    layers.push({ y: e.y, node: nodes });
   }
+
+  // things on the ground: jars about to burst, venom, a falling boulder, falling shells
+  for (const z of g.hazards) layers.push({ y: z.y - 2, node: [hazardView(z)] });
 
   if (g.shrine) {
     const glow = h.shrineUsed ? 0 : 0.35 + 0.25 * Math.sin(g.time * 4);
@@ -488,7 +555,17 @@ export default function GameScreen({
   }
   layers.sort((a, b) => a.y - b.y);
 
-  const boss = g.enemies.find((e) => e.type === 'bakunawa');
+  const stop = currentStop(g);
+  // any great spirit on the field gets the bar: its title, its phase, and its notches
+  const boss = g.enemies.find((e) => ENEMIES[e.type].boss && (e.hp > 0 || e.boss));
+  const bossDef = boss ? ENEMIES[boss.type].boss! : null;
+  const bossInfo =
+    boss && bossDef
+      ? boss.boss
+        ? { title: bossDef.title, phase: boss.boss.mode === 'stun' ? 'NABINGI' : bossDef.phases[boss.boss.phase - 1], dazed: boss.boss.mode === 'stun', notches: [34, 67] }
+        : { title: bossDef.title, phase: boss.lb?.mode === 'stun' ? 'NATISOD' : bossDef.phases[(boss.lb?.phase ?? 1) - 1], dazed: boss.lb?.mode === 'stun', notches: [50] }
+      : null;
+  const ultReady = h.ult >= ULT_MAX;
   const lightFrac = h.light / LIGHT_MAX;
   const ready = h.light >= LIGHT_MAX;
 
@@ -505,6 +582,12 @@ export default function GameScreen({
           const rot = b.sprite === 'shot_arrow' || b.sprite === 'shot_dart';
           const deg = (Math.atan2(b.vy, b.vx) * 180) / Math.PI;
           return sprite(`projectiles_${b.sprite}`, b.x, b.y, b.r > 3 ? 10 : rot ? 9 : 7, rot ? { transform: [{ rotate: `${deg}deg` }] } : undefined, `b${b.id}`);
+        })}
+        {g.fx.map((f) => {
+          const k = 1 - f.t / f.max;
+          if (f.kind === 'bolt') return img('fx_bolt', f.x, f.y - 18, 8, 40, { opacity: 1 - k * 0.6 }, `fx${f.id}`);
+          if (f.kind === 'boom') return sprite(`fx_boom_${k < 0.5 ? 0 : 1}`, f.x, f.y, 26 + k * 10, { opacity: 1 - k * 0.5 }, `fx${f.id}`);
+          return sprite('projectiles_shot_star', f.x, f.y - k * 10, 10, { opacity: 1 - k }, `fx${f.id}`);
         })}
         {g.texts.map((t) => (
           <PixelText
@@ -558,6 +641,12 @@ export default function GameScreen({
               <View style={[styles.lampFill, { width: `${lightFrac * 100}%`, backgroundColor: ready ? COLORS.gold : COLORS.light }]} />
             </View>
           </View>
+          <View style={styles.lamp}>
+            <Sprite name="ui_star" size={12} />
+            <View style={styles.lampTrack}>
+              <View style={[styles.lampFill, { width: `${(h.ult / ULT_MAX) * 100}%`, backgroundColor: h.ult >= ULT_MAX ? '#ff8ad8' : '#a0508c' }]} />
+            </View>
+          </View>
           {h.boons.length > 0 && (
             <View style={styles.pips}>
               {h.boons.map((b) => (
@@ -576,19 +665,34 @@ export default function GameScreen({
           {g.coins}
         </PixelText>
         <PixelText size={9} style={{ marginRight: 52 }}>
-          {`${stageLabel(g)}  ${g.stage}/${g.route.length - 1}`}
+          {g.route.length > 1 ? `${stageLabel(g)}  ${g.stage}/${g.route.length - 1}` : stageLabel(g)}
         </PixelText>
       </View>
       {button('ui_btn_pause', pauseBtn)}
 
-      {boss?.boss && (
+      {stop.kind === 'survive' && g.timer > 0 && (
         <View pointerEvents="none" style={[styles.bossBar, { left: W * 0.3, width: W * 0.4 }]}>
-          <PixelText size={8} color={boss.boss.mode === 'stun' ? COLORS.gold : '#ff8a7a'}>
-            {`${ENEMIES.bakunawa.boss!.title} · ${boss.boss.mode === 'stun' ? 'NABINGI' : ENEMIES.bakunawa.boss!.phases[boss.boss.phase - 1]}`}
+          <PixelText size={8} color={COLORS.gold}>
+            {`HOLD UNTIL DAWN  ${Math.floor(g.timer / 60)}:${String(Math.ceil(g.timer % 60) % 60).padStart(2, '0')}`}
           </PixelText>
           <View style={styles.bossTrack}>
-            <View style={[styles.lampFill, { width: `${(Math.max(0, boss.hp) / boss.maxHp) * 100}%`, backgroundColor: boss.boss.mode === 'stun' ? COLORS.gold : COLORS.red }]} />
-            {[34, 67].map((p) => (
+            <View style={[styles.lampFill, { width: `${(1 - g.timer / (stop.seconds ?? 1)) * 100}%`, backgroundColor: COLORS.light }]} />
+          </View>
+        </View>
+      )}
+      {stop.kind === 'endless' && !bossInfo && (
+        <View pointerEvents="none" style={[styles.bossBar, { left: W * 0.3, width: W * 0.4 }]}>
+          <PixelText size={10} color={COLORS.gold}>{`ALON ${g.wave}`}</PixelText>
+        </View>
+      )}
+      {bossInfo && boss && (
+        <View pointerEvents="none" style={[styles.bossBar, { left: W * 0.3, width: W * 0.4 }]}>
+          <PixelText size={8} color={bossInfo.dazed ? COLORS.gold : '#ff8a7a'}>
+            {`${bossInfo.title} · ${bossInfo.phase}`}
+          </PixelText>
+          <View style={styles.bossTrack}>
+            <View style={[styles.lampFill, { width: `${(Math.max(0, boss.hp) / boss.maxHp) * 100}%`, backgroundColor: bossInfo.dazed ? COLORS.gold : COLORS.red }]} />
+            {bossInfo.notches.map((p) => (
               <View key={p} style={[styles.bossNotch, { left: `${p}%` }]} />
             ))}
           </View>
@@ -616,6 +720,12 @@ export default function GameScreen({
       {button('ui_btn_attack', attackBtn, input.attack ? 0.75 : 1)}
       {button('ui_btn_dodge', dodgeBtn, h.dodgeCd > 0 ? 0.45 : 1)}
       {button('ui_btn_skill', skillBtn, ready ? 1 : 0.4, ready ? 1 + 0.06 * Math.sin(g.time * 8) : 1)}
+      {button('ui_btn_ult', ultBtn, ultReady ? 1 : 0.35, ultReady ? 1 + 0.08 * Math.sin(g.time * 10) : 1)}
+      <View pointerEvents="none" style={[styles.abs, { left: ultBtn.x - 50, top: ultBtn.y + ultBtn.r, width: 100, alignItems: 'center' }]}>
+        <PixelText size={6} color={ultReady ? '#ff8ad8' : COLORS.dim}>
+          {ultReady ? h.def.ult.name.toUpperCase() : `${Math.floor((h.ult / ULT_MAX) * 100)}%`}
+        </PixelText>
+      </View>
       {!ready && (
         <View pointerEvents="none" style={[styles.abs, { left: skillBtn.x - 24, top: skillBtn.y - 8, width: 48, alignItems: 'center' }]}>
           <PixelText size={9}>{`${Math.floor(lightFrac * 100)}%`}</PixelText>
@@ -742,6 +852,7 @@ export default function GameScreen({
               label={muted ? 'SOUND: OFF' : 'SOUND: ON'}
               onPress={() => {
                 setMuted(!muted);
+                setMutedSave(!muted);
                 setMutedState(!muted);
               }}
               color="#2c5a60"
@@ -753,6 +864,28 @@ export default function GameScreen({
       )}
     </View>
   );
+
+  function hazardView(z: Hazard) {
+    const k = 1 - z.t / z.max; // 0 when placed, 1 when it goes off
+    if (z.kind === 'pool') {
+      return (
+        <View key={`z${z.id}`} style={{ position: 'absolute', left: (z.x - z.r) * s, top: (z.y - z.r * 0.6) * s, width: z.r * 2 * s, height: z.r * 1.2 * s, borderRadius: z.r * s, backgroundColor: 'rgba(98,178,74,0.45)', borderWidth: s, borderColor: 'rgba(42,106,58,0.9)' }} />
+      );
+    }
+    if (z.kind === 'jar') {
+      const shake = Math.sin(g.time * 40) * k * 1.5;
+      return (
+        <View key={`z${z.id}`} style={{ position: 'absolute', left: (z.x - 5 + shake) * s, top: (z.y - 7) * s, width: 10 * s, height: 12 * s, borderRadius: 4 * s, backgroundColor: '#5c3820', borderWidth: s, borderColor: '#0c161c' }} />
+      );
+    }
+    // a boulder or a shell, falling from the sky onto its mark
+    const drop = (1 - k) * 60;
+    return (
+      <View key={`z${z.id}`} style={StyleSheet.absoluteFill}>
+        {sprite(z.kind === 'boulder' ? 'tiles_boulder' : 'projectiles_shot_ball', z.x, z.y - drop, z.kind === 'boulder' ? 18 : 8)}
+      </View>
+    );
+  }
 
   /** Telegraphs: a bite's path, where it will surface, and the tidal wave's wall with its gap. */
   function markView(m: Mark) {
