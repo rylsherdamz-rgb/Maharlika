@@ -2579,6 +2579,175 @@ CHARMS = {
     ],
 }
 
+# ---------------------------------------------------------------- menus: mode emblems, icons, backgrounds (docs/DESIGN.md)
+def emblem_campaign():
+    """A sea chart with five islands joined by a dotted route."""
+    img = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rectangle([2, 5, 29, 27], fill=PAL["w"])
+    d.rectangle([2, 5, 29, 6], fill=PAL["h"])
+    d.rectangle([2, 26, 29, 27], fill=PAL["h"])
+    d.line([(2, 5), (2, 27)], fill=PAL["N"])
+    d.line([(29, 5), (29, 27)], fill=PAL["N"])
+    pts = [(6, 22), (11, 15), (16, 20), (21, 12), (25, 17)]
+    for a, b in zip(pts, pts[1:]):
+        for i in range(0, 8, 2):
+            t = i / 8
+            d.point((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t), fill=PAL["r"])
+    for i, (x, y) in enumerate(pts):
+        d.ellipse([x - 2, y - 2, x + 2, y + 1], fill=PAL["G"] if i < 4 else PAL["R"])
+    add_outline(img)
+    return img
+
+
+def emblem_voyage():
+    """The balangay under sail."""
+    img = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.line([(16, 3), (16, 22)], fill=PAL["n"])
+    d.polygon([(16, 4), (27, 8), (27, 19), (16, 20)], fill=PAL["w"])
+    d.rectangle([17, 11, 26, 13], fill=PAL["R"])
+    d.polygon([(3, 21), (29, 21), (25, 27), (7, 27)], fill=PAL["N"])
+    d.line([(4, 22), (28, 22)], fill=PAL["y"])
+    d.line([(2, 19), (5, 22)], fill=PAL["N"])
+    d.line([(30, 19), (27, 22)], fill=PAL["N"])
+    for x in range(4, 29, 5):
+        d.line([(x, 29), (x + 2, 29)], fill=PAL["C"])
+    add_outline(img)
+    return img
+
+
+def emblem_endless():
+    """The watch: a lantern burning through the night."""
+    img = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.line([(16, 1), (16, 5)], fill=PAL["y"])
+    d.polygon([(10, 6), (22, 6), (20, 9), (12, 9)], fill=PAL["y"])
+    d.rectangle([11, 9, 21, 24], fill=PAL["A"])
+    d.ellipse([13, 12, 19, 22], fill=PAL["Y"])
+    d.ellipse([15, 15, 17, 20], fill=PAL["W"])
+    for x in (11, 21):
+        d.line([(x, 9), (x, 24)], fill=PAL["y"])
+    d.polygon([(10, 24), (22, 24), (20, 28), (12, 28)], fill=PAL["y"])
+    add_outline(img)
+    return img
+
+
+def emblem_bossrush():
+    """The serpent's eye, slit and burning."""
+    img = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.polygon([(2, 16), (10, 8), (22, 8), (30, 16), (22, 24), (10, 24)], fill=PAL["T"])
+    d.ellipse([9, 9, 23, 23], fill=PAL["A"])
+    d.ellipse([11, 11, 21, 21], fill=PAL["X"])
+    d.rectangle([15, 10, 17, 22], fill=PAL["E"])
+    for x, y in ((4, 9), (8, 5), (24, 5), (28, 9)):
+        d.polygon([(x, y), (x - 1, y - 4), (x + 2, y - 1)], fill=PAL["R"])
+    add_outline(img)
+    return img
+
+
+EMBLEMS = {"campaign": emblem_campaign, "voyage": emblem_voyage, "endless": emblem_endless, "bossrush": emblem_bossrush}
+
+# 12x12 interface icons, drawn in the light text color so they sit inline without boxes
+ICONS = {
+    "back": ["", "....W.......", "...WW.......", "..WWWWWWWW..", ".WWWWWWWWW..", "..WWWWWWWW..", "...WW.......", "....W......."],
+    "settings": ["", ".....WW.....", "..W.WWWW.W..", "...WWWWWW...", "..WWW..WWW..", ".WWW....WWW.", ".WWW....WWW.", "..WWW..WWW..", "...WWWWWW...", "..W.WWWW.W..", ".....WW....."],
+    "help": ["", "...WWWWW....", "..WW...WW...", ".......WW...", "......WW....", ".....WW.....", ".....WW.....", "", ".....WW.....", ".....WW....."],
+    "book": ["", "..WWW..WWW..", ".WhhhW.hhhW.", ".WhhhW.hhhW.", ".WhhhW.hhhW.", ".WhhhW.hhhW.", ".WhhhW.hhhW.", ".WWWWWWWWWW."],
+    "stall": ["", ".RWRWRWRWR..", "RWRWRWRWRW..", ".W.......W..", ".W..AA...W..", ".W.AAAA..W..", ".WNNNNNNNW..", ".W.......W.."],
+    "crew": ["", "..WW....WW..", ".WWWW..WWWW.", "..WW....WW..", ".WWWW..WWWW.", "WWWWWWWWWWWW", "WWWWWWWWWWWW"],
+    "wifi": ["", "..WWWWWWWW..", ".W........W.", "...WWWWWW...", "..W......W..", "....WWWW....", "...W....W...", ".....WW.....", ".....WW....."],
+    "globe": ["", "....WWWW....", "..WW.WW.WW..", ".W..W..W..W.", ".WWWWWWWWWW.", ".W..W..W..W.", ".WWWWWWWWWW.", ".W..W..W..W.", "..WW.WW.WW..", "....WWWW...."],
+    "play": ["", "..WW........", "..WWWW......", "..WWWWWW....", "..WWWWWWWW..", "..WWWWWW....", "..WWWW......", "..WW........"],
+    "check": ["", "", "..........W.", ".........WW.", "W.......WW..", "WW.....WW...", ".WW...WW....", "..WW.WW.....", "...WWW......"],
+}
+
+
+def bg_seachart():
+    """An old sea chart of the islands, for the campaign map."""
+    img = Image.new("RGBA", (320, 180), (0, 0, 0, 255))
+    dither_gradient(img, (24, 46, 58), (14, 30, 42), 0, 180)
+    d = ImageDraw.Draw(img)
+    rnd = random.Random(77)
+    for _ in range(90):  # sea ripples
+        x, y = rnd.randrange(320), rnd.randrange(180)
+        d.line([(x, y), (x + 3, y)], fill=(40, 70, 82))
+    land, shore = (58, 78, 52), (150, 136, 96)
+    # a loose archipelago: Luzon, the Visayas, Mindanao, Palawan
+    for poly in (
+        [(120, 10), (150, 8), (160, 30), (150, 60), (164, 76), (150, 84), (132, 70), (126, 44)],
+        [(150, 92), (176, 90), (190, 104), (170, 110), (150, 104)],
+        [(196, 96), (214, 100), (210, 116), (194, 112)],
+        [(120, 100), (140, 104), (134, 118), (118, 114)],
+        [(170, 128), (220, 124), (236, 146), (210, 166), (176, 160), (164, 144)],
+        [(70, 104), (84, 100), (64, 138), (52, 150), (48, 144)],
+    ):
+        d.polygon(poly, fill=shore)
+        inner = [(x + (1 if x < 150 else -1), y + 1) for x, y in poly]
+        d.polygon(inner, fill=land)
+    for x in range(8, 320, 32):  # chart grid
+        for y in range(0, 180, 3):
+            d.point((x, y), fill=(36, 60, 72))
+    for y in range(8, 180, 32):
+        for x in range(0, 320, 3):
+            d.point((x, y), fill=(36, 60, 72))
+    cx, cy = 286, 146  # compass rose
+    d.line([(cx, cy - 16), (cx, cy + 16)], fill=PAL["h"])
+    d.line([(cx - 16, cy), (cx + 16, cy)], fill=PAL["h"])
+    d.polygon([(cx, cy - 16), (cx - 3, cy), (cx + 3, cy)], fill=PAL["R"])
+    return img
+
+
+def bg_tindahan():
+    """A market stall at night, lanterns lit, for the tindahan."""
+    img = Image.new("RGBA", (320, 180), (0, 0, 0, 255))
+    dither_gradient(img, (16, 12, 28), (40, 26, 40), 0, 120)
+    stars(img, 30, 88, 60)
+    d = ImageDraw.Draw(img)
+    d.rectangle([0, 132, 320, 180], fill=(46, 34, 30))
+    d.rectangle([40, 50, 280, 132], fill=(60, 40, 30))                   # the stall
+    d.polygon([(28, 52), (160, 20), (292, 52)], fill=(120, 96, 52))      # nipa roof
+    for x in range(40, 292, 8):
+        d.line([(x, 52), (x - 4, 58)], fill=(96, 74, 40))
+    for x in (60, 120, 200, 260):                                        # wares on shelves
+        d.rectangle([x - 10, 76, x + 10, 78], fill=(92, 60, 40))
+        d.ellipse([x - 8, 66, x - 2, 76], fill=PAL["A"])
+        d.rectangle([x + 1, 68, x + 7, 76], fill=PAL["C"])
+    d.rectangle([40, 104, 280, 132], fill=(84, 56, 36))                  # counter
+    d.line([(40, 104), (280, 104)], fill=(120, 84, 52))
+    for x in (40, 280):
+        d.rectangle([x - 3, 50, x + 3, 132], fill=(40, 26, 20))
+    for x in (90, 160, 230):                                             # lanterns
+        d.line([(x, 52), (x, 60)], fill=(40, 26, 20))
+        glow_disc(img, x, 66, 5, (255, 186, 72))
+        d.ellipse([x - 5, 60, x + 5, 72], fill=PAL["A"])
+    return img
+
+
+def bg_pier():
+    """The pier at Tondo at night, boats waiting, for co-op."""
+    img = Image.new("RGBA", (320, 180), (0, 0, 0, 255))
+    dither_gradient(img, (12, 14, 30), (34, 30, 52), 0, 110)
+    stars(img, 50, 99, 90)
+    moon(img, 60, 34, 12)
+    sea(img, 110, (14, 30, 44), (8, 18, 30), 5)
+    moon_path(img, 60, 112, (60, 90, 110))
+    d = ImageDraw.Draw(img)
+    d.rectangle([150, 118, 320, 126], fill=(70, 50, 36))                 # the pier
+    for x in range(156, 320, 18):
+        d.rectangle([x, 126, x + 3, 160], fill=(46, 32, 24))
+    for x in (176, 236, 296):                                            # posts with lamps
+        d.rectangle([x, 96, x + 2, 118], fill=(46, 32, 24))
+        glow_disc(img, x + 1, 94, 3, (255, 200, 110))
+        d.ellipse([x - 1, 91, x + 3, 96], fill=PAL["Y"])
+    for i, x in enumerate((40, 96)):                                     # balangay moored
+        img.alpha_composite(up(balangay(i % 2), 2), (x, 116))
+    return img
+
+
+MENU_BACKGROUNDS = {"seachart": bg_seachart, "tindahan": bg_tindahan, "pier": bg_pier}
+
 # ---------------------------------------------------------------- main
 def main():
     import shutil
@@ -2658,6 +2827,12 @@ def main():
         save(fn(), f"story/{name}.png", SCREEN_SCALE)
     for name, rows in CHARMS.items():
         save(rows_to_img(rows), f"ui/charm_{name}.png")
+    for name, fn in EMBLEMS.items():
+        save(fn(), f"ui/mode_{name}.png")
+    for name, rows in ICONS.items():
+        save(rows_to_img(rows, 12, 12, outline=False), f"ui/icon_{name}.png")
+    for name, fn in MENU_BACKGROUNDS.items():
+        save(fn(), f"screens/{name}_bg.png", SCREEN_SCALE)
     for name, fn in (("01_mactan", story_mactan), ("02_maharlika", story_maharlika), ("03_legend", story_legend),
                      ("04_haliya", story_haliya), ("05_eclipse", story_eclipse), ("06_call", story_call),
                      ("07_noise", story_noise), ("08_dawn", story_dawn)):
