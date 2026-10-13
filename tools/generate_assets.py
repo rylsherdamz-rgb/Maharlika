@@ -311,44 +311,102 @@ ENEMIES = {
 }
 
 
-def bakunawa_frame(f):
-    """Bakunawa, the moon-eating sea serpent. 32x32, procedural, outlined."""
+def splash(d, x0, x1, y, f):
+    """Foam where the serpent breaks the surface."""
+    d.line([(x0, y), (x1, y)], fill=PAL["C"])
+    for x in range(x0 + (f % 2), x1, 3):
+        d.point((x, y - 1), fill=PAL["V"])
+    d.point([(x0 - 1, y - 1 - f % 2), (x1 + 1, y - 2 + f % 2)], fill=PAL["V"])
+
+
+def bakunawa_head(f):
+    """The Bakunawa's head rising from the sea, side-on and facing right. 32x32.
+
+    Frames: 0 and 1 idle (jaw and whiskers sway), 2 the gaping roar it
+    shows before a bite or a burst. The neck leans back into the water so
+    the silhouette is a long dragon head, never an upright column.
+    """
     img = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    T, t, C = PAL["T"], PAL["t"], PAL["C"]
-    wave = 1 if f else 0
-    # coils (back to front)
-    d.ellipse([3, 20 + wave, 17, 30 + wave], fill=t)
-    d.ellipse([14, 21 - wave, 29, 30 - wave], fill=t)
-    d.ellipse([5, 21 + wave, 15, 28 + wave], fill=T)
-    d.ellipse([16, 22 - wave, 27, 29 - wave], fill=T)
-    # belly scales
-    for x in range(7, 26, 3):
-        d.point((x, 27), fill=PAL["Q"])
-    # neck rising
-    d.polygon([(11, 23), (19, 23), (21, 12), (13, 10)], fill=T)
-    d.line([(14, 22), (17, 12)], fill=PAL["Q"], width=2)
-    # dorsal fins
-    for i, (x, y) in enumerate(((10, 18), (11, 14), (4, 21), (25, 21))):
-        d.polygon([(x, y), (x - 3, y - 3 - wave), (x + 1, y - 1)], fill=PAL["R"])
-    # head
-    d.ellipse([10, 3, 24, 13], fill=T)
-    d.polygon([(20, 6), (30, 7), (30, 9), (21, 11)], fill=T)          # upper snout
-    jaw = 2 + f * 2
-    d.polygon([(19, 11), (29, 10 + jaw), (28, 12 + jaw), (18, 13)], fill=t)  # jaw
-    d.polygon([(21, 10), (29, 9), (29, 10 + jaw)], fill=PAL["r"])         # mouth
-    d.point([(23, 10), (26, 10)], fill=PAL["W"])                           # fangs
-    # horns + whiskers
-    d.line([(13, 4), (9, 0)], fill=PAL["H"])
-    d.line([(16, 3), (14, -1)], fill=PAL["H"])
-    d.line([(28, 8), (31, 5 - wave)], fill=PAL["Y"])
-    # eye
-    eye = PAL["X"] if f else PAL["A"]
-    d.rectangle([18, 6, 19, 7], fill=eye)
-    # moon-glow scales
-    for (x, y) in ((12, 7), (14, 9), (6, 24), (20, 25), (24, 24)):
-        d.point((x, y), fill=C)
+    T, t, R, Q = PAL["T"], PAL["t"], PAL["R"], PAL["Q"]
+    gape = (1, 2, 5)[f]
+    sway = (0, 1, 0)[f]
+    # crest: a frill of red fins running down the back of the skull and neck
+    for (x, y, ln) in ((9, 6, 5), (6, 9, 5), (4, 13, 4), (3, 18, 4), (2, 23, 3)):
+        d.polygon([(x, y), (x - ln, y - 2 - sway), (x - 1, y + 3)], fill=R)
+    # neck: a thick S-curve leaning back into the water
+    d.polygon([(4, 29), (3, 22), (5, 15), (9, 11), (16, 13), (12, 18), (12, 24), (15, 29)], fill=T)
+    d.polygon([(11, 17), (14, 13), (16, 14), (13, 19), (13, 24), (15, 29), (12, 29), (11, 23)], fill=Q)  # belly plates
+    for y in (19, 22, 25):
+        d.line([(11, y), (13, y)], fill=PAL["q"])
+    # skull and the long upper snout
+    d.polygon([(6, 10), (10, 5), (17, 4), (22, 6), (30, 8), (31, 10), (29, 12), (16, 12), (8, 14)], fill=T)
+    d.line([(11, 5), (21, 6)], fill=t)                                    # brow ridge
+    d.line([(16, 11), (29, 11)], fill=t)                                  # lip line
+    # lower jaw hinged under the eye
+    jaw_tip = 12 + gape
+    d.polygon([(10, 14), (16, 13), (28, jaw_tip), (27, jaw_tip + 2), (16, 16 + gape // 2), (10, 16)], fill=t)
+    if gape > 1:  # mouth and fangs
+        d.polygon([(16, 12), (29, 12), (27, jaw_tip), (16, 13 + gape // 2)], fill=PAL["r"])
+        for x in (19, 22, 25, 28):
+            d.point((x, 12), fill=PAL["W"])
+        for x in (20, 23, 26):
+            d.point((x, min(jaw_tip, 12 + gape * (x - 16) // 12)), fill=PAL["W"])
+    # eye: a glowing moon-gold slit
+    d.rectangle([14, 7, 16, 8], fill=PAL["A"] if f < 2 else PAL["X"])
+    d.line([(15, 7), (15, 8)], fill=PAL["E"])
+    # swept-back horns
+    d.line([(10, 5), (4, 1)], fill=PAL["H"])
+    d.line([(13, 4), (9, 0)], fill=PAL["h"])
+    # whiskers trailing from the snout and the jaw
+    d.line([(29, 9), (31, 6 - sway)], fill=PAL["Y"])
+    d.line([(17, 15 + gape // 2), (21, 18 + sway), (24, 19 + sway)], fill=PAL["Y"])
+    # scales that catch the moonlight
+    for (x, y) in ((8, 9), (11, 9), (19, 9), (23, 9), (6, 19), (7, 25)):
+        d.point((x, y), fill=PAL["C"])
     add_outline(img)
+    splash(d, 1, 17, 30, f)
+    return img
+
+
+def bakunawa_hump(f):
+    """One coil of the body arching out of the sea, crested with fins. 16x16."""
+    img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    top = 3 + f % 2
+    d.ellipse([0, top, 15, 24], fill=PAL["T"])
+    d.ellipse([4, top + 5, 11, 24], fill=PAL["Q"])                        # pale belly on the inside
+    d.ellipse([5, top + 6, 10, 24], fill=(0, 0, 0, 0))
+    d.rectangle([0, 13, 15, 15], fill=(0, 0, 0, 0))                        # below the waterline
+    for x, y in ((4, top + 1), (8, top - 1), (12, top + 1)):             # dorsal fins
+        d.polygon([(x - 2, y + 1), (x - 3, y - 3), (x + 1, y + 1)], fill=PAL["R"])
+    d.point([(2, top + 6), (13, top + 6)], fill=PAL["C"])
+    add_outline(img)
+    splash(d, 0, 15, 13, f)
+    return img
+
+
+def bakunawa_tail(f):
+    """The tail fin flicking out of the water. 16x16."""
+    img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    s = f % 2
+    d.polygon([(4, 12), (6, 7), (9, 5), (10, 8), (8, 12)], fill=PAL["T"])
+    d.polygon([(8, 6), (12, 1 + s), (14, 4), (11, 7)], fill=PAL["R"])       # fan fin
+    d.polygon([(8, 6), (5, 1 - s), (7, 1), (10, 5)], fill=PAL["r"])
+    d.line([(6, 11), (8, 7)], fill=PAL["Q"])
+    add_outline(img)
+    splash(d, 2, 12, 13, f)
+    return img
+
+
+def bakunawa_frame(f):
+    """Head with two coils and a tail behind it: the brand sheet and preview pose."""
+    img = Image.new("RGBA", (64, 32), (0, 0, 0, 0))
+    img.alpha_composite(bakunawa_tail(f), (0, 16))
+    img.alpha_composite(bakunawa_hump(f + 1), (12, 16))
+    img.alpha_composite(bakunawa_hump(f), (24, 16))
+    img.alpha_composite(bakunawa_head(f), (32, 0))
     return img
 
 
@@ -1460,7 +1518,7 @@ def brand_sheet():
     img.alpha_composite(up(balangay(0), 2), (260, 96))
     for i, name in enumerate(ENEMIES):
         img.alpha_composite(up(rows_to_img(ENEMIES[name][0]), 2), (16 + i * 40, 150))
-    img.alpha_composite(up(bakunawa_frame(1), 2), (236, 136))
+    img.alpha_composite(up(bakunawa_frame(1), 2), (184, 138))
     return img
 
 # ---------------------------------------------------------------- story cast: Haliya, portraits, props
@@ -1587,22 +1645,32 @@ def portrait(skin, shade, hair, outfit, style, extras=()):
 
 
 def bakunawa_portrait():
+    """Dialogue portrait: the same head as the sprite, close up, jaws parted."""
     img = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    T, t = PAL["T"], PAL["t"]
-    for x, y in ((4, 6), (9, 3), (14, 4)):  # crest fins
-        d.polygon([(x, y + 4), (x + 2, y - 3), (x + 5, y + 4)], fill=PAL["R"])
-    d.ellipse([1, 6, 23, 26], fill=T)
-    d.polygon([(16, 9), (31, 12), (31, 16), (17, 18)], fill=T)           # snout
-    d.polygon([(15, 19), (30, 19), (28, 26), (12, 26)], fill=t)          # lower jaw
-    d.polygon([(17, 17), (30, 17), (29, 21), (16, 21)], fill=PAL["r"])  # mouth
-    for x in (19, 23, 27):
-        d.point([(x, 17), (x + 1, 21)], fill=PAL["W"])
-    d.ellipse([9, 10, 15, 15], fill=PAL["Y"])
-    d.line([(12, 10), (12, 15)], fill=PAL["E"])
-    d.line([(7, 7), (2, 0)], fill=PAL["H"])
-    d.line([(29, 13), (31, 9)], fill=PAL["Y"])
-    for (x, y) in ((4, 15), (6, 20), (10, 22), (5, 11)):
+    T, t, R = PAL["T"], PAL["t"], PAL["R"]
+    for (x, y, ln) in ((10, 6, 6), (6, 10, 6), (3, 16, 5), (2, 23, 4)):   # crest frill
+        d.polygon([(x, y), (x - ln, y - 3), (x - 1, y + 4)], fill=R)
+    d.polygon([(2, 31), (2, 16), (6, 8), (12, 4), (20, 4), (26, 8), (31, 11), (31, 15),
+               (18, 16), (12, 22), (12, 31)], fill=T)                     # skull, snout, neck
+    d.line([(9, 7), (22, 7)], fill=t)                                     # brow ridge
+    d.polygon([(14, 19), (31, 17), (31, 24), (18, 25), (12, 27)], fill=t)  # lower jaw
+    d.polygon([(16, 16), (31, 15), (31, 19), (16, 21)], fill=PAL["r"])     # mouth
+    for x in (19, 23, 27, 30):
+        d.point((x, 16), fill=PAL["W"])
+    for x in (21, 25, 29):
+        d.point((x, 19), fill=PAL["W"])
+    d.polygon([(4, 24), (10, 22), (12, 31), (5, 31)], fill=PAL["Q"])     # throat plates
+    for y in (25, 28):
+        d.line([(5, y), (11, y)], fill=PAL["q"])
+    d.ellipse([12, 8, 18, 13], fill=PAL["A"])                            # moon-gold eye
+    d.line([(15, 8), (15, 13)], fill=PAL["E"])
+    d.point((14, 9), fill=PAL["Y"])
+    d.line([(10, 5), (3, 0)], fill=PAL["H"])                              # horns
+    d.line([(14, 4), (9, 0)], fill=PAL["h"])
+    d.line([(29, 11), (31, 8)], fill=PAL["Y"])                            # whiskers
+    d.line([(18, 24), (23, 28), (28, 29)], fill=PAL["Y"])
+    for (x, y) in ((6, 14), (9, 17), (21, 10), (25, 11), (4, 20)):
         d.point((x, y), fill=PAL["C"])
     add_outline(img)
     return img
@@ -1937,8 +2005,11 @@ def main():
     for name, frames in ENEMIES.items():
         for f, rows in enumerate(frames):
             save(rows_to_img(rows), f"sprites/enemies/{name}_{f}.png")
+    for f in range(3):
+        save(bakunawa_head(f), f"sprites/enemies/bakunawa_{f}.png")
     for f in range(2):
-        save(bakunawa_frame(f), f"sprites/enemies/bakunawa_{f}.png")
+        save(bakunawa_hump(f), f"sprites/enemies/bakunawa_hump_{f}.png")
+        save(bakunawa_tail(f), f"sprites/enemies/bakunawa_tail_{f}.png")
     for name, rows in WEAPONS.items():
         save(rows_to_img(rows), f"sprites/weapons/{name}.png")
     for name, rows in PROJECTILES.items():
