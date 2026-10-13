@@ -54,6 +54,10 @@ and the **Kwento** codex (Maharlika · Creatures · The Gods · The World) with 
 
 Web build: `WASD` move, `Space` attack, `Shift` dodge, `K` skill, `1-3` choose a blessing, `Esc` pause.
 
+## Co-op
+
+Up to four phones on the same Wi-Fi: pick a hero, tap **CO-OP**, one phone hosts, the others join with its island number. Needs the installed app (EAS build), not Expo Go. See [`docs/COOP.md`](docs/COOP.md).
+
 ## Running it
 
 ```bash
