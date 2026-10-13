@@ -310,7 +310,8 @@ function enterRoom(g: Game, stage: number) {
     g.banner = { text: SHORE.title, baybayin: SHORE.baybayin, sub: SHORE.line, t: 3 };
     g.dialog = { lines: bossDialogue(h.def.id), i: 0 };
     // it surfaces off the far (east) shore, away from the landing beach
-    const start = coastRing(g).reduce((a, b) => (b.x - Math.abs(b.y - ENTRY.y) > a.x - Math.abs(a.y - ENTRY.y) ? b : a));
+    const ring = coastRing(g);
+    const start = ring[nearestRing(ring, ROOM_W, ENTRY.y, true)];
     spawnEnemy(g, 'bakunawa', start.x, start.y);
     g.wave = 1;
   } else {
@@ -959,10 +960,18 @@ function newBoss(g: Game, x: number, y: number): Boss {
   };
 }
 
-function nearestRing(ring: Point[], x: number, y: number) {
-  let best = 0;
-  for (let i = 1; i < ring.length; i++) if (dist(ring[i].x, ring[i].y, x, y) < dist(ring[best].x, ring[best].y, x, y)) best = i;
-  return best;
+/** Spots on the map's outer tiles are fine to swim through but too cut off to surface at. */
+function inset(p: Point) {
+  return p.x > TILE && p.x < ROOM_W - TILE && p.y > TILE && p.y < ROOM_H - TILE;
+}
+
+function nearestRing(ring: Point[], x: number, y: number, surfacing = false) {
+  let best = -1;
+  for (let i = 0; i < ring.length; i++) {
+    if (surfacing && !inset(ring[i])) continue;
+    if (best < 0 || dist(ring[i].x, ring[i].y, x, y) < dist(ring[best].x, ring[best].y, x, y)) best = i;
+  }
+  return Math.max(0, best);
 }
 
 function addMark(g: Game, kind: Mark['kind'], x: number, y: number, x2: number, y2: number, w: number, t: number) {
@@ -983,9 +992,9 @@ function planSwim(g: Game, e: Enemy, b: Boss) {
     .map((p, i) => ({ p, i }))
     .filter(({ p }) => {
       const d = dist(p.x, p.y, h.x, h.y);
-      return d > 64 && d < 210 && dist(p.x, p.y, e.x, e.y) > 64;
+      return inset(p) && d > 64 && d < 210 && dist(p.x, p.y, e.x, e.y) > 64;
     });
-  const to = good.length ? pick(good).i : (from + Math.floor(ring.length / 2)) % ring.length;
+  const to = good.length ? pick(good).i : nearestRing(ring, ROOM_W - e.x, ROOM_H - e.y, true);
   // follow the coast the short way round
   const n = ring.length;
   const step = (to - from + n) % n <= n / 2 ? 1 : -1;
@@ -1084,9 +1093,10 @@ function updateBoss(g: Game, e: Enemy, b: Boss, dt: number) {
     } else {
       g.banner = { text: 'LAMON NG BUWAN', sub: 'It rises for the moon! Ring all three agung to deafen it.', t: 3.4 };
       g.gongs = [
-        { id: g.nextId++, x: 11.5 * TILE, y: 3.5 * TILE, rung: 0 },
-        { id: g.nextId++, x: 5.5 * TILE, y: 9.5 * TILE, rung: 0 },
-        { id: g.nextId++, x: 17.5 * TILE, y: 9.5 * TILE, rung: 0 },
+        // placed clear of the touch controls in the bottom corners
+        { id: g.nextId++, x: 7.5 * TILE, y: 4.5 * TILE, rung: 0 },
+        { id: g.nextId++, x: 15.5 * TILE, y: 4.5 * TILE, rung: 0 },
+        { id: g.nextId++, x: 11.5 * TILE, y: 10.5 * TILE, rung: 0 },
       ];
     }
     if (b.mode !== 'swim' && b.mode !== 'stun') {
@@ -1203,7 +1213,7 @@ function deafen(g: Game) {
   if (!e || !b || b.mode === 'dying' || b.mode === 'stun') return;
   if (b.mode !== 'idle' && b.mode !== 'roar') {
     const ring = coastRing(g);
-    const p = ring[nearestRing(ring, e.x, e.y)];
+    const p = ring[nearestRing(ring, e.x, e.y, true)];
     e.x = p.x;
     e.y = p.y;
     b.home = { ...p };
