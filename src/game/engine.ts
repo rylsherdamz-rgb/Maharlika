@@ -60,6 +60,7 @@ export interface Hero {
   dashDx: number;
   dashDy: number;
   walk: number;
+  skillHits: number; // skill-burst shots that may still strike the Bakunawa this cast
   mods: Mods;
 }
 
@@ -77,7 +78,54 @@ export interface Enemy {
   facing: 1 | -1;
   poison: number;
   poisonTick: number;
+  boss?: Boss;
 }
+
+export type BossMode = 'rise' | 'idle' | 'roar' | 'lunge' | 'dive' | 'swim' | 'stun' | 'dying';
+type BossMove = 'burst' | 'fan' | 'bite' | 'wave' | 'summon';
+type Point = { x: number; y: number };
+
+/** The Bakunawa lives in the sea around the shore: it surfaces at the coast, attacks, and dives again. */
+export interface Boss {
+  mode: BossMode;
+  t: number; // seconds spent in the current mode
+  phase: 1 | 2 | 3;
+  move: BossMove;
+  moves: number; // attacks left before it dives
+  volleys: number;
+  home: Point; // the coast spot it surfaced at
+  to: Point; // where a bite lands
+  path: Point[]; // swim route along the coast
+  trail: Point[]; // recent head positions, newest first: the coils follow this
+  gapY: number; // the opening in a tidal wave
+  waveDir: 1 | -1;
+}
+
+/** A telegraph drawn on the ground before an attack lands. */
+export interface Mark {
+  id: number;
+  kind: 'line' | 'ring' | 'wave';
+  x: number;
+  y: number;
+  x2: number;
+  y2: number;
+  w: number;
+  t: number;
+  max: number;
+}
+
+/** An agung on the shore. Ring all three together and the noise deafens the Bakunawa. */
+export interface Gong {
+  id: number;
+  x: number;
+  y: number;
+  rung: number; // seconds this gong keeps sounding
+}
+
+export type SoundId =
+  | 'slash' | 'bow' | 'orb' | 'dart' | 'hit' | 'kill' | 'hurt' | 'dodge' | 'skill' | 'coin' | 'light' | 'heal'
+  | 'boon' | 'sail' | 'roar' | 'splash' | 'burst' | 'shot' | 'bite' | 'slam' | 'wave' | 'summon' | 'gong'
+  | 'stun' | 'defeat' | 'victory' | 'lose';
 
 export interface Bullet {
   id: number;
@@ -93,6 +141,7 @@ export interface Bullet {
   pierce: boolean;
   poison?: number;
   hit?: Set<number>;
+  skill?: boolean; // part of a skill burst
 }
 
 export type PickupKind = 'coin' | 'energy_orb' | 'potion_health';
@@ -144,6 +193,10 @@ export interface Game {
   shake: number;
   banner: { text: string; baybayin?: string; sub?: string; t: number } | null;
   dialog: { lines: DialogueLine[]; i: number } | null;
+  marks: Mark[];
+  gongs: Gong[];
+  eclipse: number; // 0..1, how dark the eclipse has made the shore
+  sounds: SoundId[]; // played and cleared by the screen each frame
   npc: { x: number; y: number; talking: boolean; line: string } | null;
   result: 'dead' | 'victory' | null;
   nextId: number;
@@ -189,6 +242,7 @@ export function newGame(heroId: HeroId): Game {
       dashDx: 0,
       dashDy: 0,
       walk: 0,
+      skillHits: 0,
       mods: { dmg: 1, rate: 1, speed: 1, pierce: false, reach: 1, regen: 1, dodgeCd: 1, herbs: 0, harvest: false },
     },
     enemies: [],
@@ -211,6 +265,10 @@ export function newGame(heroId: HeroId): Game {
     shake: 0,
     banner: null,
     dialog: null,
+    marks: [],
+    gongs: [],
+    eclipse: 0,
+    sounds: [],
     npc: null,
     result: null,
     nextId: 1,
@@ -230,6 +288,10 @@ function enterRoom(g: Game, stage: number) {
   g.shrine = null;
   g.boat = null;
   g.npc = null;
+  g.marks = [];
+  g.gongs = [];
+  g.eclipse = 0;
+  if (stage > 0) sfx(g, 'sail');
   h.x = ENTRY.x;
   h.y = ENTRY.y;
   h.spin = h.swing = h.dash = 0;
@@ -247,7 +309,9 @@ function enterRoom(g: Game, stage: number) {
     g.waves = 1;
     g.banner = { text: SHORE.title, baybayin: SHORE.baybayin, sub: SHORE.line, t: 3 };
     g.dialog = { lines: bossDialogue(h.def.id), i: 0 };
-    spawnEnemy(g, 'bakunawa', 17 * TILE, 7 * TILE);
+    // it surfaces off the far (east) shore, away from the landing beach
+    const start = coastRing(g).reduce((a, b) => (b.x - Math.abs(b.y - ENTRY.y) > a.x - Math.abs(a.y - ENTRY.y) ? b : a));
+    spawnEnemy(g, 'bakunawa', start.x, start.y);
     g.wave = 1;
   } else {
     g.waves = 2;
@@ -299,6 +363,40 @@ function lineOfSight(g: Game, ax: number, ay: number, bx: number, by: number) {
   return true;
 }
 
+/** Sea tiles touching the island, sorted around it: where the Bakunawa can surface. */
+let ringCache: { room: RoomName; pts: Point[] } | null = null;
+function coastRing(g: Game): Point[] {
+  if (ringCache?.room === g.room) return ringCache.pts;
+  const H = g.grid.length;
+  const W = g.grid[0].length;
+  const pts: (Point & { a: number })[] = [];
+  for (let ty = 0; ty < H; ty++) {
+    for (let tx = 0; tx < W; tx++) {
+      if (g.grid[ty][tx] !== WATER) continue;
+      const coast = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([ox, oy]) => {
+        const v = g.grid[ty + oy]?.[tx + ox];
+        return v !== undefined && v !== WATER;
+      });
+      if (!coast) continue;
+      const x = (tx + 0.5) * TILE;
+      const y = (ty + 0.5) * TILE;
+      pts.push({ x, y, a: Math.atan2((y - CENTER.y) * 1.8, x - CENTER.x) });
+    }
+  }
+  pts.sort((a, b) => a.a - b.a);
+  ringCache = { room: g.room, pts: pts.map(({ x, y }) => ({ x, y })) };
+  return ringCache.pts;
+}
+
+export function isWater(g: Game, x: number, y: number) {
+  return g.grid[Math.floor(y / TILE)]?.[Math.floor(x / TILE)] === WATER;
+}
+
+/** Queue a sound for the screen to play; repeats within a frame collapse into one. */
+function sfx(g: Game, id: SoundId) {
+  if (!g.sounds.includes(id)) g.sounds.push(id);
+}
+
 function randomFloor(g: Game, minDistFromHero: number) {
   for (let i = 0; i < 300; i++) {
     const tx = 3 + Math.floor(Math.random() * (roomData.width - 6));
@@ -326,11 +424,12 @@ function spawnEnemy(g: Game, type: EnemyType, x: number, y: number) {
     maxHp: hp,
     cd: rand(0.8, 2),
     t: Math.random() * 10,
-    spawn: type === 'bakunawa' ? 1.2 : 0.7,
+    spawn: type === 'bakunawa' ? 0 : 0.7,
     flash: 0,
     facing: -1,
     poison: 0,
     poisonTick: 0,
+    boss: type === 'bakunawa' ? newBoss(g, x, y) : undefined,
   });
 }
 
@@ -353,7 +452,7 @@ function dropPickup(g: Game, kind: PickupKind, x: number, y: number) {
 }
 
 function shoot(g: Game, x: number, y: number, angle: number, speed: number, dmg: number, fromHero: boolean, sprite: BulletSprite, r = 2.5, pierce = false, poison?: number) {
-  g.bullets.push({
+  const b: Bullet = {
     id: g.nextId++,
     x,
     y,
@@ -367,7 +466,9 @@ function shoot(g: Game, x: number, y: number, angle: number, speed: number, dmg:
     pierce,
     poison,
     hit: pierce ? new Set() : undefined,
-  });
+  };
+  g.bullets.push(b);
+  return b;
 }
 
 function hurtHero(g: Game, dmg: number) {
@@ -382,20 +483,28 @@ function hurtHero(g: Game, dmg: number) {
   h.sinceHit = 0;
   g.shake = 0.25;
   addText(g, h.x, h.y - 10, `-${dmg}`, left > 0 ? '#ff5a5a' : '#82eed6');
+  sfx(g, 'hurt');
   if (h.hp <= 0) {
     h.hp = 0;
     g.result = 'dead';
+    sfx(g, 'lose');
   }
 }
 
 function damageEnemy(g: Game, e: Enemy, dmg: number) {
-  if (e.hp <= 0) return;
-  const d = Math.round(dmg * g.hero.mods.dmg * 10) / 10;
+  if (e.hp <= 0 || (e.boss && bossHidden(e.boss))) return;
+  const stunned = e.boss?.mode === 'stun';
+  const d = Math.round(dmg * g.hero.mods.dmg * (stunned ? 2 : 1) * 10) / 10;
   e.hp -= d;
   e.flash = 0.1;
   g.hero.light = Math.min(LIGHT_MAX, g.hero.light + d * 1.3);
-  addText(g, e.x, e.y - 10, `${Math.round(d)}`, '#ffffff');
-  if (e.hp <= 0) killEnemy(g, e);
+  addText(g, e.x, e.y - 10, `${Math.round(d)}`, stunned ? '#ffe882' : '#ffffff');
+  sfx(g, 'hit');
+  if (e.hp <= 0) {
+    killEnemy(g, e);
+    if (e.boss) bossDefeated(g, e);
+    else sfx(g, 'kill');
+  }
 }
 
 function killEnemy(g: Game, e: Enemy) {
@@ -453,6 +562,7 @@ export function chooseBoon(g: Game, id: BoonId) {
       break;
   }
   addText(g, h.x, h.y - 14, BOONS[id].deity.toUpperCase(), '#ffe882');
+  sfx(g, 'boon');
 }
 
 /** Moves the open dialogue on by one line; closes it after the last. */
@@ -479,6 +589,7 @@ export function update(g: Game, input: Input, dt: number) {
   updateEnemies(g, dt);
   updateBullets(g, dt);
   updatePickups(g, dt);
+  updateShore(g, dt);
   if (g.npc) {
     g.npc.talking = dist(g.hero.x, g.hero.y, g.npc.x, g.npc.y) < 36;
     if (g.npc.talking) g.npc.line = HALIYA_LINES[Math.floor(g.time / 4) % HALIYA_LINES.length];
@@ -495,6 +606,7 @@ export function update(g: Game, input: Input, dt: number) {
       spawnWave(g);
     } else if (g.room === 'shore') {
       g.result = 'victory';
+      sfx(g, 'victory');
     } else {
       g.boat = { ...DOCK };
       g.shrine = { x: CENTER.x, y: CENTER.y - TILE, used: false };
@@ -516,7 +628,7 @@ function nearestTarget(g: Game) {
   let best: Enemy | null = null;
   let bd = 190;
   for (const e of g.enemies) {
-    if (e.spawn > 0) continue;
+    if (e.spawn > 0 || e.hp <= 0 || (e.boss && bossHidden(e.boss))) continue;
     const d = dist(h.x, h.y, e.x, e.y);
     if (d < bd && lineOfSight(g, h.x, h.y + 2, e.x, e.y)) {
       bd = d;
@@ -545,6 +657,9 @@ function slash(g: Game, aim: number, reach: number, arc: number, dmg: number) {
   for (const b of g.bullets) {
     if (b.fromHero) continue;
     if (dist(h.x, cy, b.x, b.y) < reach + 6 && angleDiff(Math.atan2(b.y - cy, b.x - h.x), aim) < arc) b.life = 0;
+  }
+  for (const gong of g.gongs) {
+    if (dist(h.x, cy, gong.x, gong.y) < reach + 6 && angleDiff(Math.atan2(gong.y - cy, gong.x - h.x), aim) < arc) ringGong(g, gong);
   }
 }
 
@@ -587,6 +702,7 @@ function updateHero(g: Game, input: Input, dt: number) {
       h.dash = 0.2;
       h.invuln = Math.max(h.invuln, 0.3);
       h.dodgeCd = 0.9 * m.dodgeCd;
+      sfx(g, 'dodge');
     }
   }
   if (h.dash > 0) {
@@ -605,7 +721,7 @@ function updateHero(g: Game, input: Input, dt: number) {
 
   if (input.skill) {
     input.skill = false;
-    if (h.light >= LIGHT_MAX) useSkill(g, mx, my);
+    if (h.light >= LIGHT_MAX) castSkill(g, mx, my);
   }
 
   const w = WEAPONS[h.def.weapon];
@@ -614,18 +730,22 @@ function updateHero(g: Game, input: Input, dt: number) {
       slash(g, h.aim, w.radius * m.reach, (75 * Math.PI) / 180, w.damage);
       h.swing = 0.14;
       h.swingAim = h.aim;
+      sfx(g, 'slash');
     } else {
       const gx = h.x + Math.cos(h.aim) * 9;
       const gy = h.y + 3 + Math.sin(h.aim) * 9;
       shoot(g, gx, gy, h.aim + rand(-w.spread, w.spread), w.speed, w.damage, true, w.sprite!, w.radius, w.pierce || m.pierce, w.poison);
+      sfx(g, w.sprite === 'shot_arrow' ? 'bow' : w.sprite === 'shot_spirit' ? 'orb' : 'dart');
     }
     h.atkCd = w.rate * m.rate;
   }
 }
 
-function useSkill(g: Game, mx: number, my: number) {
+function castSkill(g: Game, mx: number, my: number) {
   const h = g.hero;
   h.light = 0;
+  h.skillHits = BOSS_SKILL_HITS;
+  sfx(g, 'skill');
   switch (h.def.id) {
     case 'kidlat':
       slash(g, 0, 46 * h.mods.reach, Math.PI + 0.01, 14);
@@ -637,12 +757,12 @@ function useSkill(g: Game, mx: number, my: number) {
     case 'liksi':
       for (let i = 0; i < 24; i++) {
         const a = (i / 24) * Math.PI * 2;
-        shoot(g, h.x, h.y + 2, a, 260, 4, true, 'shot_arrow', 2.5, true);
-        shoot(g, h.x, h.y + 2, a + Math.PI / 24, 200, 4, true, 'shot_arrow', 2.5, true);
+        shoot(g, h.x, h.y + 2, a, 260, 4, true, 'shot_arrow', 2.5, true).skill = true;
+        shoot(g, h.x, h.y + 2, a + Math.PI / 24, 200, 4, true, 'shot_arrow', 2.5, true).skill = true;
       }
       break;
     case 'mayumi':
-      for (let i = 0; i < 16; i++) shoot(g, h.x, h.y + 2, (i / 16) * Math.PI * 2, 150, 7, true, 'shot_spirit', 4, true);
+      for (let i = 0; i < 16; i++) shoot(g, h.x, h.y + 2, (i / 16) * Math.PI * 2, 150, 7, true, 'shot_spirit', 4, true).skill = true;
       g.shake = 0.15;
       break;
     case 'amihan':
@@ -722,6 +842,10 @@ function updateEnemies(g: Game, dt: number) {
         damageEnemy(g, e, 1);
       }
     }
+    if (e.boss) {
+      updateBoss(g, e, e.boss, dt);
+      continue;
+    }
     if (e.hp <= 0) continue;
     e.t += dt;
     e.cd -= dt;
@@ -764,42 +888,361 @@ function updateEnemies(g: Game, dt: number) {
         }
         break;
       }
-      case 'bakunawa':
-        updateBoss(g, e, ux, uy, d, aim, dt);
-        break;
     }
     if (d < def.radius + 5) hurtHero(g, def.contact);
   }
-  g.enemies = g.enemies.filter((e) => e.hp > 0);
+  g.enemies = g.enemies.filter(present);
 }
 
-function updateBoss(g: Game, e: Enemy, ux: number, uy: number, d: number, aim: number, dt: number) {
-  const def = ENEMIES.bakunawa;
-  const enraged = e.hp < e.maxHp / 2;
-  const want = d > 90 ? 1 : d < 50 ? -0.6 : 0.2;
-  const side = Math.sin(e.t * 0.8);
-  moveBody(g, e, (ux * want - uy * side) * def.speed * dt, (uy * want + ux * side) * def.speed * dt, 10);
-  if (e.cd > 0) return;
-  const pattern = Math.floor(e.t / 4) % 3;
-  if (pattern === 0) {
-    const n = enraged ? 18 : 12;
-    for (let i = 0; i < n; i++) shoot(g, e.x, e.y, e.t + (i / n) * Math.PI * 2, 70, 1, false, 'shot_enemy', 3);
-    e.cd = enraged ? 1.1 : 1.6;
-  } else if (pattern === 1) {
-    for (let i = -2; i <= 2; i++) shoot(g, e.x, e.y, aim + i * 0.18, 105, 1, false, 'shot_enemy', 3);
-    e.cd = enraged ? 0.6 : 0.9;
-  } else {
-    if (g.enemies.length < (enraged ? 7 : 5)) {
-      for (let i = 0; i < 2; i++) {
-        const sx = e.x + rand(-20, 20);
-        const sy = e.y + rand(-10, 10);
-        // only summon onto walkable ground, never out over the water
-        if (boxFree(g, sx, sy, 4)) spawnEnemy(g, 'manananggal', sx, sy);
-        else spawnEnemy(g, 'manananggal', e.x, e.y);
-      }
-    }
-    e.cd = 2.2;
+/** Still on the field: alive, or the Bakunawa sinking after its defeat. */
+function present(e: Enemy) {
+  return e.hp > 0 || (e.boss?.mode === 'dying' && e.boss.t < DEATH_TIME);
+}
+
+// ---------------------------------------------------------------- the Bakunawa
+const DEATH_TIME = 2.6;
+const BOSS_SKILL_HITS = 6;
+const RISE_TIME = 0.7;
+const DIVE_TIME = 0.5;
+const SWIM_SPEED = 150;
+const STUN_TIME = 4.5;
+const GONG_RING = 6;
+const BITE = { out: 0.26, hold: 0.75, back: 0.45 };
+const TELEGRAPH: Record<BossMove, number> = { burst: 0.55, fan: 0.45, bite: 0.75, wave: 0.9, summon: 0.5 };
+const MOVES: Record<1 | 2 | 3, BossMove[]> = {
+  1: ['burst', 'fan', 'bite'],
+  2: ['burst', 'fan', 'bite', 'wave', 'summon'],
+  3: ['burst', 'fan', 'bite', 'wave', 'summon'],
+};
+
+export function bossHidden(b: Boss) {
+  return b.mode === 'swim' || b.mode === 'dying';
+}
+
+/** How far the head has sunk under the water, 0 (up) to 1 (gone). */
+export function bossSink(b: Boss) {
+  if (b.mode === 'swim') return 1;
+  if (b.mode === 'dive') return Math.min(1, b.t / DIVE_TIME);
+  if (b.mode === 'rise') return Math.max(0, 1 - b.t / RISE_TIME);
+  if (b.mode === 'dying') return Math.min(1, b.t / DEATH_TIME);
+  return 0;
+}
+
+/** True while the head is up and can hurt the hero by touch. */
+function bossBites(b: Boss) {
+  return b.mode === 'idle' || b.mode === 'roar' || b.mode === 'lunge' || (b.mode === 'rise' && b.t > 0.3);
+}
+
+function newBoss(g: Game, x: number, y: number): Boss {
+  const ring = coastRing(g);
+  const i = nearestRing(ring, x, y);
+  // the coils start laid out along the coast behind the head
+  const trail: Point[] = [];
+  for (let k = 0; k < 12; k++) {
+    const a = ring[(i - k + ring.length) % ring.length];
+    const b = ring[(i - k - 1 + ring.length) % ring.length];
+    for (let s = 0; s < 4; s++) trail.push({ x: a.x + ((b.x - a.x) * s) / 4, y: a.y + ((b.y - a.y) * s) / 4 });
   }
+  return {
+    mode: 'rise',
+    t: 0,
+    phase: 1,
+    move: 'burst',
+    moves: 3,
+    volleys: 0,
+    home: { x, y },
+    to: { x, y },
+    path: [],
+    trail,
+    gapY: 0,
+    waveDir: 1,
+  };
+}
+
+function nearestRing(ring: Point[], x: number, y: number) {
+  let best = 0;
+  for (let i = 1; i < ring.length; i++) if (dist(ring[i].x, ring[i].y, x, y) < dist(ring[best].x, ring[best].y, x, y)) best = i;
+  return best;
+}
+
+function addMark(g: Game, kind: Mark['kind'], x: number, y: number, x2: number, y2: number, w: number, t: number) {
+  g.marks.push({ id: g.nextId++, kind, x, y, x2, y2, w, t, max: t });
+}
+
+function setMode(b: Boss, mode: BossMode) {
+  b.mode = mode;
+  b.t = 0;
+}
+
+/** Plot a swim along the coast to a new spot near (not on top of) the hero. */
+function planSwim(g: Game, e: Enemy, b: Boss) {
+  const ring = coastRing(g);
+  const h = g.hero;
+  const from = nearestRing(ring, e.x, e.y);
+  const good = ring
+    .map((p, i) => ({ p, i }))
+    .filter(({ p }) => {
+      const d = dist(p.x, p.y, h.x, h.y);
+      return d > 64 && d < 210 && dist(p.x, p.y, e.x, e.y) > 64;
+    });
+  const to = good.length ? pick(good).i : (from + Math.floor(ring.length / 2)) % ring.length;
+  // follow the coast the short way round
+  const n = ring.length;
+  const step = (to - from + n) % n <= n / 2 ? 1 : -1;
+  const path: Point[] = [];
+  for (let i = from; i !== to; i = (i + step + n) % n) path.push(ring[i]);
+  path.push(ring[to]);
+  b.path = path;
+  b.home = { ...ring[to] };
+  addMark(g, 'ring', ring[to].x, ring[to].y, 0, 0, 18, path.length * (TILE / SWIM_SPEED) + RISE_TIME);
+}
+
+function startRoar(g: Game, e: Enemy, b: Boss) {
+  const h = g.hero;
+  b.move = pick(MOVES[b.phase].filter((m) => m !== b.move));
+  if (b.move === 'summon' && g.enemies.length > (b.phase === 3 ? 5 : 3)) b.move = 'fan';
+  setMode(b, 'roar');
+  if (b.move === 'bite') {
+    const a = Math.atan2(h.y - e.y, h.x - e.x);
+    const len = Math.min(128, dist(e.x, e.y, h.x, h.y) + 24);
+    b.to = {
+      x: Math.max(TILE, Math.min(ROOM_W - TILE, e.x + Math.cos(a) * len)),
+      y: Math.max(TILE, Math.min(ROOM_H - TILE, e.y + Math.sin(a) * len)),
+    };
+    addMark(g, 'line', e.x, e.y, b.to.x, b.to.y, 18, TELEGRAPH.bite);
+  } else if (b.move === 'wave') {
+    b.waveDir = e.x < CENTER.x ? 1 : -1;
+    b.gapY = Math.max(2 * TILE, Math.min(ROOM_H - 2 * TILE, h.y + rand(-30, 30)));
+    const x = b.waveDir === 1 ? TILE * 0.5 : ROOM_W - TILE * 0.5;
+    addMark(g, 'wave', x, 0, x, b.gapY, 26, TELEGRAPH.wave);
+  }
+}
+
+function fireMove(g: Game, e: Enemy, b: Boss) {
+  switch (b.move) {
+    case 'burst': {
+      const n = [12, 16, 18][b.phase - 1];
+      for (let i = 0; i < n; i++) shoot(g, e.x, e.y, b.t + (i / n) * Math.PI * 2, 72, 1, false, 'shot_enemy', 3);
+      if (b.phase === 3) for (let i = 0; i < n; i++) shoot(g, e.x, e.y, ((i + 0.5) / n) * Math.PI * 2, 48, 1, false, 'shot_enemy', 3);
+      g.shake = 0.12;
+      sfx(g, 'burst');
+      break;
+    }
+    case 'fan':
+      b.volleys = b.phase + 1;
+      e.cd = 0;
+      break;
+    case 'bite':
+      setMode(b, 'lunge');
+      sfx(g, 'bite');
+      return;
+    case 'wave': {
+      const x = b.waveDir === 1 ? TILE * 0.5 : ROOM_W - TILE * 0.5;
+      for (let y = TILE * 0.5; y < ROOM_H; y += 11) {
+        if (Math.abs(y - b.gapY) < 26) continue;
+        shoot(g, x, y, b.waveDir === 1 ? 0 : Math.PI, 78, 1, false, 'shot_enemy', 3).life = ROOM_W / 78 + 0.3;
+      }
+      g.shake = 0.2;
+      sfx(g, 'wave');
+      break;
+    }
+    case 'summon': {
+      const a = Math.atan2(CENTER.y - e.y, CENTER.x - e.x);
+      for (let i = 0; i < 2; i++) {
+        const sx = e.x + Math.cos(a) * 26 + rand(-12, 12);
+        const sy = e.y + Math.sin(a) * 26 + rand(-12, 12);
+        const p = boxFree(g, sx, sy, 4) ? { x: sx, y: sy } : randomFloor(g, 60);
+        spawnEnemy(g, 'manananggal', p.x, p.y);
+      }
+      sfx(g, 'summon');
+      break;
+    }
+  }
+  b.moves--;
+  setMode(b, 'idle');
+}
+
+function updateBoss(g: Game, e: Enemy, b: Boss, dt: number) {
+  const h = g.hero;
+  const first = b.t === 0;
+  b.t += dt;
+  e.t += dt;
+  e.cd -= dt;
+  e.facing = h.x < e.x ? -1 : 1;
+  if (b.mode === 'dying') return;
+
+  // phases: at two thirds the sea rises, at one third the eclipse begins
+  const frac = e.hp / e.maxHp;
+  const phase = frac < 0.34 ? 3 : frac < 0.67 ? 2 : 1;
+  if (phase > b.phase) {
+    b.phase = phase;
+    g.bullets = g.bullets.filter((x) => x.fromHero);
+    g.shake = 0.4;
+    sfx(g, 'roar');
+    if (phase === 2) {
+      g.banner = { text: 'ANG ALON', sub: 'The sea rises with it. Hide behind the rocks.', t: 2.6 };
+    } else {
+      g.banner = { text: 'LAMON NG BUWAN', sub: 'It rises for the moon! Ring all three agung to deafen it.', t: 3.4 };
+      g.gongs = [
+        { id: g.nextId++, x: 11.5 * TILE, y: 3.5 * TILE, rung: 0 },
+        { id: g.nextId++, x: 5.5 * TILE, y: 9.5 * TILE, rung: 0 },
+        { id: g.nextId++, x: 17.5 * TILE, y: 9.5 * TILE, rung: 0 },
+      ];
+    }
+    if (b.mode !== 'swim' && b.mode !== 'stun') {
+      e.x = b.home.x;
+      e.y = b.home.y;
+      b.volleys = 0;
+      setMode(b, 'dive');
+    }
+  }
+
+  switch (b.mode) {
+    case 'rise':
+      if (first) {
+        addMark(g, 'ring', e.x, e.y, 0, 0, 22, 0.6);
+        sfx(g, 'splash');
+      }
+      if (b.t >= RISE_TIME) {
+        b.moves = b.phase === 3 ? 4 : 3;
+        if (b.phase >= 2) for (let i = 0; i < 10; i++) shoot(g, e.x, e.y, (i / 10) * Math.PI * 2, 60, 1, false, 'shot_enemy', 3);
+        setMode(b, 'idle');
+      }
+      break;
+    case 'idle':
+      if (b.volleys > 0) {
+        if (e.cd <= 0) {
+          const aim = Math.atan2(h.y - e.y, h.x - e.x);
+          const n = b.phase === 3 ? 3 : 2;
+          for (let i = -n; i <= n; i++) shoot(g, e.x, e.y, aim + i * 0.17, 110, 1, false, 'shot_enemy', 3);
+          sfx(g, 'shot');
+          b.volleys--;
+          e.cd = 0.38;
+        }
+        b.t = 0;
+      } else if (b.t > (b.phase === 3 ? 0.45 : 0.7)) {
+        if (b.moves <= 0) setMode(b, 'dive');
+        else startRoar(g, e, b);
+      }
+      break;
+    case 'roar':
+      if (first && b.move !== 'fan') sfx(g, 'roar');
+      if (b.t >= TELEGRAPH[b.move]) fireMove(g, e, b);
+      break;
+    case 'lunge': {
+      const { out, hold, back } = BITE;
+      const p = b.t < out ? b.t / out : b.t < out + hold ? 1 : Math.max(0, 1 - (b.t - out - hold) / back);
+      const ease = 1 - (1 - p) * (1 - p);
+      e.x = b.home.x + (b.to.x - b.home.x) * ease;
+      e.y = b.home.y + (b.to.y - b.home.y) * ease;
+      if (b.t - dt < out && b.t >= out) {
+        g.shake = 0.3;
+        if (b.phase >= 2) for (let i = 0; i < 8; i++) shoot(g, e.x, e.y, (i / 8) * Math.PI * 2, 64, 1, false, 'shot_enemy', 3);
+        sfx(g, 'slam');
+      }
+      if (b.t >= out + hold + back) {
+        e.x = b.home.x;
+        e.y = b.home.y;
+        b.moves--;
+        setMode(b, 'idle');
+      }
+      break;
+    }
+    case 'dive':
+      if (first) sfx(g, 'splash');
+      if (b.t >= DIVE_TIME) {
+        planSwim(g, e, b);
+        setMode(b, 'swim');
+      }
+      break;
+    case 'swim': {
+      let move = SWIM_SPEED * dt;
+      while (move > 0 && b.path.length) {
+        const p = b.path[0];
+        const d = dist(e.x, e.y, p.x, p.y);
+        if (d <= move) {
+          e.x = p.x;
+          e.y = p.y;
+          move -= d;
+          b.path.shift();
+        } else {
+          e.x += ((p.x - e.x) / d) * move;
+          e.y += ((p.y - e.y) / d) * move;
+          move = 0;
+        }
+      }
+      if (!b.path.length) setMode(b, 'rise');
+      break;
+    }
+    case 'stun':
+      if (b.t >= STUN_TIME) setMode(b, 'dive');
+      break;
+  }
+
+  // the coils follow the path the head has taken through the water
+  const last = b.trail[0];
+  if (b.mode !== 'lunge' && (!last || dist(last.x, last.y, e.x, e.y) > 4)) {
+    b.trail.unshift({ x: e.x, y: e.y });
+    if (b.trail.length > 48) b.trail.pop();
+  }
+
+  if (bossBites(b) && dist(h.x, h.y, e.x, e.y) < ENEMIES.bakunawa.radius + 5) hurtHero(g, ENEMIES.bakunawa.contact);
+}
+
+function ringGong(g: Game, gong: Gong) {
+  if (gong.rung > GONG_RING - 0.4) return; // still ringing from this swing
+  gong.rung = GONG_RING;
+  addText(g, gong.x, gong.y - 12, 'DONG!', '#ffe882');
+  sfx(g, 'gong');
+}
+
+/** When all three agung sound together, the noise deafens the Bakunawa. */
+function deafen(g: Game) {
+  const e = g.enemies.find((x) => x.boss);
+  const b = e?.boss;
+  if (!e || !b || b.mode === 'dying' || b.mode === 'stun') return;
+  if (b.mode !== 'idle' && b.mode !== 'roar') {
+    const ring = coastRing(g);
+    const p = ring[nearestRing(ring, e.x, e.y)];
+    e.x = p.x;
+    e.y = p.y;
+    b.home = { ...p };
+    b.path = [];
+  }
+  b.volleys = 0;
+  setMode(b, 'stun');
+  g.bullets = g.bullets.filter((x) => x.fromHero);
+  g.marks = [];
+  g.shake = 0.5;
+  addText(g, e.x, e.y - 22, 'NABINGI!', '#ffe882');
+  for (const gong of g.gongs) gong.rung = 0;
+  sfx(g, 'stun');
+}
+
+function bossDefeated(g: Game, e: Enemy) {
+  const b = e.boss!;
+  e.hp = 0;
+  setMode(b, 'dying');
+  b.path = [];
+  g.bullets = g.bullets.filter((x) => x.fromHero);
+  g.marks = [];
+  g.gongs = [];
+  g.shake = 0.8;
+  // the creatures it called flee with it
+  g.enemies = g.enemies.filter((x) => x === e);
+  g.banner = { text: 'MALAYA ANG BUWAN', sub: 'The Bakunawa lets the moon go.', t: DEATH_TIME + 1 };
+  sfx(g, 'defeat');
+}
+
+/** Telegraphs, the agung and the eclipse on the shore of Albay. */
+function updateShore(g: Game, dt: number) {
+  for (const m of g.marks) m.t -= dt;
+  g.marks = g.marks.filter((m) => m.t > 0);
+  for (const gong of g.gongs) gong.rung = Math.max(0, gong.rung - dt);
+  if (g.gongs.length && g.gongs.every((x) => x.rung > 0)) deafen(g);
+  const b = g.enemies.find((x) => x.boss)?.boss;
+  const dark = !b || b.mode === 'dying' ? 0 : b.phase === 3 ? (b.mode === 'stun' ? 0.3 : 0.65) : b.phase === 2 ? 0.25 : 0.1;
+  g.eclipse += (dark - g.eclipse) * Math.min(1, dt * 2);
 }
 
 function updateBullets(g: Game, dt: number) {
@@ -814,8 +1257,13 @@ function updateBullets(g: Game, dt: number) {
     }
     if (b.fromHero) {
       for (const e of g.enemies) {
-        if (e.spawn > 0 || e.hp <= 0 || b.hit?.has(e.id)) continue;
+        if (e.spawn > 0 || e.hp <= 0 || b.hit?.has(e.id) || (e.boss && bossHidden(e.boss))) continue;
         if (dist(b.x, b.y, e.x, e.y) < ENEMIES[e.type].radius + b.r) {
+          // a point-blank skill burst would land every shot on the serpent's head at once
+          if (e.boss && b.skill) {
+            if (h.skillHits <= 0) continue;
+            h.skillHits--;
+          }
           damageEnemy(g, e, b.dmg);
           if (b.poison) {
             e.poison = b.poison;
@@ -828,13 +1276,14 @@ function updateBullets(g: Game, dt: number) {
           }
         }
       }
+      for (const gong of g.gongs) if (b.life > 0 && dist(b.x, b.y, gong.x, gong.y) < 8 + b.r) ringGong(g, gong);
     } else if (dist(b.x, b.y, h.x, h.y + 2) < b.r + 4) {
       b.life = 0;
       hurtHero(g, b.dmg);
     }
   }
   g.bullets = g.bullets.filter((b) => b.life > 0);
-  g.enemies = g.enemies.filter((e) => e.hp > 0);
+  g.enemies = g.enemies.filter(present);
 }
 
 function updatePickups(g: Game, dt: number) {
@@ -848,9 +1297,14 @@ function updatePickups(g: Game, dt: number) {
       p.y += ((h.y - p.y) / d) * 120 * dt;
     }
     if (d < 8) {
-      if (p.kind === 'coin') g.coins++;
-      else if (p.kind === 'energy_orb') h.light = Math.min(LIGHT_MAX, h.light + 6);
-      else {
+      if (p.kind === 'coin') {
+        g.coins++;
+        sfx(g, 'coin');
+      } else if (p.kind === 'energy_orb') {
+        h.light = Math.min(LIGHT_MAX, h.light + 6);
+        sfx(g, 'light');
+      } else {
+        sfx(g, 'heal');
         h.hp = Math.min(h.maxHp, h.hp + 2);
         addText(g, h.x, h.y - 12, '+2', '#62b24a');
       }

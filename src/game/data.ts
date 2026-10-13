@@ -121,10 +121,12 @@ export const ENEMIES: Record<EnemyType, EnemyDef> = {
   manananggal: { name: 'Manananggal', hp: 5, speed: 52, radius: 5, contact: 1, size: 16, coins: 1 },
   tikbalang: { name: 'Tikbalang', hp: 10, speed: 30, radius: 6, contact: 1, size: 16, coins: 2 },
   kapre: { name: 'Kapre', hp: 15, speed: 20, radius: 6, contact: 1, size: 16, coins: 2 },
-  bakunawa: { name: 'Bakunawa', hp: 380, speed: 22, radius: 13, contact: 2, size: 32, coins: 30 },
+  bakunawa: { name: 'Bakunawa', hp: 420, speed: 0, radius: 13, contact: 2, size: 32, coins: 30 },
 };
 
 export const BOSS_NAME = 'BAKUNAWA';
+/** Shown beside the name on the boss bar: the rising, the tide, the eclipse. */
+export const BOSS_PHASES = ['ANG PAG-AHON', 'ANG ALON', 'LAMON NG BUWAN'];
 
 export interface BoonDef {
   id: BoonId;
