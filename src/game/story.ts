@@ -237,7 +237,7 @@ export const CREATURE_BIOS: Record<EnemyType, Bio> = {
     epithet: 'Eater of moons',
     sprite: 'enemies_bakunawa_0',
     portrait: 'portraits_bakunawa',
-    facts: [['Found', 'The sea off Albay'], ['Moons eaten', 'Six of seven']],
+    facts: [['Found', 'The sea off Albay'], ['Moons eaten', 'Six of seven'], ['Weakness', 'Noise: gongs, pots, voices']],
     story: [
       'A gigantic sea serpent believed to cause eclipses by swallowing the moon. In the Visayan telling, Bathala made seven moons and the Bakunawa swallowed six. People banged pots, pans and gongs to make it spit the moon back out.',
       'In Bicol, its great enemy is Haliya. Some versions say the serpent fell in love with the moons.',

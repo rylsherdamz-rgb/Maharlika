@@ -25,6 +25,11 @@ it is folklore, history or invented for the game.
   (piercing spirit orbs), sumpit (poison darts).
 - **Dodge roll** for everyone; **skills charge with light** from fighting and catching fireflies.
 - **Health beads and amulets:** amulets (anting-anting) absorb hits and recharge.
+- **The Bakunawa** lives in the sea around the last island: it dives, swims the coast and surfaces
+  to bite across the sand. Watch the red lanes and ripples. At one third health the eclipse falls:
+  ring all three **agung** to deafen it and strike while it reels.
+  Phases are explained in [`docs/STORY.md`](docs/STORY.md#the-bakunawa-fight).
+- **Sound:** agung, kulintang and dabakan music and effects, all synthesized. Toggle in the pause menu.
 
 | Hero | From | Weapon | Skill |
 |---|---|---|---|
@@ -77,6 +82,10 @@ small procedural routines (Baybayin is rendered from Noto Sans Tagalog). Run
 - title (Mayon, the eclipse, the Bakunawa and the fleet), select, defeat, dawn screens; logo
   and Baybayin logo; 8 story panels; 6 dialogue portraits; brand sheet; app icons
 
+Sound is generated the same way by [`tools/generate_sounds.py`](tools/generate_sounds.py)
+(standard library only): `python3 tools/generate_sounds.py` writes `assets/sounds/*.wav` and
+`src/sounds.ts`.
+
 ## Project layout
 
 ```
@@ -86,6 +95,8 @@ src/game/story.ts          all story text, bios with sources, island names in Ba
 src/game/engine.ts         simulation: islands, melee and ranged combat, dodge, light, blessings, AI
 src/screens/               Title, Story, Codex, Select, Game, Result
 src/ui.tsx                 palette, pixel and Baybayin text, buttons, panels
+src/audio.ts               sound effects and music (expo-audio)
 tools/generate_assets.py   all art
+tools/generate_sounds.py   all sound
 docs/STORY.md              story bible and sources
 ```

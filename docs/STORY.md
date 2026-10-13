@@ -46,6 +46,9 @@ noise.
 | The four heroes, their backstories, Haliya calling them | **Invented** | Built on real roles (maharlika, navigator, babaylan, mananambal). |
 | The route and which creatures appear on which island | **Invented** | Placed where each creature's lore points (kapre in balete forests, tikbalang on a mountain, etc.). |
 | The dialogue and epilogues | **Invented** | |
+| The Bakunawa fight: diving and surfacing along the coast, the bite, the tidal wave, the eclipse phase | **Invented** | Game mechanics dressed in the myth: a sea serpent, the moon going dark. |
+| Ringing the three agung to deafen the Bakunawa | **Invented mechanic, folklore root** | Based on the eclipse custom of beating gongs and pots until the serpent gives the moon back. |
+| Music and sound built on agung, kulintang and dabakan | **Material culture** | Gong-chime and drum ensembles of the southern Philippines; synthesized, not sampled. |
 
 Myths vary by region and teller. Where versions differ, the game uses the common version and says so.
 
@@ -59,6 +62,20 @@ Myths vary by region and teller. Where versions differ, the game uses the common
 | 3 | **Mount Banahaw** (ᜊᜈᜑᜏ᜔) | Shirts inside out; the tikbalang lead travelers astray | tikbalang, duwende, manananggal |
 | 4 | **Ibalong Forests** (ᜁᜊᜎᜓᜅ᜔) | Cigar smoke from the old balete | kapre, tikbalang, manananggal, duwende |
 | 5 | **Shore of Albay** (ᜀᜎ᜔ᜊᜌ᜔) | Beneath Mayon, the sea is red | the Bakunawa (summons manananggal) |
+
+### The Bakunawa fight
+
+The serpent never comes onto the island. It lives in the red sea around it and fights in three
+phases, named on the boss bar:
+
+1. **Ang Pag-ahon** (the rising): it surfaces at the coast, fires ring bursts and aimed fans, and
+   bites, stretching its neck across the sand along a lane marked in red. Then it dives and swims
+   along the coast (a wake shows where) to rise somewhere new; its coils break the water behind it.
+2. **Ang Alon** (the tide), at two thirds health: tidal waves sweep the island as a wall of water
+   with one gap (rocks block it), it calls manananggal, and shock rings follow its bites.
+3. **Lamon ng Buwan** (swallowing the moon), at one third: the eclipse darkens the shore and
+   three agung appear. Strike all three within a few seconds and the noise deafens it (Nabingi):
+   it is stunned and takes double damage. When it falls it lets the moon go and sinks.
 
 After each island: a **dambana** (shrine) where one of three Tagalog gods offers a blessing,
 then the **balangay** sails on.
