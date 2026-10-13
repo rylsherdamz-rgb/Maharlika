@@ -6,7 +6,7 @@ import { BoonId, BOONS, BOSS_NAME, BOSS_PHASES, ENEMIES, HeroId, LIGHT_MAX, WEAP
 import { advanceDialog, Boss, bossSink, chooseBoon, Enemy, Game, Hero, Input, isWater, Mark, newGame, playerLeft, REVIVE_TIME, ROOM_H, ROOM_W, SoundId, stageLabel, update } from '../game/engine';
 import type { Link } from '../net/link';
 import { TICK_MS } from '../net/protocol';
-import { decodeGame, encodeGame } from '../net/snapshot';
+import { blendGame, decodeGame, encodeGame } from '../net/snapshot';
 import { BaybayinText, COLORS, Panel, PixelButton, PixelText, Sprite } from '../ui';
 import { RunStats } from './ResultScreen';
 
@@ -62,6 +62,9 @@ export default function GameScreen({
   if (!gameRef.current) gameRef.current = newGame(heroes);
   const coop = !!link;
   const [lost, setLost] = useState<string | null>(null);
+  // a joiner keeps the previous snapshot to blend toward the newest one
+  const prevRef = useRef<Game | null>(null);
+  const recvAt = useRef(0);
   const input = useRef<Input>({ mx: 0, my: 0, attack: false, skill: false, dodge: false }).current;
   const keys = useRef({ mx: 0, my: 0, attack: false }).current;
   const touches = useRef(new Map<number, Control>()).current;
@@ -109,6 +112,8 @@ export default function GameScreen({
           const next = decodeGame(json);
           for (const id of next.sounds) playSound(id);
           next.sounds = [];
+          prevRef.current = blendGame(prevRef.current, gameRef.current, (Date.now() - recvAt.current) / TICK_MS);
+          recvAt.current = Date.now();
           gameRef.current = next;
         },
         onClose: (reason) => {
@@ -294,7 +299,7 @@ export default function GameScreen({
   };
 
   // ------------------------------------------------------------ render
-  const g = gameRef.current;
+  const g = link?.role === 'client' ? blendGame(prevRef.current, gameRef.current, (Date.now() - recvAt.current) / TICK_MS) : gameRef.current;
   const h = g.heroes[slot] ?? g.heroes[0];
   const s = Math.min(W / ROOM_W, H / ROOM_H);
   const shake = g.shake > 0 ? (Math.random() - 0.5) * 6 * g.shake * s : 0;

@@ -24,6 +24,7 @@ Pausing does not stop the world. The run ends when every hero is down.
   still open. No extra native module or broadcast permission needed.
 - `src/net/protocol.ts`: message types, newline-delimited JSON, `PROTOCOL_VERSION`.
 - `src/net/snapshot.ts`: encodes the `Game` for the wire (hero defs as ids, map by room name, rounded numbers).
+  Joiners blend between the last two snapshots (`blendGame`) so 30 updates a second draw smoothly at 60 fps.
 - `src/net/tcp.native.ts` / `tcp.ts`: loads `react-native-tcp-socket` only when its native module exists.
 - `src/screens/CoopScreen.tsx`: the lobby. `src/game/engine.ts`: `heroes[]`, `playerLeft`, revives.
 
@@ -33,5 +34,4 @@ Pausing does not stop the world. The run ends when every hero is down.
 - "Different version": every phone needs the same build.
 
 ## Not done yet / ideas
-- Client-side smoothing (interpolation) if snapshots feel jittery on a busy network.
 - Not yet tested on real devices: verified with simulations and a localhost test of the real link code.
