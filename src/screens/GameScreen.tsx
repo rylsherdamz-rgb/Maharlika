@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { GestureResponderEvent, Image, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { IMG, ImgKey } from '../assets';
+import { initAudio, isMuted, playMusic, playSound, setMuted } from '../audio';
 import { BOONS, BOSS_NAME, BOSS_PHASES, ENEMIES, HeroId, LIGHT_MAX, WEAPONS } from '../game/data';
 import { advanceDialog, Boss, bossSink, chooseBoon, Enemy, Game, Input, isWater, Mark, newGame, ROOM_H, ROOM_W, stageLabel, update } from '../game/engine';
 import { BaybayinText, COLORS, Panel, PixelButton, PixelText, Sprite } from '../ui';
@@ -33,6 +34,7 @@ export default function GameScreen({ heroId, onEnd, onQuit }: { heroId: HeroId; 
   const touches = useRef(new Map<number, Control>()).current;
   const [stick, setStick] = useState<{ ox: number; oy: number; kx: number; ky: number } | null>(null);
   const [paused, setPaused] = useState(false);
+  const [muted, setMutedState] = useState(isMuted());
   const pausedRef = useRef(false);
   const [, setFrame] = useState(0);
   const endRef = useRef({ onEnd, done: false });
@@ -57,6 +59,7 @@ export default function GameScreen({ heroId, onEnd, onQuit }: { heroId: HeroId; 
 
   // ------------------------------------------------------------ game loop
   useEffect(() => {
+    initAudio();
     let raf = 0;
     let last = Date.now();
     const loop = () => {
@@ -69,6 +72,11 @@ export default function GameScreen({ heroId, onEnd, onQuit }: { heroId: HeroId; 
         update(g, frameInput, dt);
         input.skill = frameInput.skill;
         input.dodge = frameInput.dodge;
+        for (const id of g.sounds) playSound(id);
+        g.sounds.length = 0;
+        // the islands' tune, the war drums while the Bakunawa is up, silence once the run is decided
+        const serpent = g.enemies.some((e) => e.boss && e.hp > 0);
+        playMusic(g.result ? null : g.room === 'shore' ? (serpent ? 'bakunawa' : null) : 'islands');
         if (g.result && !endRef.current.done) {
           endRef.current.done = true;
           setTimeout(
@@ -90,7 +98,10 @@ export default function GameScreen({ heroId, onEnd, onQuit }: { heroId: HeroId; 
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      playMusic(null);
+    };
   }, []);
 
   // ------------------------------------------------------------ keyboard (web build)
@@ -576,6 +587,15 @@ export default function GameScreen({ heroId, onEnd, onQuit }: { heroId: HeroId; 
               PAUSED
             </PixelText>
             <PixelButton label="RESUME" onPress={() => setPause(false)} style={{ marginBottom: 10, width: 200 }} />
+            <PixelButton
+              label={muted ? 'SOUND: OFF' : 'SOUND: ON'}
+              onPress={() => {
+                setMuted(!muted);
+                setMutedState(!muted);
+              }}
+              color="#2c5a60"
+              style={{ marginBottom: 10, width: 200 }}
+            />
             <PixelButton label="RETURN TO TONDO" onPress={onQuit} color="#5a4a78" style={{ width: 200 }} />
           </Panel>
         </View>
