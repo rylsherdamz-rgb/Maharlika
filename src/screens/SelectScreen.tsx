@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { ImgKey } from '../assets';
-import { HEROES, HeroId, Loadout, PERKS, PerkId, WeaponId, WEAPONS } from '../game/data';
-import { equip, equippedWeapon, loadoutFor, ownsHero, useSave } from '../save';
+import { CharmId, CHARMS, HEROES, HeroId, Loadout, PERKS, PerkId, WeaponId, WEAPONS } from '../game/data';
+import { equip, equippedWeapon, loadoutFor, ownsHero, useSave, wearCharm } from '../save';
 import { COLORS, CoverImage, Panel, PixelButton, PixelText, Sprite, useTicker } from '../ui';
 
 function StatRow({ icon, value, color }: { icon: ImgKey; value: number | string; color: string }) {
@@ -40,7 +40,7 @@ export default function SelectScreen({
   const hero = HEROES.find((h) => h.id === sel)!;
   const owned = ownsHero(sel);
   const weapon = WEAPONS[equippedWeapon(sel)];
-  const cardW = Math.min(92, (width * 0.5) / 6);
+  const cardW = Math.min(80, (width * 0.52) / HEROES.length);
   const spriteSize = Math.min(cardW - 14, height * 0.15);
   const perkLine = (Object.keys(PERKS) as PerkId[])
     .filter((p) => save.perks[p] > 0)
@@ -76,7 +76,7 @@ export default function SelectScreen({
           <PixelText size={7} color={COLORS.dim} style={{ marginTop: 10, marginBottom: 4 }}>
             SANDATA · tap to arm {hero.name}
           </PixelText>
-          <ScrollView horizontal style={{ maxWidth: cardW * 6 + 48 }} contentContainerStyle={{ gap: 6 }}>
+          <ScrollView horizontal style={{ maxWidth: cardW * HEROES.length + 48 }} contentContainerStyle={{ gap: 6 }}>
             {(Object.keys(WEAPONS) as WeaponId[]).map((w) => {
               const has = save.weapons.includes(w);
               const on = weapon.id === w;
@@ -90,6 +90,30 @@ export default function SelectScreen({
               );
             })}
           </ScrollView>
+          {/* the anting-anting worn by this player, whichever hero they choose */}
+          <PixelText size={7} color={COLORS.dim} style={{ marginTop: 8, marginBottom: 4 }}>
+            ANTING-ANTING · one charm, worn by any hero
+          </PixelText>
+          <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', maxWidth: cardW * HEROES.length + 48 }}>
+            <Pressable onPress={() => wearCharm(null)} style={[styles.weapon, styles.charm, !save.charm && { borderColor: COLORS.gold }]}>
+              <PixelText size={7} color={!save.charm ? COLORS.gold : COLORS.dim}>
+                NONE
+              </PixelText>
+            </Pressable>
+            {save.charms.map((c: CharmId) => (
+              <Pressable key={c} onPress={() => wearCharm(c)} style={[styles.weapon, styles.charm, save.charm === c && { borderColor: COLORS.gold }]}>
+                <Sprite name={`ui_charm_${c}` as ImgKey} size={22} />
+                <PixelText size={6} color={save.charm === c ? COLORS.gold : COLORS.dim} shadow={false}>
+                  {CHARMS[c].name}
+                </PixelText>
+              </Pressable>
+            ))}
+            {save.charms.length === 0 && (
+              <PixelText size={6} color={COLORS.dim} shadow={false} style={{ alignSelf: 'center' }}>
+                Buy charms at the tindahan.
+              </PixelText>
+            )}
+          </View>
         </View>
 
         <Panel color={hero.color} style={[styles.info, { width: Math.min(270, width * 0.33) }]}>
@@ -105,7 +129,9 @@ export default function SelectScreen({
             </PixelText>
             {!owned && hero.unlock && (
               <PixelText size={7} color="#ff8a7a" style={{ marginBottom: 6 }}>
-                {`Locked. Earned by clearing chapter ${hero.unlock.chapter}, or ${hero.unlock.price} barya at the tindahan.`}
+                {hero.unlock.chapter
+                  ? `Locked. Earned by clearing chapter ${hero.unlock.chapter}, or ${hero.unlock.price} barya at the tindahan.`
+                  : `Locked. ${hero.unlock.price} barya at the tindahan.`}
               </PixelText>
             )}
             <View style={styles.statLine}>
@@ -142,6 +168,11 @@ export default function SelectScreen({
                 </PixelText>
               </View>
             </View>
+            {save.charm && (
+              <PixelText size={6} color={COLORS.light} shadow={false}>
+                {`Charm: ${CHARMS[save.charm].name} · ${CHARMS[save.charm].desc}`}
+              </PixelText>
+            )}
             {perkLine.length > 0 && (
               <PixelText size={6} color={COLORS.gold} shadow={false}>
                 {`Upgrades: ${perkLine}`}
@@ -172,6 +203,7 @@ const styles = StyleSheet.create({
   body: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14 },
   cards: { flexDirection: 'row', alignItems: 'flex-end' },
   card: { alignItems: 'center', marginHorizontal: 3, paddingHorizontal: 2 },
+  charm: { width: 64, minHeight: 40, justifyContent: 'center' },
   weapon: { width: 64, alignItems: 'center', paddingVertical: 4, borderWidth: 2, borderColor: COLORS.edge, backgroundColor: 'rgba(18,14,32,0.9)' },
   info: { maxHeight: '100%' },
   statLine: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 },

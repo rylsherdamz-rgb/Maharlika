@@ -1,5 +1,5 @@
-export type HeroId = 'kidlat' | 'liksi' | 'mayumi' | 'amihan' | 'banog' | 'alon';
-export type WeaponId = 'kampilan' | 'pana' | 'agimat' | 'sumpit' | 'sibat' | 'lantaka' | 'kris' | 'itak' | 'tirador';
+export type HeroId = 'kidlat' | 'liksi' | 'mayumi' | 'amihan' | 'banog' | 'alon' | 'dalisay' | 'hiraya';
+export type WeaponId = 'kampilan' | 'pana' | 'agimat' | 'sumpit' | 'sibat' | 'lantaka' | 'kris' | 'itak' | 'tirador' | 'agung' | 'bagakay' | 'panabas' | 'balaraw';
 export type BossType = 'aswang' | 'mambabarang' | 'bungisngis' | 'oryol' | 'bakunawa';
 export type EnemyType = 'duwende' | 'manananggal' | 'tikbalang' | 'kapre' | 'sigbin' | 'santelmo' | 'tiyanak' | BossType;
 export type BulletSprite =
@@ -11,7 +11,9 @@ export type BulletSprite =
   | 'shot_pebble'
   | 'shot_fire'
   | 'shot_bug'
-  | 'shot_star';
+  | 'shot_star'
+  | 'shot_bagakay'
+  | 'shot_knife';
 export type BoonId =
   | 'apolaki'
   | 'mayari'
@@ -36,8 +38,8 @@ export interface HeroDef {
   /** The ultimate: a second power that charges slowly, from kills and damage. */
   ult: { name: string; desc: string };
   color: string;
-  /** Heroes beyond the first four are earned in the campaign or bought at the tindahan. */
-  unlock?: { chapter: number; price: number };
+  /** Heroes beyond the first four are earned in the campaign (a chapter's reward) or bought at the tindahan. */
+  unlock?: { chapter?: number; price: number };
 }
 
 /** The ultimate meter fills from kills (+8) and damage dealt; full at 100. */
@@ -133,6 +135,36 @@ export const HEROES: HeroDef[] = [
     color: '#e0a030',
     unlock: { chapter: 4, price: 1400 },
   },
+  {
+    id: 'dalisay',
+    name: 'Dalisay',
+    title: 'Kulintangan of Maguindanao',
+    home: 'Cotabato, Maguindanao',
+    lore: 'Plays the kulintang and the agung. The Bakunawa fears nothing so much as noise.',
+    hp: 6,
+    armor: 5,
+    speed: 72,
+    weapon: 'agung',
+    skill: { name: 'Tagunggo', desc: 'A gong blast that stuns everything close for 2 seconds' },
+    ult: { name: 'Ang Ingay', desc: 'The great noise: every creature is struck and stunned, and every agung rings' },
+    color: '#c04aa0',
+    unlock: { chapter: 5, price: 1800 },
+  },
+  {
+    id: 'hiraya',
+    name: 'Hiraya',
+    title: 'Trader of Ma-i',
+    home: 'Ma-i (old Mindoro)',
+    lore: 'Sails the trade routes to Tondo and beyond; throws bagakay faster than the eye follows.',
+    hp: 5,
+    armor: 4,
+    speed: 84,
+    weapon: 'bagakay',
+    skill: { name: 'Lambat', desc: 'Throw a fishing net that holds every creature it lands on' },
+    ult: { name: 'Habagat', desc: 'The monsoon wind: throws every creature back and sweeps away their shots' },
+    color: '#4aa06a',
+    unlock: { price: 1100 },
+  },
 ];
 
 export interface WeaponDef {
@@ -164,6 +196,10 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
   lantaka: { id: 'lantaka', name: 'Lantaka', desc: 'Bronze swivel cannon. Slow shells that burst.', melee: false, damage: 8, rate: 0.85, speed: 140, spread: 0.02, sprite: 'shot_ball', radius: 3.5, pierce: false, splash: 22, price: 800 },
   kris: { id: 'kris', name: 'Kris', desc: 'Wavy blade. Very fast, short cuts that make foes bleed.', melee: true, damage: 3, rate: 0.2, speed: 0, spread: 0, radius: 19, pierce: true, poison: 1.5, arc: 60, price: 700 },
   itak: { id: 'itak', name: 'Itak', desc: 'Farm bolo. Wide, quick sweeps.', melee: true, damage: 5, rate: 0.3, speed: 0, spread: 0, radius: 22, pierce: true, arc: 105, price: 300 },
+  agung: { id: 'agung', name: 'Agung', desc: 'Bossed gong. Each strike rings out all around, and turns shots aside.', melee: true, damage: 4, rate: 0.45, speed: 0, spread: 0, radius: 30, pierce: true, arc: 180, price: 1000 },
+  bagakay: { id: 'bagakay', name: 'Bagakay', desc: 'Bamboo throwing darts, two at a time, that pass through foes.', melee: false, damage: 3, rate: 0.32, speed: 260, spread: 0.1, sprite: 'shot_bagakay', radius: 2.5, pierce: true, count: 2, price: 650 },
+  panabas: { id: 'panabas', name: 'Panabas', desc: 'The great chopping blade. Slow, heavy, wide.', melee: true, damage: 12, rate: 0.7, speed: 0, spread: 0, radius: 30, pierce: true, arc: 85, price: 900 },
+  balaraw: { id: 'balaraw', name: 'Balaraw', desc: 'Double-edged daggers, thrown in quick pairs.', melee: false, damage: 2, rate: 0.16, speed: 340, spread: 0.08, sprite: 'shot_knife', radius: 2.5, pierce: false, count: 2, price: 500 },
   tirador: { id: 'tirador', name: 'Tirador', desc: 'Slingshot. Three pebbles at once.', melee: false, damage: 2, rate: 0.36, speed: 230, spread: 0.18, sprite: 'shot_pebble', radius: 2.5, pierce: false, count: 3, price: 400 },
 };
 
@@ -177,11 +213,22 @@ export const PERKS: Record<PerkId, { name: string; desc: string; per: string; pr
 export type Perks = Record<PerkId, number>;
 export const NO_PERKS: Perks = { buhay: 0, lakas: 0, liwanag: 0 };
 
-/** What one player brings to a run: hero, weapon and tindahan upgrades. */
+/** Anting-anting: charms from the tindahan. One may be worn at a time. */
+export type CharmId = 'bawang' | 'asin' | 'mutya' | 'agimat_kidlat' | 'buntot_pagi';
+export const CHARMS: Record<CharmId, { name: string; desc: string; lore: string; price: number }> = {
+  bawang: { name: 'Bawang', desc: '+40% damage to aswang, manananggal and tiyanak', lore: 'Garlic: the oldest protection against the aswang and their kin.', price: 450 },
+  asin: { name: 'Asin', desc: 'The first blow on every island is turned away', lore: 'Salt keeps evil spirits off; it is what you throw on the half a manananggal leaves behind.', price: 600 },
+  mutya: { name: 'Mutya', desc: '+30% barya from every run', lore: 'A mutya is a lucky charm, often a pearl, said to bring its keeper fortune.', price: 700 },
+  agimat_kidlat: { name: 'Agimat ng Kidlat', desc: 'Start every island with your skill ready', lore: 'An amulet said to hold a piece of a lightning strike.', price: 800 },
+  buntot_pagi: { name: 'Buntot Pagi', desc: 'Attack 15% faster', lore: 'Stingray tails were kept as charms and whips against spirits.', price: 550 },
+};
+
+/** What one player brings to a run: hero, weapon, tindahan upgrades and a charm. */
 export interface Loadout {
   hero: HeroId;
   weapon: WeaponId;
   perks: Perks;
+  charm?: CharmId;
 }
 
 export function defaultLoadout(hero: HeroId): Loadout {

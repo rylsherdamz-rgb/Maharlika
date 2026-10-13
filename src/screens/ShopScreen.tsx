@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { ImgKey } from '../assets';
-import { HEROES, PerkId, PERKS, WeaponId, WEAPONS } from '../game/data';
+import { CharmId, CHARMS, HEROES, PerkId, PERKS, WeaponId, WEAPONS } from '../game/data';
 import { playSound } from '../audio';
-import { buyHero, buyPerk, buyWeapon, perkPrice, useSave } from '../save';
+import { buyCharm, buyHero, buyPerk, buyWeapon, perkPrice, useSave } from '../save';
 import { COLORS, CoverImage, Panel, PixelButton, PixelText, Sprite } from '../ui';
 
-type Tab = 'heroes' | 'weapons' | 'perks';
+type Tab = 'heroes' | 'weapons' | 'charms' | 'perks';
 const PERK_ICON: Record<PerkId, ImgKey> = { buhay: 'ui_heart', lakas: 'weapons_kampilan', liwanag: 'ui_energy' };
 
 /** The tindahan: spend the barya earned on the islands. */
@@ -53,6 +53,7 @@ export default function ShopScreen({ onBack }: { onBack: () => void }) {
             [
               ['heroes', 'BAYANI'],
               ['weapons', 'SANDATA'],
+              ['charms', 'ANTING-ANTING'],
               ['perks', 'LAKAS'],
             ] as [Tab, string][]
           ).map(([id, label]) => (
@@ -78,7 +79,7 @@ export default function ShopScreen({ onBack }: { onBack: () => void }) {
               h.id,
               `heroes_${h.id}_0` as ImgKey,
               h.name.toUpperCase(),
-              `${h.title}. ${WEAPONS[h.weapon].name}. Ultimate: ${h.ult.name}. Or clear chapter ${h.unlock!.chapter}.`,
+              `${h.title}. ${WEAPONS[h.weapon].name}. Ultimate: ${h.ult.name}.${h.unlock!.chapter ? ` Or clear chapter ${h.unlock!.chapter}.` : ''}`,
               save.heroes.includes(h.id) ? owned : price(h.unlock!.price, () => attempt(buyHero(h.id), h.name)),
             ),
           )}
@@ -89,6 +90,11 @@ export default function ShopScreen({ onBack }: { onBack: () => void }) {
               const def = WEAPONS[w];
               return card(w, `weapons_${w}` as ImgKey, def.name.toUpperCase(), `${def.desc} Any hero can carry it.`, save.weapons.includes(w) ? owned : price(def.price, () => attempt(buyWeapon(w), def.name)));
             })}
+        {tab === 'charms' &&
+          (Object.keys(CHARMS) as CharmId[]).map((c) => {
+            const def = CHARMS[c];
+            return card(c, `ui_charm_${c}` as ImgKey, def.name.toUpperCase(), `${def.desc}. ${def.lore}`, save.charms.includes(c) ? owned : price(def.price, () => attempt(buyCharm(c), def.name)));
+          })}
         {tab === 'perks' &&
           (Object.keys(PERKS) as PerkId[]).map((p) => {
             const def = PERKS[p];

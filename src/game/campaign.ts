@@ -1,3 +1,4 @@
+import type { ImgKey } from '../assets';
 import type { BossType, EnemyType, HeroId, WeaponId } from './data';
 import type rooms from './rooms.json';
 
@@ -32,6 +33,8 @@ export interface ChapterDef {
   baybayin: string;
   place: string;
   intro: string;
+  outro: string; // after the great spirit falls
+  art: ImgKey;
   boss: BossType;
   reward: Reward;
   levels: LevelDef[];
@@ -42,6 +45,8 @@ interface ChapterSpec {
   baybayin: string;
   place: string;
   intro: string;
+  outro: string;
+  art: ImgKey;
   boss: BossType;
   reward: Reward;
   pools: EnemyType[][]; // creatures for levels 1-4
@@ -56,6 +61,8 @@ const SPECS: ChapterSpec[] = [
     baybayin: 'ᜉᜓᜈ᜔ᜐᜓ',
     place: 'Punso Fields, Tagalog lowlands',
     intro: 'The moon has begun to redden, and the small folk of the earth mounds are angry. Something walks among the farmers at night and smiles at them by day. Haliya sends the crew to the fields.',
+    outro: 'The Aswang flees into the cane fields before dawn finds her. In the morning the farmers find a basket of rice at every punso: the small folk have accepted the apology.',
+    art: 'story_c1',
     boss: 'aswang',
     reward: { kind: 'weapon', id: 'itak' },
     pools: [['duwende'], ['duwende', 'tiyanak'], ['duwende', 'tiyanak', 'manananggal'], ['duwende', 'tiyanak', 'manananggal']],
@@ -74,6 +81,8 @@ const SPECS: ChapterSpec[] = [
     baybayin: 'ᜐᜒᜃᜒᜑᜓᜇ᜔',
     place: 'Siquijor, island of healers',
     intro: 'Siquijor is the island of healers and of those who curse. The healers have fallen ill one by one, and the hills buzz with beetles. Someone is sending them.',
+    outro: 'The bamboo tubes crack and the beetles scatter into the grass. One by one the healers of Siquijor wake. Among the grateful crowd is a bagani from Lanao, who has been hunting the sorcerer for a month.',
+    art: 'story_c2',
     boss: 'mambabarang',
     reward: { kind: 'hero', id: 'banog' },
     pools: [['manananggal', 'duwende'], ['manananggal', 'sigbin'], ['sigbin', 'manananggal', 'tiyanak'], ['sigbin', 'manananggal', 'duwende']],
@@ -92,6 +101,8 @@ const SPECS: ChapterSpec[] = [
     baybayin: 'ᜊᜈᜑᜏ᜔',
     place: 'Mount Banahaw, the sacred mountain',
     intro: 'Pilgrims say the mountain has started laughing. Fires drift between the trees, the paths loop back on themselves, and the laughter is getting closer.',
+    outro: 'Tricked into a rock, as in every story, the giant stumbles off still giggling. The paths of Banahaw straighten, and the pilgrims come back down singing.',
+    art: 'story_c3',
     boss: 'bungisngis',
     reward: { kind: 'weapon', id: 'kris' },
     pools: [['tikbalang', 'duwende'], ['tikbalang', 'santelmo'], ['santelmo', 'sigbin', 'tikbalang'], ['tikbalang', 'santelmo', 'sigbin']],
@@ -110,6 +121,8 @@ const SPECS: ChapterSpec[] = [
     baybayin: 'ᜁᜊᜎᜓᜅ᜔',
     place: 'Ibalong, the old land of Bicol',
     intro: 'In the epic, Handyong cleared Ibalong of monsters and could not defeat only one: Oryol, whose voice charmed every warrior. Tonight her song carries over the forest, and the creatures dance to it.',
+    outro: 'The song stops. Oryol looks at the crew a long while, then sinks into the forest. In the morning a lantakero from Sulu is found asleep under the balete, his cannon still loaded, finally free of her voice.',
+    art: 'story_c4',
     boss: 'oryol',
     reward: { kind: 'hero', id: 'alon' },
     pools: [['kapre', 'tikbalang'], ['kapre', 'santelmo', 'tiyanak'], ['kapre', 'tikbalang', 'santelmo', 'tiyanak'], ['kapre', 'sigbin', 'santelmo']],
@@ -128,8 +141,10 @@ const SPECS: ChapterSpec[] = [
     baybayin: 'ᜀᜎ᜔ᜊᜌ᜔',
     place: 'The shore of Albay, beneath Mayon',
     intro: 'Every creature the red moon woke has come to the shore of Albay. Beneath Mayon the sea is the color of blood, and the last moon hangs low. The serpent is rising.',
+    outro: "The gongs, the pots and the voices of the whole coast drown the serpent's hunger. The Bakunawa lets the moon go and sinks beneath the red sea, and the water turns blue again by dawn.",
+    art: 'story_05_eclipse',
     boss: 'bakunawa',
-    reward: { kind: 'mode', id: 'bossrush' },
+    reward: { kind: 'hero', id: 'dalisay' },
     pools: [['duwende', 'manananggal', 'tikbalang'], ['kapre', 'santelmo', 'sigbin'], ['tiyanak', 'manananggal', 'santelmo', 'tikbalang'], ['kapre', 'sigbin', 'tikbalang', 'santelmo']],
     elite: 'kapre',
     names: ['The Red Tide', 'All the Night', 'Hold the Shore', 'The Last Guard', 'Ang Gabi ng Bakunawa'],
@@ -167,7 +182,7 @@ export const CHAPTERS: ChapterDef[] = SPECS.map((c, i) => {
       par: kind === 'boss' ? 150 : kind === 'survive' ? 999 : 60 + n * 15,
     };
   });
-  return { n: ch, title: c.title, baybayin: c.baybayin, place: c.place, intro: c.intro, boss: c.boss, reward: c.reward, levels };
+  return { n: ch, title: c.title, baybayin: c.baybayin, place: c.place, intro: c.intro, outro: c.outro, art: c.art, boss: c.boss, reward: c.reward, levels };
 });
 
 export const LEVELS: LevelDef[] = CHAPTERS.flatMap((c) => c.levels);
@@ -194,6 +209,6 @@ export interface ModeDef {
 export const MODES: ModeDef[] = [
   { id: 'campaign', name: 'KAMPANYA', english: 'Campaign', desc: 'Five chapters, five islands each. A great spirit waits at every fifth.' },
   { id: 'voyage', name: 'PAGLALAKBAY', english: 'The voyage', desc: 'The roguelike run: sail from Tondo to Albay, a blessing at every island.' },
-  { id: 'endless', name: 'BANTAY', english: 'The watch', desc: 'Hold one island against endless waves. A great spirit every fifth wave.', after: '1-5' },
+  { id: 'endless', name: 'BANTAY', english: 'Endless', desc: 'Hold one island against endless waves. A great spirit every fifth wave.' },
   { id: 'bossrush', name: 'HALIMAW', english: 'Boss rush', desc: 'All five great spirits, one after another, a blessing between each.', after: '5-5' },
 ];

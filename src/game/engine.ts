@@ -6,6 +6,7 @@ import {
   BOSSES,
   BossType,
   BulletSprite,
+  CharmId,
   ENEMIES,
   EnemyType,
   HEROES,
@@ -78,6 +79,8 @@ export interface Hero {
   dagitHit: number[]; // creatures already struck by this dive
   slow: number; // charmed by Oryol's song: seconds left at half speed
   fxCd: number; // shared timer for the ultimates that strike repeatedly
+  charm?: CharmId;
+  ward: boolean; // the asin charm: the first blow on this island is turned away
   mods: Mods;
   boons: BoonId[];
   choice: BoonId[] | null; // blessings offered at the dambana, waiting for this player to pick
@@ -193,7 +196,7 @@ export interface Stop {
 /** A visual flourish from an ultimate or an explosion. */
 export interface Fx {
   id: number;
-  kind: 'bolt' | 'boom' | 'star';
+  kind: 'bolt' | 'boom' | 'star' | 'ring';
   x: number;
   y: number;
   t: number;
@@ -331,7 +334,9 @@ function makeHero(lo: Loadout, slot: number): Hero {
     dagitHit: [],
     slow: 0,
     fxCd: 0,
-    mods: { dmg: 1 + 0.1 * lo.perks.lakas, rate: 1, speed: 1, pierce: false, reach: 1, regen: 1, dodgeCd: 1, herbs: 0, harvest: false },
+    charm: lo.charm,
+    ward: false,
+    mods: { dmg: 1 + 0.1 * lo.perks.lakas, rate: lo.charm === 'buntot_pagi' ? 0.85 : 1, speed: 1, pierce: false, reach: 1, regen: 1, dodgeCd: 1, herbs: 0, harvest: false },
     boons: [],
     choice: null,
     shrineUsed: false,
@@ -464,6 +469,8 @@ function enterRoom(g: Game, stage: number) {
     h.spin = h.swing = h.dash = h.dagit = h.slow = 0;
     h.shrineUsed = false;
     h.choice = null;
+    h.ward = h.charm === 'asin';
+    if (h.charm === 'agimat_kidlat') h.light = LIGHT_MAX;
     if (h.down && !h.gone) {
       // the crew pulls the fallen aboard; they wake on the next shore
       h.down = false;
@@ -698,6 +705,13 @@ export function hurtHero(g: Game, h: Hero, dmg: number) {
     h.invuln = 0.3;
     return;
   }
+  if (h.ward) {
+    // the salt in her pocket
+    h.ward = false;
+    h.invuln = 0.6;
+    addText(g, h.x, h.y - 10, 'ASIN', '#fff6e4');
+    return;
+  }
   g.hurts++;
   let left = dmg;
   const absorbed = Math.min(h.armor, left);
@@ -727,7 +741,8 @@ export function hurtHero(g: Game, h: Hero, dmg: number) {
 export function damageEnemy(g: Game, e: Enemy, dmg: number, by?: Hero) {
   if (e.hp <= 0 || (e.boss && bossHidden(e.boss)) || e.lb?.mode === 'gone') return;
   const stunned = e.boss?.mode === 'stun' || e.lb?.mode === 'stun';
-  const d = Math.round(dmg * (by?.mods.dmg ?? 1) * (stunned ? 2 : 1) * 10) / 10;
+  const garlic = by?.charm === 'bawang' && (e.type === 'aswang' || e.type === 'manananggal' || e.type === 'tiyanak') ? 1.4 : 1;
+  const d = Math.round(dmg * (by?.mods.dmg ?? 1) * (stunned ? 2 : 1) * garlic * 10) / 10;
   e.hp -= d;
   e.flash = 0.1;
   if (by) {
@@ -1163,6 +1178,25 @@ function castUlt(g: Game, h: Hero) {
       h.dagitHit = [];
       h.invuln = Math.max(h.invuln, 0.6);
       break;
+    case 'dalisay': // the great noise: everything is struck and stunned, every agung rings
+      addFx(g, 'ring', h.x, h.y, 0.8);
+      for (const e of [...g.enemies]) {
+        if (e.hp <= 0 || (e.boss && bossHidden(e.boss))) continue;
+        e.stun = Math.max(e.stun, 2);
+        damageEnemy(g, e, 10, h);
+      }
+      for (const gong of g.gongs) ringGong(g, gong);
+      break;
+    case 'hiraya': // the monsoon wind throws everything back and clears the air
+      addFx(g, 'ring', h.x, h.y, 0.6);
+      g.bullets = g.bullets.filter((b) => b.fromHero);
+      for (const e of [...g.enemies]) {
+        if (e.hp <= 0 || (e.boss && bossHidden(e.boss))) continue;
+        const d = dist(e.x, e.y, h.x, h.y) || 1;
+        if (!e.boss) moveBody(g, e, ((e.x - h.x) / d) * 60, ((e.y - h.y) / d) * 60, radiusOf(e) - 1);
+        damageEnemy(g, e, 8, h);
+      }
+      break;
     case 'alon': { // shells fall on the creatures in sight
       const targets = g.enemies.filter((e) => e.hp > 0 && !(e.boss && bossHidden(e.boss))).slice(0, 10);
       targets.forEach((e, i) => addHazard(g, 'shell', e.x, e.y, 26, 0.25 + i * 0.09, 16, h.slot));
@@ -1254,6 +1288,25 @@ function castSkill(g: Game, h: Hero) {
       h.shield = 3;
       addText(g, h.x, h.y - 14, 'KALASAG!', '#82eed6');
       break;
+    case 'dalisay': // a gong blast: everything close is stunned
+      addFx(g, 'ring', h.x, h.y, 0.5);
+      for (const e of [...g.enemies]) {
+        if (e.hp <= 0 || dist(e.x, e.y, h.x, h.y) > 80 || (e.boss && bossHidden(e.boss))) continue;
+        e.stun = Math.max(e.stun, 2);
+        damageEnemy(g, e, 6, h);
+      }
+      for (const gong of g.gongs) if (dist(gong.x, gong.y, h.x, h.y) < 80) ringGong(g, gong);
+      g.shake = 0.25;
+      addText(g, h.x, h.y - 14, 'TAGUNGGO!', '#ff8ad8');
+      break;
+    case 'hiraya': { // a fishing net thrown ahead holds what it lands on
+      const nx = h.x + Math.cos(h.aim) * 70;
+      const ny = h.y + Math.sin(h.aim) * 70;
+      addFx(g, 'ring', nx, ny, 0.5);
+      for (const e of g.enemies) if (e.hp > 0 && dist(e.x, e.y, nx, ny) < 40 + radiusOf(e)) e.stun = Math.max(e.stun, ENEMIES[e.type].boss ? 1.2 : 2.5);
+      addText(g, h.x, h.y - 14, 'LAMBAT!', '#82eed6');
+      break;
+    }
     case 'alon':
       for (const off of [-0.2, 0, 0.2]) {
         const b = shoot(g, h.x, h.y + 2, h.aim + off, 160, 10, true, 'shot_ball', 3.5);

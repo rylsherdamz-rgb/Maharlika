@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 import { CHAPTERS, levelById, ModeId, MODES, Reward, Run } from './game/campaign';
-import { HEROES, HeroId, Loadout, NO_PERKS, PerkId, PERKS, Perks, WeaponId, WEAPONS } from './game/data';
+import { CharmId, CHARMS, HEROES, HeroId, Loadout, NO_PERKS, PerkId, PERKS, Perks, WeaponId, WEAPONS } from './game/data';
 import { DEFAULT_RELAY } from './net/relay';
 
 /** Everything the game remembers between sessions, on this phone only. */
@@ -17,6 +17,10 @@ export interface SaveData {
   claimed: string[]; // chapter rewards already given
   muted: boolean;
   relay: string; // online co-op server address
+  charms: CharmId[];
+  charm: CharmId | null; // the one worn
+  seen: string[]; // chapter cutscenes already shown ("intro:2", "outro:2")
+  music: number; // 0..1
 }
 
 const KEY = 'maharlika.save.v1';
@@ -35,6 +39,10 @@ function fresh(): SaveData {
     claimed: [],
     muted: false,
     relay: DEFAULT_RELAY,
+    charms: [],
+    charm: null,
+    seen: [],
+    music: 0.4,
   };
 }
 
@@ -92,7 +100,25 @@ export function equippedWeapon(hero: HeroId): WeaponId {
 }
 
 export function loadoutFor(hero: HeroId): Loadout {
-  return { hero, weapon: equippedWeapon(hero), perks: { ...data.perks } };
+  return { hero, weapon: equippedWeapon(hero), perks: { ...data.perks }, charm: data.charm ?? undefined };
+}
+
+export function wearCharm(id: CharmId | null) {
+  if (id && !data.charms.includes(id)) return;
+  commit({ ...data, charm: id });
+}
+
+export function markSeen(key: string) {
+  if (!data.seen.includes(key)) commit({ ...data, seen: [...data.seen, key] });
+}
+
+export function setMusicVolume(music: number) {
+  commit({ ...data, music });
+}
+
+/** Start over: everything back to a fresh save (settings are kept). */
+export function resetProgress() {
+  commit({ ...fresh(), muted: data.muted, relay: data.relay, music: data.music });
 }
 
 export function equip(hero: HeroId, weapon: WeaponId) {
@@ -128,6 +154,10 @@ export function buyHero(id: HeroId) {
 
 export function buyWeapon(id: WeaponId) {
   return !ownsWeapon(id) && spend(WEAPONS[id].price, (d) => ({ ...d, weapons: [...d.weapons, id] }));
+}
+
+export function buyCharm(id: CharmId) {
+  return !data.charms.includes(id) && spend(CHARMS[id].price, (d) => ({ ...d, charms: [...d.charms, id], charm: d.charm ?? id }));
 }
 
 export function perkPrice(id: PerkId): number | null {
@@ -211,6 +241,8 @@ export function recordRun(run: Run, out: RunOutcome): RunRewards {
   } else if (run.mode === 'bossrush') {
     coins += out.victory ? 400 : 0;
   }
+  // the mutya brings luck
+  if (d.charm === 'mutya') coins = Math.round(coins * 1.3);
   d.coins += coins;
   commit(d);
   return { coins, stars, firstClear, unlocked, best };

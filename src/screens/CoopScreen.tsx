@@ -271,10 +271,14 @@ export default function CoopScreen({ loadout, run, onStart, onBack }: { loadout:
               {room ? 'ROOM CODE' : 'YOUR ISLAND NUMBER'}
             </PixelText>
             <PixelText size={28} color={COLORS.gold}>
-              {room || last || '…'}
+              {room || last || 'HOTSPOT'}
             </PixelText>
             <PixelText size={7} color={COLORS.dim} style={{ marginBottom: 8 }}>
-              {room ? 'Friends tap ONLINE, JOIN, and type these letters.' : ip ? `Friends on this Wi-Fi will see your crew, or can type ${last} · full address ${ip}` : 'Connect to Wi-Fi (or turn on your hotspot) to host.'}
+              {room
+                ? 'Friends tap ONLINE, JOIN, and type these letters.'
+                : ip
+                  ? `Friends on this Wi-Fi or hotspot will see your crew, or can type ${last} · full address ${ip}`
+                  : 'Hosting. If this phone is the hotspot, friends connected to it will find your crew.'}
             </PixelText>
             {lineup}
           </View>

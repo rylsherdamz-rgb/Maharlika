@@ -1,5 +1,5 @@
 import type { ImgKey } from '../assets';
-import type { BossType, EnemyType, HeroId } from './data';
+import type { BossType, EnemyType, HeroId, WeaponId } from './data';
 
 /*
  * MAHARLIKA: story text.
@@ -81,6 +81,10 @@ export const EPILOGUE: Record<HeroId, string> = {
     'Banog carved one more line into the shaft of his sibat and went home to Lanao by the long road, so the hawks could see him pass.',
   alon:
     'Alon polished the lantaka until it shone like the moon it had defended, then traded it for a fishing boat. He kept the powder horn.',
+  dalisay:
+    'Dalisay played the agung on the shore of Albay until her arms ached, and the whole coast kept time with her. In Maguindanao they still ask her to play that night again.',
+  hiraya:
+    'Hiraya sailed for Ma-i with a hold full of stories instead of cargo. She sold every one of them twice.',
 };
 
 export interface Bio {
@@ -204,6 +208,42 @@ export const GUARDIAN_BIOS: Record<HeroId, Bio> = {
       'He is slow to anger, loud to laugh, and the only one of the crew who can hit a moving boat from another moving boat.',
     ],
     quote: 'Everybody in a line, please. It saves powder.',
+  },
+  dalisay: {
+    id: 'dalisay',
+    name: 'Dalisay',
+    epithet: 'Kulintangan of Maguindanao',
+    sprite: 'heroes_dalisay_0',
+    portrait: 'portraits_dalisay',
+    facts: [
+      ['Age', '20'],
+      ['Home', 'Cotabato, Maguindanao'],
+      ['Weapon', 'Agung (bossed gong)'],
+      ['Joins', 'After the Bakunawa (chapter 5), or the tindahan'],
+    ],
+    story: [
+      'The kulintang is a row of small bossed gongs played with the large agung and drums; the music is old across Mindanao, Sulu and Borneo. Dalisay learned it from her grandmother, who played for weddings and for the eclipse.',
+      'When the moon is swallowed, the old custom is to make noise until the serpent spits it out. Dalisay takes that custom more seriously than anyone.',
+    ],
+    quote: 'Cover your ears.',
+  },
+  hiraya: {
+    id: 'hiraya',
+    name: 'Hiraya',
+    epithet: 'Trader of Ma-i',
+    sprite: 'heroes_hiraya_0',
+    portrait: 'portraits_hiraya',
+    facts: [
+      ['Age', '22'],
+      ['Home', 'Ma-i (old Mindoro)'],
+      ['Weapon', 'Bagakay (bamboo throwing darts)'],
+      ['Joins', 'At the tindahan'],
+    ],
+    story: [
+      'Ma-i was a trading polity on Mindoro, known to Chinese records of the 900s for its markets. Hiraya grew up on its docks, trading wax, pearls and cotton, and learned the bagakay from the boatmen who guard the cargo.',
+      'Her name means a hope or a dream given shape. She will tell you that it was her mother\'s hope that she would stay home.',
+    ],
+    quote: 'Everything has a price. Even serpents.',
   },
 };
 
@@ -421,6 +461,72 @@ export const WORLD_BIOS: Bio[] = [
     ],
   },
 ];
+
+/** The islands of the campaign, for the Alamat. */
+export const PLACE_BIOS: Bio[] = [
+  {
+    id: 'place_punso',
+    name: 'Punso Fields',
+    epithet: 'Chapter 1, the Tagalog lowlands',
+    sprite: 'tiles_punso',
+    portrait: 'story_c1',
+    facts: [['Spirit', 'Aswang'], ['Custom', '"Tabi-tabi po" to every mound']],
+    story: ['Rice country, dotted with punso, the earth mounds where the duwende are said to live. Farmers ask the mounds for permission before they pass.'],
+  },
+  {
+    id: 'place_siquijor',
+    name: 'Siquijor',
+    epithet: 'Chapter 2, island of healers',
+    sprite: 'heroes_amihan_0',
+    portrait: 'story_c2',
+    facts: [['Spirit', 'Mambabarang'], ['Known for', 'Healers and their herbs']],
+    story: ['A real island in the Visayas famous for its folk healers, the mananambal, and for the darker craft of those who curse. Amihan is from here.'],
+  },
+  {
+    id: 'place_banahaw',
+    name: 'Mount Banahaw',
+    epithet: 'Chapter 3, the sacred mountain',
+    sprite: 'tiles_boulder',
+    portrait: 'story_c3',
+    facts: [['Spirit', 'Bungisngis'], ['Where', 'Quezon and Laguna']],
+    story: ['A real mountain held sacred by many; pilgrims climb it to its springs and caves. In the game its paths loop, its fires wander and a giant laughs behind the ridge.'],
+  },
+  {
+    id: 'place_ibalong',
+    name: 'Ibalong',
+    epithet: 'Chapter 4, the land of the epic',
+    sprite: 'tiles_balete',
+    portrait: 'story_c4',
+    facts: [['Spirit', 'Oryol'], ['Epic', 'Ibalong (Bicol)']],
+    story: ['The old name of the Bicol region in its epic, where the heroes Baltog, Handyong and Bantong fought the monsters of the land. Oryol is the one Handyong could not beat.'],
+  },
+  {
+    id: 'place_albay',
+    name: 'Albay and Mayon',
+    epithet: 'Chapter 5, the shore of the serpent',
+    sprite: 'deco_agung',
+    portrait: 'story_05_eclipse',
+    facts: [['Spirit', 'Bakunawa'], ['Volcano', 'Mayon']],
+    story: ['The shore beneath Mayon, the near-perfect cone. Bicol is the home of Haliya\'s story, so it is here that the serpent comes for the last moon.'],
+  },
+];
+
+/** Where each weapon comes from, for the Alamat. */
+export const WEAPON_LORE: Record<WeaponId, string> = {
+  kampilan: 'A long single-edged sword with a forked tip, associated with the warriors of the south and with Lapulapu.',
+  pana: 'The bow, used across the islands for hunting and war.',
+  agimat: 'An agimat or anting-anting is an amulet believed to protect its wearer; this one is mounted on a rod.',
+  sumpit: 'The blowgun, still used for hunting in parts of Mindanao and Palawan, with darts dipped in plant poison.',
+  sibat: 'The spear, the most common weapon of the islands; carried with a wooden shield, the kalasag.',
+  lantaka: 'Small bronze swivel cannons cast in the southern sultanates and mounted on the rails of boats.',
+  kris: 'The wavy-bladed dagger of the southern islands and the wider Malay world; each blade was thought to have a spirit.',
+  itak: 'The farm bolo: a tool for cutting cane and clearing brush that every household owns.',
+  tirador: 'The slingshot, every child\'s first weapon.',
+  agung: 'The large bossed gong of the kulintang ensemble, played across Mindanao, Sulu and Borneo.',
+  bagakay: 'Sharpened bamboo darts thrown by hand, described as a Visayan weapon in old accounts.',
+  panabas: 'A heavy chopping sword with a broad, forward-curved blade, from Mindanao.',
+  balaraw: 'A short double-edged dagger of the Tagalog and Visayan islands.',
+};
 
 export const DEITY_SOURCE = 'Tagalog mythology';
 

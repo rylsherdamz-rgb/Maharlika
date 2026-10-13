@@ -2350,6 +2350,235 @@ BTN_ULT = [  # kris and moon: the ultimate
     "...y............",
 ]
 
+# ---------------------------------------------------------------- more of the crew, more weapons, chapter panels
+# Dalisay: kulintangan (gong-chime player) of Maguindanao, in a malong with gold hairpins.
+HEROES["dalisay"] = {
+    "body": [
+        "................",
+        "......DDDD......",
+        ".....DDDDDD.....",
+        "....DDYDDYDD....",
+        "....DFFFFFFD....",
+        "....FEFFFEFf....",
+        "....FFFFFFFf....",
+        ".....FFMMFF.....",
+        "......FFFF......",
+        "...MMMYMMMMM....",
+        "..MMMMYYYMMMM...",
+        "..FMMbbbbbMMF...",
+        "...bbYbbbYbb....",
+        "...bbbbbbbbb....",
+    ],
+    "legs": ["....FF....FF....", ".....FF..FF....."],
+}
+# Hiraya: trader of Ma-i (old Mindoro), green headband and a sash of pearls.
+HEROES["hiraya"] = {
+    "body": [
+        "................",
+        ".....DDDDDD.....",
+        "....DDDDDDDD....",
+        "...GGGGGGGGG....",
+        "...DDFFFFFFD.G..",
+        "....FEFFFEFf....",
+        "....FFFFFFFf....",
+        ".....FfffFF.....",
+        "......FFFF......",
+        "...QQQwQQQQ.....",
+        "..QQqQwwQqQQ....",
+        "..FQQHHHHQQF....",
+        "...qQQQQQQq.....",
+        "....NNNNNNN.....",
+    ],
+    "legs": ["....NN....NN....", ".....NN..NN....."],
+}
+
+WEAPONS.update({
+    # agung: a bossed gong held out on its cord
+    "agung": [
+        "", "", "",
+        "..........yyy...",
+        ".........yAAAy..",
+        ".nnnnnNyAAYAAy..",
+        ".........yAAAy..",
+        "..........yyy...",
+    ],
+    # bagakay: sharpened bamboo throwing darts
+    "bagakay": [
+        "", "", "", "", "",
+        ".qQQQQQQQQQQQSW.",
+        "..qQQQQQQQQQQS..",
+    ],
+    # panabas: the great chopping blade of the south
+    "panabas": [
+        "", "", "", "",
+        "..........SSSS..",
+        ".........SSWWWS.",
+        ".nnNNNNNSSSSSSS.",
+        ".........SSSSS..",
+    ],
+    # balaraw: a short double-edged dagger, thrown in pairs
+    "balaraw": [
+        "", "", "", "", "", "",
+        "...yy...........",
+        "..nnyySSSSWS....",
+        "...yy...........",
+    ],
+})
+PROJECTILES.update({
+    "shot_bagakay": ["", "", "", "QQQQQqSW", ""],
+    "shot_knife": ["", "", "", ".ySSSW..", ""],
+})
+
+
+def panel_punso():
+    """Chapter 1: rice fields under a reddening moon; someone waits by the hut."""
+    img = Image.new("RGBA", (320, 180), (0, 0, 0, 255))
+    dither_gradient(img, (14, 8, 20), (70, 24, 36), 0, 120)
+    stars(img, 40, 31, 80)
+    moon(img, 250, 40, 18, color=(232, 150, 120), shade=(196, 110, 92))
+    d = ImageDraw.Draw(img)
+    d.rectangle([0, 112, 320, 180], fill=(22, 34, 24))
+    for y in range(118, 180, 6):  # rows of rice
+        for x in range((y // 6) % 2 * 4, 320, 8):
+            d.line([(x, y), (x + 2, y - 4)], fill=(40, 70, 40))
+    for x, w in ((40, 26), (92, 18), (210, 22), (282, 30)):  # punso mounds
+        d.ellipse([x - w // 2, 128, x + w // 2, 146], fill=(70, 44, 30))
+        d.ellipse([x - w // 4, 124, x + w // 4, 134], fill=(84, 54, 36))
+    nipa_hut(img, 150, 140, 30, (18, 12, 14), (230, 170, 80))
+    d.polygon([(196, 140), (198, 120), (204, 114), (210, 118), (208, 140)], fill=(10, 6, 10))   # a hunched figure
+    d.point([(203, 118), (206, 118)], fill=PAL["X"])
+    d.line([(205, 121), (207, 128)], fill=PAL["M"])
+    return img
+
+
+def panel_siquijor():
+    """Chapter 2: the healer's hut on Siquijor, and beetles rising from the hills."""
+    img = Image.new("RGBA", (320, 180), (0, 0, 0, 255))
+    dither_gradient(img, (10, 16, 18), (40, 30, 40), 0, 130)
+    stars(img, 30, 41, 70)
+    moon(img, 60, 36, 14, color=(220, 140, 120), shade=(180, 100, 90))
+    d = ImageDraw.Draw(img)
+    for i, (x, h) in enumerate(((0, 70), (90, 90), (190, 80), (280, 96))):
+        d.ellipse([x - 80, 180 - h, x + 120, 180 + h], fill=(18 + i * 3, 40 + i * 4, 30))
+    nipa_hut(img, 120, 150, 34, (12, 18, 14), (250, 200, 110))
+    rnd = random.Random(42)
+    for i in range(70):  # the swarm, spiraling up
+        a = i * 0.45
+        r = 8 + i * 1.3
+        x, y = 240 + math.cos(a) * r * 0.6, 120 - i * 1.2 + math.sin(a) * 6
+        d.point((x, y), fill=PAL["G"] if rnd.random() < 0.5 else PAL["g"])
+    for x in (226, 236, 246):  # bamboo tubes
+        d.rectangle([x, 136, x + 5, 158], fill=PAL["Q"])
+        d.line([(x, 146), (x + 5, 146)], fill=PAL["q"])
+    return img
+
+
+def panel_banahaw():
+    """Chapter 3: wandering fires on Mount Banahaw, and one huge eye above the ridge."""
+    img = Image.new("RGBA", (320, 180), (0, 0, 0, 255))
+    dither_gradient(img, (16, 12, 26), (60, 34, 40), 0, 150)
+    stars(img, 35, 51, 90)
+    d = ImageDraw.Draw(img)
+    d.ellipse([170, 40, 290, 160], fill=(38, 28, 30))                     # the giant behind the ridge
+    d.ellipse([214, 70, 246, 96], fill=(236, 226, 200))
+    d.ellipse([224, 76, 236, 90], fill=PAL["X"])
+    d.polygon([(206, 108), (254, 108), (246, 118), (214, 118)], fill=(110, 30, 34))   # grin
+    d.polygon([(0, 180), (0, 120), (70, 70), (140, 104), (200, 96), (260, 118), (320, 100), (320, 180)], fill=(22, 26, 24))
+    for (x, y) in ((40, 120), (96, 134), (150, 116), (282, 136), (190, 140)):  # santelmo
+        glow_disc(img, x, y, 3, (255, 170, 60))
+        d.ellipse([x - 3, y - 3, x + 3, y + 3], fill=PAL["Y"])
+    return img
+
+
+def panel_ibalong():
+    """Chapter 4: under the balete trees of Ibalong, Oryol sings."""
+    img = Image.new("RGBA", (320, 180), (0, 0, 0, 255))
+    dither_gradient(img, (8, 18, 22), (30, 44, 40), 0, 140)
+    stars(img, 30, 61, 60)
+    moon(img, 160, 30, 12)
+    d = ImageDraw.Draw(img)
+    for x in (30, 280):  # balete trees with hanging roots
+        d.rectangle([x - 14, 50, x + 14, 180], fill=(16, 22, 18))
+        d.ellipse([x - 60, 0, x + 60, 80], fill=(14, 26, 18))
+        for rx in range(x - 30, x + 30, 5):
+            d.line([(rx, 60), (rx + 1, 150)], fill=(24, 34, 26))
+    d.rectangle([0, 150, 320, 180], fill=(16, 26, 20))
+    d.ellipse([110, 130, 210, 166], fill=(50, 96, 56))                     # Oryol's coils
+    d.ellipse([130, 138, 190, 158], fill=(36, 72, 42))
+    d.polygon([(150, 140), (154, 100), (166, 100), (170, 140)], fill=(50, 96, 56))
+    d.ellipse([152, 86, 168, 104], fill=PAL["F"])
+    d.polygon([(150, 88), (170, 88), (174, 118), (146, 118)], fill=PAL["D"])
+    d.ellipse([154, 88, 166, 102], fill=PAL["F"])
+    for i, (x, y) in enumerate(((128, 80), (196, 72), (112, 60), (214, 50), (140, 40))):  # her song
+        d.ellipse([x, y, x + 4, y + 3], fill=PAL["C"])
+        d.line([(x + 4, y + 1), (x + 4, y - 7)], fill=PAL["C"])
+    return img
+
+
+CHAPTER_PANELS = {"c1": panel_punso, "c2": panel_siquijor, "c3": panel_banahaw, "c4": panel_ibalong}
+
+# Anting-anting (charms) sold at the tindahan, 16x16 icons.
+CHARMS = {
+    # bawang: a garlic bulb, against the aswang and their kin
+    "bawang": [
+        "", "",
+        ".......g........",
+        ".......g........",
+        "......WWW.......",
+        ".....WWHWW......",
+        "....WWHWWHW.....",
+        "....WHWWHWW.....",
+        "....WWHWWHW.....",
+        ".....WWHWW......",
+        "......hhh.......",
+    ],
+    # asin: a pouch of salt
+    "asin": [
+        "", "",
+        "......NNN.......",
+        ".......n........",
+        ".....NNNNN......",
+        "....NNWWWNN.....",
+        "....NWWWWWN.....",
+        "....NWWWWWN.....",
+        "....NNWWWNN.....",
+        ".....NNNNN......",
+    ],
+    # mutya: a lucky pearl
+    "mutya": [
+        "", "", "",
+        "......yyy.......",
+        ".....yWWHy......",
+        "....yWWHHHy.....",
+        "....yWHHHHy.....",
+        "....yHHHHhy.....",
+        ".....yHhhy......",
+        "......yyy.......",
+    ],
+    # agimat ng kidlat: a lightning amulet
+    "agimat_kidlat": [
+        "", "",
+        "......yyyy......",
+        ".....y.YY.y.....",
+        ".....yYY..y.....",
+        ".....y.YY.y.....",
+        ".....y..YYy.....",
+        ".....y.YY.y.....",
+        "......yyyy......",
+    ],
+    # buntot pagi: a stingray-tail charm
+    "buntot_pagi": [
+        "", "", "",
+        "...sSSs.........",
+        "..sSSSSs........",
+        "...sSSSs........",
+        ".....sSss.......",
+        ".......sSs......",
+        ".........sSs....",
+        "...........ss...",
+    ],
+}
+
 # ---------------------------------------------------------------- main
 def main():
     import shutil
@@ -2423,6 +2652,12 @@ def main():
     save(bakunawa_portrait(), "portraits/bakunawa.png")
     save(portrait(PAL["f"], PAL["n"], PAL["D"], PAL["k"], "short", ("putong", "beads")), "portraits/banog.png")
     save(portrait(PAL["F"], PAL["f"], PAL["D"], PAL["w"], "short", ("earrings",)), "portraits/alon.png")
+    save(portrait(PAL["F"], PAL["f"], PAL["D"], PAL["M"], "bun", ("earrings", "beads")), "portraits/dalisay.png")
+    save(portrait(PAL["F"], PAL["f"], PAL["D"], PAL["Q"], "short", ("leaf",)), "portraits/hiraya.png")
+    for name, fn in CHAPTER_PANELS.items():
+        save(fn(), f"story/{name}.png", SCREEN_SCALE)
+    for name, rows in CHARMS.items():
+        save(rows_to_img(rows), f"ui/charm_{name}.png")
     for name, fn in (("01_mactan", story_mactan), ("02_maharlika", story_maharlika), ("03_legend", story_legend),
                      ("04_haliya", story_haliya), ("05_eclipse", story_eclipse), ("06_call", story_call),
                      ("07_noise", story_noise), ("08_dawn", story_dawn)):

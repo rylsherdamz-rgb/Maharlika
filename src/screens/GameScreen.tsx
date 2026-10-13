@@ -394,7 +394,13 @@ export default function GameScreen({
         sprite(`heroes_${p.def.id}_${frame}`, p.x, p.y, 16, { transform: [{ scaleX: p.facing }], opacity: blink ? 0.35 : p.dash > 0 || p.dagit > 0 ? 0.55 : 1, tintColor: p.slow > 0 && Math.floor(g.time * 6) % 2 === 0 ? '#ff8ad8' : undefined }, `${k}b`),
         sprite(`weapons_${weapon.id}`, p.x + Math.cos(p.aim) * reach, p.y + 3 + Math.sin(p.aim) * reach, 14, { transform: [{ rotate: `${deg}deg` }, { scaleY: p.facing }] }, `${k}w`),
       );
-      if (p.swing > 0) {
+      if (p.swing > 0 && weapon.id === 'agung') {
+        // the gong rings out all around
+        const r = weapon.radius * (1.2 - p.swing * 2);
+        nodes.push(
+          <View key={`${k}ag`} style={{ position: 'absolute', left: (p.x - r) * s, top: (p.y + 3 - r * 0.7) * s, width: r * 2 * s, height: r * 1.4 * s, borderRadius: r * s, borderWidth: 1.5 * s, borderColor: 'rgba(255,186,72,0.8)' }} />,
+        );
+      } else if (p.swing > 0) {
         const sa = (p.swingAim * 180) / Math.PI;
         nodes.push(sprite('fx_slash_0', p.x + Math.cos(p.swingAim) * 8, p.y + 3 + Math.sin(p.swingAim) * 8, 34, { transform: [{ rotate: `${sa}deg` }], opacity: Math.min(1, p.swing * 10) }, `${k}sl`));
       }
@@ -587,6 +593,13 @@ export default function GameScreen({
           const k = 1 - f.t / f.max;
           if (f.kind === 'bolt') return img('fx_bolt', f.x, f.y - 18, 8, 40, { opacity: 1 - k * 0.6 }, `fx${f.id}`);
           if (f.kind === 'boom') return sprite(`fx_boom_${k < 0.5 ? 0 : 1}`, f.x, f.y, 26 + k * 10, { opacity: 1 - k * 0.5 }, `fx${f.id}`);
+          if (f.kind === 'ring') {
+            // a gong's sound wave or a thrown net, widening
+            const r = 12 + k * 70;
+            return (
+              <View key={`fx${f.id}`} style={{ position: 'absolute', left: (f.x - r) * s, top: (f.y - r * 0.7) * s, width: r * 2 * s, height: r * 1.4 * s, borderRadius: r * s, borderWidth: 2 * s, borderColor: `rgba(255,232,130,${1 - k})` }} />
+            );
+          }
           return sprite('projectiles_shot_star', f.x, f.y - k * 10, 10, { opacity: 1 - k }, `fx${f.id}`);
         })}
         {g.texts.map((t) => (
