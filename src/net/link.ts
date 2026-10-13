@@ -27,6 +27,82 @@ function send(sock: TcpSocket, msg: ClientMsg | HostMsg) {
   }
 }
 
+export interface FoundGame {
+  address: string;
+  hero: HeroId; // the host's hero
+  players: number;
+  open: boolean;
+}
+
+/** Every other address on this phone's home network ("192.168.1.x"). */
+export function neighbours(ip: string): string[] {
+  const prefix = ip.slice(0, ip.lastIndexOf('.') + 1);
+  const out: string[] = [];
+  for (let i = 1; i < 255; i++) if (prefix + i !== ip) out.push(prefix + i);
+  return out;
+}
+
+/**
+ * Look for hosts by knocking on the game's port at each address, a batch at a time.
+ * Most addresses are empty and simply time out. Returns a function that stops the search.
+ */
+export function findGames(addresses: string[], onFound: (g: FoundGame) => void, onDone: () => void, batch = 32, waitMs = 900) {
+  const tcp = getTcp();
+  let stopped = false;
+  const open = new Set<TcpSocket>();
+  if (!tcp) {
+    onDone();
+    return () => {};
+  }
+  const knock = (address: string) =>
+    new Promise<void>((resolve) => {
+      let done = false;
+      let sock: TcpSocket | null = null;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        if (sock) {
+          open.delete(sock);
+          sock.destroy();
+        }
+        resolve();
+      };
+      const timer = setTimeout(finish, waitMs);
+      try {
+        sock = tcp.createConnection({ host: address, port: PORT, connectTimeout: waitMs }, () => sock && send(sock, { t: 'probe' }));
+      } catch {
+        finish();
+        return;
+      }
+      open.add(sock);
+      sock.setEncoding('utf8');
+      sock.on(
+        'data',
+        lineReader((line) => {
+          try {
+            const msg = JSON.parse(line) as HostMsg;
+            if (msg.t === 'here' && msg.v === PROTOCOL_VERSION && !stopped) onFound({ address, hero: msg.hero, players: msg.players, open: msg.open });
+          } catch {
+            // not a Maharlika host
+          }
+          finish();
+        }),
+      );
+      sock.on('error', finish);
+      sock.on('close', finish);
+    });
+  (async () => {
+    for (let i = 0; i < addresses.length && !stopped; i += batch) await Promise.all(addresses.slice(i, i + batch).map(knock));
+    if (!stopped) onDone();
+  })();
+  return () => {
+    stopped = true;
+    for (const s of open) s.destroy();
+    open.clear();
+  };
+}
+
 const idle = (): Input => ({ mx: 0, my: 0, attack: false, skill: false, dodge: false });
 
 /**
@@ -76,6 +152,10 @@ export class HostLink {
         try {
           msg = JSON.parse(line);
         } catch {
+          return;
+        }
+        if (msg.t === 'probe') {
+          send(sock, { t: 'here', hero: this.seats[0]!, players: this.players(), open: !this.started && this.seats.length < MAX_PLAYERS, v: PROTOCOL_VERSION });
           return;
         }
         if (msg.t === 'hello') {

@@ -8,6 +8,7 @@ export const TICK_MS = 33;
 
 /** Joiner -> host. */
 export type ClientMsg =
+  | { t: 'probe' } // "is anyone hosting here?" while searching the Wi-Fi
   | { t: 'hello'; hero: HeroId; v: number }
   | { t: 'pick'; hero: HeroId } // change hero in the lobby
   | { t: 'input'; mx: number; my: number; a: boolean; s: boolean; d: boolean }
@@ -16,6 +17,7 @@ export type ClientMsg =
 
 /** Host -> joiner. */
 export type HostMsg =
+  | { t: 'here'; hero: HeroId; players: number; open: boolean; v: number } // answer to a probe
   | { t: 'welcome'; slot: number }
   | { t: 'full' }
   | { t: 'version' }
@@ -25,7 +27,7 @@ export type HostMsg =
   | { t: 'left'; slot: number };
 
 /** Bumped whenever the messages change, so mismatched builds refuse to play together. */
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 
 /** Messages are JSON, one per line; TCP may split or merge them, so buffer until each newline. */
 export function lineReader(onLine: (line: string) => void) {

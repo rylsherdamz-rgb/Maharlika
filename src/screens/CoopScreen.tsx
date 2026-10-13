@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { ImgKey } from '../assets';
 import { HEROES, HeroId } from '../game/data';
-import { ClientLink, coopAvailable, HostLink, Link, localAddress } from '../net/link';
+import { ClientLink, coopAvailable, findGames, FoundGame, HostLink, Link, localAddress, neighbours } from '../net/link';
 import { MAX_PLAYERS } from '../net/protocol';
 import { COLORS, CoverImage, Panel, PixelButton, PixelText, Sprite, useTicker } from '../ui';
 
@@ -31,6 +31,9 @@ export default function CoopScreen({ hero, onStart, onBack }: { hero: HeroId; on
   const [status, setStatus] = useState<string | null>(null);
   const [target, setTarget] = useState('');
   const [aboard, setAboard] = useState(false);
+  const [found, setFound] = useState<FoundGame[]>([]);
+  const [searching, setSearching] = useState(false);
+  const stopSearch = useRef<(() => void) | null>(null);
   const linkRef = useRef<Link | null>(null);
   const handedOff = useRef(false);
   const t = useTicker(220);
@@ -39,12 +42,37 @@ export default function CoopScreen({ hero, onStart, onBack }: { hero: HeroId; on
   useEffect(() => {
     localAddress().then(setIp);
     return () => {
+      stopSearch.current?.();
       // leaving the lobby without starting closes the connection
       if (!handedOff.current) linkRef.current?.close();
     };
   }, []);
 
+  /** Knock on every address on this Wi-Fi and list the hosts that answer. */
+  const search = () => {
+    if (!ip) {
+      setStatus('Connect to Wi-Fi first (or join the host phone\'s hotspot).');
+      return;
+    }
+    stopSearch.current?.();
+    setFound([]);
+    setSearching(true);
+    stopSearch.current = findGames(
+      neighbours(ip),
+      (g) => setFound((list) => [...list.filter((x) => x.address !== g.address), g]),
+      () => setSearching(false),
+    );
+  };
+
+  const openJoin = () => {
+    setMode('join');
+    setStatus(null);
+    search();
+  };
+
   const reset = () => {
+    stopSearch.current?.();
+    setSearching(false);
     linkRef.current?.close();
     linkRef.current = null;
     setSeats([hero]);
@@ -73,9 +101,11 @@ export default function CoopScreen({ hero, onStart, onBack }: { hero: HeroId; on
     onStart({ heroes: link.start(), slot: 0, link });
   };
 
-  const join = () => {
+  const join = (picked?: string) => {
     const [prefix] = splitAddress(ip);
-    const addr = target.includes('.') ? target.trim() : prefix + target.trim();
+    const addr = picked ?? (target.includes('.') ? target.trim() : prefix + target.trim());
+    stopSearch.current?.();
+    setSearching(false);
     if (!/^\d+\.\d+\.\d+\.\d+$/.test(addr)) {
       setStatus('Type the number shown on the host phone.');
       return;
@@ -154,7 +184,7 @@ export default function CoopScreen({ hero, onStart, onBack }: { hero: HeroId; on
               <PixelText size={7} color={COLORS.text} shadow={false} style={{ marginVertical: 8 }}>
                 Board a friend&apos;s balangay with the number on their screen.
               </PixelText>
-              <PixelButton label="JOIN A GAME" onPress={() => setMode('join')} />
+              <PixelButton label="JOIN A GAME" onPress={openJoin} />
             </Panel>
           </View>
         ) : mode === 'host' ? (
@@ -182,7 +212,31 @@ export default function CoopScreen({ hero, onStart, onBack }: { hero: HeroId; on
             ) : (
               <>
                 <PixelText size={8} color={COLORS.dim} style={{ marginBottom: 6 }}>
-                  THE HOST&apos;S ISLAND NUMBER
+                  {searching ? 'LOOKING FOR CREWS ON THIS WI-FI…' : found.length ? 'CREWS NEARBY' : 'NO CREWS FOUND YET'}
+                </PixelText>
+                <View style={[styles.row, { marginBottom: 12, flexWrap: 'wrap', justifyContent: 'center' }]}>
+                  {found.map((f) => {
+                    const def = HEROES.find((d) => d.id === f.hero);
+                    return (
+                      <Pressable key={f.address} disabled={!f.open} onPress={() => join(f.address)}>
+                        <Panel color={f.open ? def?.color : COLORS.edge} style={[styles.found, !f.open && { opacity: 0.5 }]}>
+                          <Sprite name={`heroes_${f.hero}_${t % 2}` as ImgKey} size={32} />
+                          <View>
+                            <PixelText size={8} color={def?.color}>
+                              {`${def?.name.toUpperCase()}'S CREW`}
+                            </PixelText>
+                            <PixelText size={7} color={COLORS.dim}>
+                              {f.open ? `${f.players}/${MAX_PLAYERS} · .${splitAddress(f.address)[1]}` : 'ALREADY SAILING'}
+                            </PixelText>
+                          </View>
+                        </Panel>
+                      </Pressable>
+                    );
+                  })}
+                  {!searching && <PixelButton label="SEARCH AGAIN" onPress={search} size={8} color="#2c5a60" />}
+                </View>
+                <PixelText size={7} color={COLORS.dim} style={{ marginBottom: 4 }}>
+                  OR TYPE THE HOST&apos;S ISLAND NUMBER
                 </PixelText>
                 <View style={styles.row}>
                   <PixelText size={14} color={COLORS.dim}>
@@ -196,10 +250,10 @@ export default function CoopScreen({ hero, onStart, onBack }: { hero: HeroId; on
                     placeholderTextColor={COLORS.dim}
                     maxLength={15}
                     style={styles.input}
-                    onSubmitEditing={join}
+                    onSubmitEditing={() => join()}
                   />
+                  <PixelButton label="JOIN" onPress={() => join()} size={10} />
                 </View>
-                <PixelButton label="JOIN" onPress={join} style={{ marginTop: 12 }} />
               </>
             )}
           </View>
@@ -241,6 +295,7 @@ const styles = StyleSheet.create({
   box: { width: 240, alignItems: 'center', padding: 14 },
   lineup: { flexDirection: 'row', gap: 8 },
   seat: { width: 96, alignItems: 'center', paddingVertical: 8 },
+  found: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6 },
   input: {
     minWidth: 90,
     fontFamily: 'PixelifySans_700Bold',
