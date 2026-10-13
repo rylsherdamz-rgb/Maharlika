@@ -1,37 +1,82 @@
-# Co-op (same house, phones only)
+# Co-op
 
-Up to four phones on the same Wi-Fi (or one phone's hotspot). No internet, no server.
+Up to four players, in any mode (campaign, voyage, watch, boss rush). Two ways to connect:
+
+| | **Sa bahay** (offline) | **Online** |
+|---|---|---|
+| Where | Phones on the same Wi-Fi or one phone's hotspot | Anywhere with internet |
+| Needs | The installed app (EAS build) | A relay server you host (see below) |
+| Works in Expo Go / web | No | Yes |
+| Joining | Pick a crew the phone finds, or type the host's island number | Type the host's four-letter room code |
 
 ## Playing
-1. Everyone installs the app built with EAS (`npx eas-cli@latest build -p android --profile preview`).
-   Co-op does **not** work in Expo Go or the web build (they lack the TCP native module).
-2. Each player picks a hero, then taps **CO-OP**.
-3. One phone taps **HOST A GAME** and shows its **island number** (the last part of its Wi-Fi address, e.g. `23`).
-4. The others tap **JOIN A GAME**. The phone searches the Wi-Fi and lists the crews it finds; tap one to board.
-   If nothing shows up, type the host's number (or a full address) and tap **JOIN**.
+
+1. Everyone picks a hero and weapon. The host goes through the mode they want (for the campaign, the
+   island on the map), then taps **CO-OP**. Joiners tap **SAMAHAN** on the title screen instead.
+2. Choose **SA BAHAY · WI-FI** or **ONLINE**.
+3. The host taps **HOST A GAME**. On Wi-Fi it shows an **island number**; online it shows a **room code**.
+4. The others tap **JOIN A GAME**. On Wi-Fi the phone lists nearby crews by itself (or type the number);
+   online, type the room code.
 5. The host taps **SET SAIL TOGETHER** once at least two are aboard.
 
+Everyone brings their own hero, weapon and tindahan upgrades, and banks their own barya and rewards
+from the run on their own phone.
+
 Rules in co-op: creatures chase the nearest hero; a fallen hero is lifted by a teammate standing beside
-them for 2 seconds (and wakes on the next island anyway); each player chooses their own blessing; anyone
-can board the balangay once nobody is still choosing. Enemies get +60% health and +2 per wave per extra player.
-Pausing does not stop the world. The run ends when every hero is down.
+them for 2 seconds (and wakes on the next island anyway); Amihan's ultimate lifts everyone at once; each
+player chooses their own blessing; anyone can board the balangay once nobody is still choosing. Creatures
+get +60% health and +2 per wave per extra player. Pausing does not stop the world. The run ends when
+every hero is down.
+
+## Hosting the online relay
+
+Online co-op goes through `server/relay.mjs`, a small Node program that forwards messages between a
+room's host and its players. It never runs the game; the host phone does.
+
+```bash
+cd server
+npm install
+npm start            # listens on $PORT, default 8080
+```
+
+Deploy it anywhere that runs Node 18+ and allows WebSockets (Render, Fly.io, Railway, a small VPS). A
+plain HTTP GET on the root returns a health line. Then either:
+
+- build the app with the address baked in: `EXPO_PUBLIC_RELAY_URL=wss://your-relay.example.com`
+  (in `eas.json` env or your shell), or
+- type the address into the **SERVER** field on the ONLINE tab (it is remembered on the phone).
+
+Use `wss://` (TLS) for a deployed relay; `ws://` works on a local network for testing.
 
 ## How it works
-- `src/net/link.ts`: `HostLink` (TCP server, port 47321) and `ClientLink`. The host runs the engine; joiners
-  send controls (`input`, `choose`, `advance`) and draw the world the host sends (`state`, ~30 per second).
-- Finding games: the joiner opens a short connection to every address on its subnet (`.1`-`.254`, 32 at a
-  time, 0.9 s timeout) and sends `probe`; a host answers `here` with its hero, player count and whether it is
-  still open. No extra native module or broadcast permission needed.
-- `src/net/protocol.ts`: message types, newline-delimited JSON, `PROTOCOL_VERSION`.
-- `src/net/snapshot.ts`: encodes the `Game` for the wire (hero defs as ids, map by room name, rounded numbers).
-  Joiners blend between the last two snapshots (`blendGame`) so 30 updates a second draw smoothly at 60 fps.
-- `src/net/tcp.native.ts` / `tcp.ts`: loads `react-native-tcp-socket` only when its native module exists.
-- `src/screens/CoopScreen.tsx`: the lobby. `src/game/engine.ts`: `heroes[]`, `playerLeft`, revives.
+
+- `src/net/link.ts`: `HostLink` and `ClientLink`. The host runs the engine; joiners send controls
+  (`input`, including the ultimate), blessing choices and dialogue taps, and draw the world the host
+  sends (`state`, about 30 a second). Players bring their `Loadout` in `hello`.
+- `src/net/tcp.native.ts` / `tcp.ts`: Wi-Fi sockets from `react-native-tcp-socket` (port 47321), loaded
+  only when the native module exists.
+- `src/net/relay.ts`: online transport. It presents relay WebSockets as the same socket interface, so
+  `HostLink` and `ClientLink` are unchanged; the room code takes the place of the address.
+- Finding Wi-Fi games: the joiner knocks on the game's port at every address on its subnet (32 at a time,
+  0.9 s timeout) and sends `probe`; a host answers `here` with its hero, crew size and whether it is open.
+- `src/net/protocol.ts`: message types, newline-delimited JSON, `PROTOCOL_VERSION` (3).
+- `src/net/snapshot.ts`: encodes the `Game` for the wire; joiners blend between the last two snapshots
+  (`blendGame`) so 30 updates a second draw smoothly at 60 fps.
+- `src/screens/CoopScreen.tsx`: the lobby.
 
 ## Troubleshooting
-- "Could not reach": both phones must be on the same network; some routers isolate clients (guest Wi-Fi).
-  Use a phone hotspot instead.
-- "Different version": every phone needs the same build.
 
-## Not done yet / ideas
-- Not yet tested on real devices: verified with simulations and a localhost test of the real link code.
+- "Could not reach" on Wi-Fi: both phones must be on the same network; some routers isolate devices
+  (guest Wi-Fi). Use a phone hotspot instead, or play online.
+- "No game with that code": check the four letters on the host phone; codes last as long as the host
+  stays in the lobby or game.
+- "Different version": every player needs the same build.
+
+## Known risks / not done yet
+
+- **Wi-Fi co-op on real phones is untested.** `expo-doctor` reports `react-native-tcp-socket` as
+  untested on React Native's New Architecture, which SDK 57 always uses. It relies on the legacy
+  native-module interop. If Wi-Fi co-op fails on a device, online co-op (which uses only built-in
+  WebSockets) still works, including over a relay on the same home network.
+- Verified so far: simulations, a localhost test of the real Wi-Fi link code (Node `net` in place of the
+  native module), and an end-to-end online test through a local relay.

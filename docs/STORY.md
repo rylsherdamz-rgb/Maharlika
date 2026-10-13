@@ -46,6 +46,17 @@ noise.
 | The four heroes, their backstories, Haliya calling them | **Invented** | Built on real roles (maharlika, navigator, babaylan, mananambal). |
 | The route and which creatures appear on which island | **Invented** | Placed where each creature's lore points (kapre in balete forests, tikbalang on a mountain, etc.). |
 | The dialogue and epilogues | **Invented** | |
+| Aswang: villager by day, beast (dog, boar) by night; the long tongue | **Folklore** | Visayan, especially Capiz and Panay. |
+| Mambabarang and barang: curses sent with insects kept in bamboo tubes | **Folk belief** | Siquijor and Bohol. |
+| Bungisngis: one-eyed giggling giant with tusks, beaten by trickery | **Folk tales** | Tagalog and Visayan. |
+| Oryol: cunning serpent with a charming voice whom Handyong could not defeat, later his ally | **Epic** | *Ibalong*, Bicol. |
+| Sigbin: walks backward, head between its hind legs; kept by sigbinan families | **Folklore** | Visayan. |
+| Santelmo: drifting balls of fire, restless spirits | **Folk belief** | The name comes from St. Elmo's fire; kept because it is the common name. |
+| Tiyanak: cries like a lost infant to lure travelers | **Folklore** | Tagalog. |
+| Bagani and the red headcloth (tangkulo) of proven warriors | **History / material culture** | Several peoples of Mindanao. |
+| Lantaka (bronze swivel guns) and the Tausug pis syabit | **History / material culture** | The southern sultanates; Sulu. |
+| Banog and Alon, the campaign's chapters and which spirit rules each island | **Invented** | Built on the folklore above. |
+| The bosses' attacks (lunges, jars, boulders, songs, pools) | **Invented** | Game mechanics dressed in each creature's lore. |
 | The Bakunawa fight: diving and surfacing along the coast, the bite, the tidal wave, the eclipse phase | **Invented** | Game mechanics dressed in the myth: a sea serpent, the moon going dark. |
 | Ringing the three agung to deafen the Bakunawa | **Invented mechanic, folklore root** | Based on the eclipse custom of beating gongs and pots until the serpent gives the moon back. |
 | Music and sound built on agung, kulintang and dabakan | **Material culture** | Gong-chime and drum ensembles of the southern Philippines; synthesized, not sampled. |
@@ -62,6 +73,34 @@ Myths vary by region and teller. Where versions differ, the game uses the common
 | 3 | **Mount Banahaw** (ᜊᜈᜑᜏ᜔) | Shirts inside out; the tikbalang lead travelers astray | tikbalang, duwende, manananggal |
 | 4 | **Ibalong Forests** (ᜁᜊᜎᜓᜅ᜔) | Cigar smoke from the old balete | kapre, tikbalang, manananggal, duwende |
 | 5 | **Shore of Albay** (ᜀᜎ᜔ᜊᜌ᜔) | Beneath Mayon, the sea is red | the Bakunawa (summons manananggal) |
+
+### The campaign
+
+Five chapters, each an island region with its own myth. Islands 1-4 are waves, waves, *survive until
+dawn* and a *champion*; island 5 is the great spirit's ground.
+
+| Chapter | Region | Creatures | Great spirit | Reward |
+|---|---|---|---|---|
+| 1. Ang Punso | Punso Fields | duwende, tiyanak, manananggal | Aswang | Itak |
+| 2. Ang Siquijor | Siquijor | manananggal, sigbin, duwende, tiyanak | Mambabarang | Banog |
+| 3. Ang Banahaw | Mount Banahaw | tikbalang, santelmo, sigbin | Bungisngis | Kris |
+| 4. Ang Ibalong | Ibalong | kapre, tikbalang, santelmo, tiyanak, sigbin | Oryol | Alon |
+| 5. Ang Albay | The shore of Albay | all of them | Bakunawa | Halimaw (boss rush) |
+
+### The great spirits
+
+Every great spirit fights in two phases (the second at half health) and marks each attack on the
+ground before it lands.
+
+- **Aswang:** as the *neighbor* she throws curses and blinks behind you; as the *hound* she lunges
+  three times, howls up tiyanak and pounces.
+- **Mambabarang:** hovers between four places, sends homing beetles, sets jars that burst, spins
+  spirals of insects, and in the second phase opens every tube and calls manananggal.
+- **Bungisngis:** stomps, throws boulders and charges. Make him charge into a rock and he trips
+  (*natisod*): stunned, his eye wide open, taking double damage. The stories say he is beaten by
+  trickery, not strength.
+- **Oryol:** circles the island, sings (anyone close is charmed and slowed), sweeps her tail, leaves
+  pools of venom, and in the second phase calls santelmo and dashes.
 
 ### The Bakunawa fight
 
@@ -136,5 +175,5 @@ serpent off alone. She needs the people's noise, and someone to clear their way.
 ## Where it lives in the code
 
 - `src/game/story.ts`: all story text; `src/game/data.ts`: heroes, weapons, gods.
-- `src/screens/StoryScreen.tsx` (cutscenes), `CodexScreen.tsx` (Kwento: Maharlika, Creatures, The Gods, The World, each entry noting its source).
+- `src/screens/StoryScreen.tsx` (cutscenes), `CodexScreen.tsx` (Alamat, the lore book: Maharlika, Creatures, The Gods, The World, each entry noting its source).
 - `tools/generate_assets.py`: all art, including Baybayin rendered from Noto Sans Tagalog.
