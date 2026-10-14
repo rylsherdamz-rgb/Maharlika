@@ -1,135 +1,155 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { ImgKey } from '../assets';
-import { CharmId, CHARMS, HEROES, PerkId, PERKS, WeaponId, WEAPONS } from '../game/data';
 import { playSound } from '../audio';
+import { CharmId, CHARMS, HEROES, HeroId, PerkId, PERKS, WeaponId, WEAPONS } from '../game/data';
+import { C, Card, PrimaryButton, Screen, Scroll, Tabs } from '../kit';
 import { buyCharm, buyHero, buyPerk, buyWeapon, perkPrice, useSave } from '../save';
-import { COLORS, CoverImage, Panel, PixelButton, PixelText, Sprite } from '../ui';
+import { PixelText, Sprite } from '../ui';
 
 type Tab = 'heroes' | 'weapons' | 'charms' | 'perks';
 const PERK_ICON: Record<PerkId, ImgKey> = { buhay: 'ui_heart', lakas: 'weapons_kampilan', liwanag: 'ui_energy' };
 
-/** The tindahan: spend the barya earned on the islands. */
+interface Item {
+  id: string;
+  icon: ImgKey;
+  name: string;
+  text: string;
+  price: number | null; // null: owned or maxed
+  status: string; // shown when there is nothing to buy
+  buy: () => boolean;
+}
+
+/** The tindahan. Pick something to see it; buy it with the one gold button. */
 export default function ShopScreen({ onBack }: { onBack: () => void }) {
   const save = useSave();
   const [tab, setTab] = useState<Tab>('heroes');
+  const [sel, setSel] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
 
-  const attempt = (ok: boolean, what: string) => {
-    if (ok) {
+  const items: Item[] =
+    tab === 'heroes'
+      ? HEROES.filter((h) => h.unlock).map((h) => ({
+          id: h.id,
+          icon: `heroes_${h.id}_0` as ImgKey,
+          name: h.name,
+          text: `${h.title}. Fights with the ${WEAPONS[h.weapon].name.toLowerCase()}. Ultimate: ${h.ult.name}.${h.unlock!.chapter ? ` Also earned by clearing chapter ${h.unlock!.chapter}.` : ''}`,
+          price: save.heroes.includes(h.id) ? null : h.unlock!.price,
+          status: 'In your crew',
+          buy: () => buyHero(h.id as HeroId),
+        }))
+      : tab === 'weapons'
+        ? (Object.keys(WEAPONS) as WeaponId[])
+            .filter((w) => WEAPONS[w].price > 0)
+            .map((w) => ({
+              id: w,
+              icon: `weapons_${w}` as ImgKey,
+              name: WEAPONS[w].name,
+              text: `${WEAPONS[w].desc} Any hero can carry it.`,
+              price: save.weapons.includes(w) ? null : WEAPONS[w].price,
+              status: 'Owned',
+              buy: () => buyWeapon(w),
+            }))
+        : tab === 'charms'
+          ? (Object.keys(CHARMS) as CharmId[]).map((c) => ({
+              id: c,
+              icon: `ui_charm_${c}` as ImgKey,
+              name: CHARMS[c].name,
+              text: `${CHARMS[c].desc}. ${CHARMS[c].lore}`,
+              price: save.charms.includes(c) ? null : CHARMS[c].price,
+              status: 'Owned',
+              buy: () => buyCharm(c),
+            }))
+          : (Object.keys(PERKS) as PerkId[]).map((p) => ({
+              id: p,
+              icon: PERK_ICON[p],
+              name: `${PERKS[p].name}  ${'◆'.repeat(save.perks[p])}${'◇'.repeat(PERKS[p].prices.length - save.perks[p])}`,
+              text: `${PERKS[p].desc}: ${PERKS[p].per}. Works for every hero in every mode.`,
+              price: perkPrice(p),
+              status: 'Mastered',
+              buy: () => buyPerk(p),
+            }));
+  const item = items.find((i) => i.id === sel) ?? items[0];
+
+  const buy = () => {
+    if (!item || item.price === null) return;
+    if (item.buy()) {
       playSound('boon');
-      setNote(`${what} is yours.`);
+      setNote(`${item.name.split('  ')[0]} is yours.`);
     } else {
       playSound('hurt');
-      setNote('Not enough barya yet. The islands pay well for every creature driven off.');
+      setNote(`You need ${item.price - save.coins} more barya.`);
     }
   };
 
-  const card = (key: string, sprite: ImgKey, title: string, body: string, status: React.ReactNode) => (
-    <Panel key={key} color={COLORS.edge} style={styles.card}>
-      <Sprite name={sprite} size={40} />
-      <PixelText size={9} color={COLORS.gold} style={{ marginTop: 4 }}>
-        {title}
-      </PixelText>
-      <PixelText size={6} shadow={false} style={{ textAlign: 'center', minHeight: 30 }}>
-        {body}
-      </PixelText>
-      {status}
-    </Panel>
-  );
-  const owned = <PixelText size={8} color={COLORS.armor}>OWNED</PixelText>;
-  const price = (n: number, onPress: () => void) => <PixelButton label={`${n} BARYA`} onPress={onPress} size={7} color={save.coins >= n ? COLORS.gold : COLORS.edge} />;
-
   return (
-    <View style={styles.root}>
-      <CoverImage name="screen_select_bg" />
-      <View style={styles.shade} />
-      <View style={styles.header}>
-        <PixelText size={14} color={COLORS.gold}>
-          TINDAHAN
-        </PixelText>
-        <View style={styles.tabs}>
-          {(
-            [
-              ['heroes', 'BAYANI'],
-              ['weapons', 'SANDATA'],
-              ['charms', 'ANTING-ANTING'],
-              ['perks', 'LAKAS'],
-            ] as [Tab, string][]
-          ).map(([id, label]) => (
-            <Pressable key={id} onPress={() => setTab(id)} style={[styles.tab, tab === id && styles.tabOn]}>
-              <PixelText size={8} color={tab === id ? COLORS.bg : COLORS.dim} shadow={false}>
-                {label}
+    <Screen
+      bg="screen_tindahan_bg"
+      title="TINDAHAN"
+      onBack={onBack}
+      shade={0.45}
+      left={
+        <Tabs
+          items={[
+            ['heroes', 'HEROES'],
+            ['weapons', 'WEAPONS'],
+            ['charms', 'CHARMS'],
+            ['perks', 'UPGRADES'],
+          ]}
+          value={tab}
+          onChange={(v) => {
+            setTab(v);
+            setSel(null);
+            setNote(null);
+          }}
+        />
+      }
+      primary={
+        item && item.price !== null ? (
+          <PrimaryButton label={`BUY · ${item.price}`} disabled={save.coins < item.price} onPress={buy} />
+        ) : (
+          <PrimaryButton label={item?.status.toUpperCase() ?? ''} disabled onPress={() => {}} />
+        )
+      }
+    >
+      <View style={styles.body}>
+        <Scroll style={{ flex: 1 }} contentContainerStyle={styles.grid}>
+          {items.map((i) => (
+            <Card key={i.id} selected={i.id === item?.id} onPress={() => setSel(i.id)} style={styles.card}>
+              <Sprite name={i.icon} size={36} />
+              <PixelText size={7} color={i.id === item?.id ? C.gold : C.text} style={{ marginTop: 4 }}>
+                {i.name.split('  ')[0].toUpperCase()}
               </PixelText>
-            </Pressable>
+              <PixelText size={7} color={i.price === null ? C.teal : C.dim} shadow={false}>
+                {i.price === null ? i.status : `${i.price}`}
+              </PixelText>
+            </Card>
           ))}
-        </View>
-        <View style={styles.coins}>
-          <Sprite name="items_coin" size={18} />
-          <PixelText size={11} color={COLORS.gold}>
-            {save.coins}
-          </PixelText>
-        </View>
-      </View>
-
-      <ScrollView contentContainerStyle={styles.grid}>
-        {tab === 'heroes' &&
-          HEROES.filter((h) => h.unlock).map((h) =>
-            card(
-              h.id,
-              `heroes_${h.id}_0` as ImgKey,
-              h.name.toUpperCase(),
-              `${h.title}. ${WEAPONS[h.weapon].name}. Ultimate: ${h.ult.name}.${h.unlock!.chapter ? ` Or clear chapter ${h.unlock!.chapter}.` : ''}`,
-              save.heroes.includes(h.id) ? owned : price(h.unlock!.price, () => attempt(buyHero(h.id), h.name)),
-            ),
-          )}
-        {tab === 'weapons' &&
-          (Object.keys(WEAPONS) as WeaponId[])
-            .filter((w) => WEAPONS[w].price > 0)
-            .map((w) => {
-              const def = WEAPONS[w];
-              return card(w, `weapons_${w}` as ImgKey, def.name.toUpperCase(), `${def.desc} Any hero can carry it.`, save.weapons.includes(w) ? owned : price(def.price, () => attempt(buyWeapon(w), def.name)));
-            })}
-        {tab === 'charms' &&
-          (Object.keys(CHARMS) as CharmId[]).map((c) => {
-            const def = CHARMS[c];
-            return card(c, `ui_charm_${c}` as ImgKey, def.name.toUpperCase(), `${def.desc}. ${def.lore}`, save.charms.includes(c) ? owned : price(def.price, () => attempt(buyCharm(c), def.name)));
-          })}
-        {tab === 'perks' &&
-          (Object.keys(PERKS) as PerkId[]).map((p) => {
-            const def = PERKS[p];
-            const next = perkPrice(p);
-            return card(
-              p,
-              PERK_ICON[p],
-              `${def.name.toUpperCase()}  ${'◆'.repeat(save.perks[p])}${'◇'.repeat(def.prices.length - save.perks[p])}`,
-              `${def.desc}: ${def.per}. Every hero, every mode.`,
-              next === null ? <PixelText size={8} color={COLORS.armor}>MASTERED</PixelText> : price(next, () => attempt(buyPerk(p), `${def.name} rank ${save.perks[p] + 1}`)),
-            );
-          })}
-      </ScrollView>
-
-      <View style={styles.footer}>
-        <PixelButton label="BACK" onPress={onBack} color="#5a4a78" size={10} />
-        {note && (
-          <PixelText size={7} color={COLORS.light} style={{ marginLeft: 12, flex: 1 }}>
-            {note}
-          </PixelText>
+        </Scroll>
+        {item && (
+          <View style={styles.detail}>
+            <Sprite name={item.icon} size={56} />
+            <PixelText size={12} color={C.gold} style={{ marginTop: 6 }}>
+              {item.name.toUpperCase()}
+            </PixelText>
+            <PixelText size={8} shadow={false} style={{ marginTop: 4 }}>
+              {item.text}
+            </PixelText>
+            {note && (
+              <PixelText size={8} color={C.teal} style={{ marginTop: 8 }}>
+                {note}
+              </PixelText>
+            )}
+          </View>
         )}
       </View>
-    </View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: COLORS.bg, paddingHorizontal: 20, paddingVertical: 12 },
-  shade: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(10,8,22,0.6)' },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 8 },
-  tabs: { flexDirection: 'row', gap: 6, flex: 1 },
-  tab: { paddingHorizontal: 10, paddingVertical: 5, borderWidth: 2, borderColor: COLORS.edge, backgroundColor: COLORS.panel },
-  tabOn: { backgroundColor: COLORS.gold, borderColor: COLORS.gold },
-  coins: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'center', paddingBottom: 8 },
-  card: { width: 150, alignItems: 'center', gap: 4 },
-  footer: { flexDirection: 'row', alignItems: 'center', marginTop: 6 },
+  body: { flex: 1, flexDirection: 'row', gap: 14 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  card: { width: 96, minHeight: 84 },
+  detail: { width: '36%', padding: 12, backgroundColor: C.surface, borderWidth: 2, borderColor: C.line },
 });

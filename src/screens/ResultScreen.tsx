@@ -5,7 +5,8 @@ import { BoonId, BOONS, HeroId } from '../game/data';
 import { DEFEAT_LINES } from '../game/story';
 import type { RunRewards } from '../save';
 import { rewardLabel, rewardSprite } from './CampaignScreen';
-import { COLORS, CoverImage, Panel, PixelButton, PixelText, Sprite, useTicker } from '../ui';
+import { PrimaryButton, SecondaryButton } from '../kit';
+import { COLORS, CoverImage, Panel, PixelText, Sprite, useTicker } from '../ui';
 
 export interface RunStats {
   hero: HeroId;
@@ -128,9 +129,15 @@ export default function ResultScreen({
         </View>
       )}
       <View style={styles.footer}>
-        <PixelButton label="MENU" onPress={onMenu} color="#5a4a78" size={10} />
-        <PixelButton label={stats.victory ? 'PLAY AGAIN' : 'RETRY'} onPress={onRetry} color={onNext ? '#5a4a78' : COLORS.gold} size={onNext ? 10 : 12} style={{ marginLeft: 16 }} />
-        {onNext && <PixelButton label="NEXT ISLAND" onPress={onNext} color={COLORS.gold} style={{ marginLeft: 16 }} />}
+        <SecondaryButton label="MENU" onPress={onMenu} />
+        {onNext ? (
+          <>
+            <SecondaryButton label={stats.victory ? 'PLAY AGAIN' : 'RETRY'} onPress={onRetry} />
+            <PrimaryButton label="NEXT ISLAND" onPress={onNext} />
+          </>
+        ) : (
+          <PrimaryButton label={stats.victory ? 'PLAY AGAIN' : 'RETRY'} onPress={onRetry} />
+        )}
       </View>
     </View>
   );
@@ -143,7 +150,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', marginVertical: 3 },
   label: { marginLeft: 10, width: 96 },
   unlock: { flexDirection: 'row', alignItems: 'center', marginTop: 6, padding: 4, borderWidth: 1, borderColor: COLORS.gold },
-  footer: { flexDirection: 'row' },
+  footer: { flexDirection: 'row', gap: 12, alignItems: 'center' },
   apo: { flexDirection: 'row', alignItems: 'center', marginBottom: 10, padding: 8, maxWidth: 460, backgroundColor: 'rgba(8,18,24,0.88)', borderWidth: 2, borderColor: COLORS.edge },
   apoPortrait: { width: 44, height: 44 },
 });

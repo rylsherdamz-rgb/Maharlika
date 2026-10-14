@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { ImgKey } from '../assets';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { IMG, ImgKey } from '../assets';
 import { CHAPTERS, LevelDef, Reward } from '../game/campaign';
 import { ENEMIES, HEROES, WEAPONS } from '../game/data';
 import { levelOpen, useSave } from '../save';
-import { BaybayinText, COLORS, CoverImage, Panel, PixelButton, PixelText, Sprite, useTicker } from '../ui';
+import { C, PrimaryButton, Screen, Scroll } from '../kit';
+import { BaybayinText, PixelText, Sprite, useTicker } from '../ui';
 
 const KIND: Record<LevelDef['kind'], string> = {
   waves: 'Clear the island',
@@ -37,7 +38,6 @@ function Stars({ n, size = 9 }: { n: number; size?: number }) {
 
 /** Five chapters of five islands; every fifth island holds a great spirit of the old stories. */
 export default function CampaignScreen({ onPlay, onBack }: { onPlay: (level: string) => void; onBack: () => void }) {
-  const { width } = useWindowDimensions();
   const save = useSave();
   const t = useTicker(220);
   const furthest = CHAPTERS.flatMap((c) => c.levels).filter((l) => levelOpen(l.id)).pop() ?? CHAPTERS[0].levels[0];
@@ -48,62 +48,60 @@ export default function CampaignScreen({ onPlay, onBack }: { onPlay: (level: str
   const open = levelOpen(level.id);
   const best = save.levels[level.id];
   const claimed = save.claimed.includes(`chapter:${ch.n}`);
+  const pick = (n: number) => {
+    setChapter(n);
+    setSel(CHAPTERS[n - 1].levels.filter((l) => levelOpen(l.id)).pop()?.id ?? CHAPTERS[n - 1].levels[0].id);
+  };
 
   return (
-    <View style={styles.root}>
-      <CoverImage name="screen_select_bg" />
-      <View style={styles.shade} />
-      <View style={styles.tabs}>
-        <PixelText size={13} color={COLORS.gold} style={{ marginRight: 12 }}>
-          KAMPANYA
-        </PixelText>
-        {CHAPTERS.map((c) => {
-          const unlocked = levelOpen(c.levels[0].id);
-          return (
-            <Pressable
-              key={c.n}
-              disabled={!unlocked}
-              onPress={() => {
-                setChapter(c.n);
-                setSel(c.levels.filter((l) => levelOpen(l.id)).pop()?.id ?? c.levels[0].id);
-              }}
-              style={[styles.tab, c.n === chapter && styles.tabOn, !unlocked && { opacity: 0.4 }]}
-            >
-              <PixelText size={8} color={c.n === chapter ? COLORS.bg : COLORS.dim} shadow={false}>
-                {unlocked ? `${c.n}` : `${c.n} ·`}
-              </PixelText>
-            </Pressable>
-          );
-        })}
-      </View>
-
+    <Screen
+      bg="screen_seachart_bg"
+      title="KAMPANYA"
+      onBack={onBack}
+      shade={0.35}
+      primary={<PrimaryButton label={open ? 'CHOOSE CREW' : 'LOCKED'} disabled={!open} onPress={() => onPlay(level.id)} />}
+      left={
+        <View style={styles.chapters}>
+          {CHAPTERS.map((c) => {
+            const unlocked = levelOpen(c.levels[0].id);
+            return (
+              <Pressable key={c.n} disabled={!unlocked} onPress={() => pick(c.n)} style={[styles.chapterTab, c.n === chapter && styles.chapterOn, !unlocked && { opacity: 0.4 }]}>
+                <Sprite name={`enemies_${c.boss}_0` as ImgKey} size={26} />
+                <PixelText size={8} color={c.n === chapter ? C.gold : C.dim}>
+                  {`${c.n}`}
+                </PixelText>
+              </Pressable>
+            );
+          })}
+        </View>
+      }
+    >
       <View style={styles.body}>
-        <Panel color={COLORS.border} style={[styles.story, { width: Math.min(320, width * 0.38) }]}>
-          <ScrollView>
-            <BaybayinText size={14}>{ch.baybayin}</BaybayinText>
-            <PixelText size={12} color={COLORS.gold}>{`${ch.n}. ${ch.title.toUpperCase()}`}</PixelText>
-            <PixelText size={7} color={COLORS.dim}>
+        {/* the chapter: its painting and its story */}
+        <View style={styles.story}>
+          <Image source={IMG[ch.art]} style={styles.art} resizeMode="cover" fadeDuration={0} />
+          <View style={styles.storyText}>
+            <BaybayinText size={12}>{ch.baybayin}</BaybayinText>
+            <PixelText size={12} color={C.gold}>{`${ch.n}. ${ch.title.toUpperCase()}`}</PixelText>
+            <PixelText size={7} color={C.dim} shadow={false}>
               {ch.place}
             </PixelText>
-            <PixelText size={7} shadow={false} style={{ marginTop: 6 }}>
-              {ch.intro}
-            </PixelText>
+            <Scroll style={{ maxHeight: 64, marginTop: 4 }}>
+              <PixelText size={7} shadow={false}>
+                {ch.intro}
+              </PixelText>
+            </Scroll>
             <View style={styles.reward}>
-              <Sprite name={rewardSprite(ch.reward)} size={28} />
-              <View style={{ flex: 1 }}>
-                <PixelText size={7} color={COLORS.gold}>
-                  {claimed ? 'GANTIMPALA · EARNED' : 'GANTIMPALA · REWARD'}
-                </PixelText>
-                <PixelText size={7} shadow={false}>
-                  {rewardLabel(ch.reward)}
-                </PixelText>
-              </View>
+              <Sprite name={rewardSprite(ch.reward)} size={22} />
+              <PixelText size={7} color={claimed ? C.teal : C.text} shadow={false} style={{ flex: 1 }}>
+                {claimed ? `Earned: ${rewardLabel(ch.reward)}` : `Reward: ${rewardLabel(ch.reward)}`}
+              </PixelText>
             </View>
-          </ScrollView>
-        </Panel>
+          </View>
+        </View>
 
-        <View style={{ flex: 1, marginLeft: 12 }}>
-          {/* the five islands of the chapter, joined by the boat's route */}
+        {/* the five islands and the one selected */}
+        <View style={{ flex: 1, gap: 10 }}>
           <View style={styles.path}>
             <View style={styles.route} />
             {ch.levels.map((l) => {
@@ -111,70 +109,64 @@ export default function CampaignScreen({ onPlay, onBack }: { onPlay: (level: str
               const stars = save.levels[l.id]?.stars ?? 0;
               const boss = l.kind === 'boss';
               return (
-                <Pressable key={l.id} onPress={() => setSel(l.id)} style={[styles.node, boss && styles.bossNode, l.id === sel && styles.nodeOn, !isOpen && styles.nodeLocked]}>
-                  {boss ? (
-                    <Sprite name={`enemies_${l.boss}_${isOpen ? t % 2 : 0}` as ImgKey} size={44} style={!isOpen ? { opacity: 0.5 } : undefined} />
-                  ) : (
-                    <PixelText size={11} color={isOpen ? COLORS.text : COLORS.dim}>
-                      {`${l.chapter}-${l.n}`}
-                    </PixelText>
-                  )}
-                  {isOpen ? <Stars n={stars} /> : <Sprite name="ui_lock" size={12} />}
+                <Pressable key={l.id} onPress={() => setSel(l.id)} style={[styles.node, boss && styles.bossNode, l.id === sel && styles.nodeOn]}>
+                  <View style={[{ alignItems: 'center' }, !isOpen && { opacity: 0.4 }]}>
+                    {boss ? (
+                      <Sprite name={`enemies_${l.boss}_${isOpen ? t % 2 : 0}` as ImgKey} size={40} />
+                    ) : (
+                      <PixelText size={11}>{l.id}</PixelText>
+                    )}
+                    {isOpen && <Stars n={stars} />}
+                  </View>
+                  {!isOpen && <Sprite name="ui_lock" size={12} style={{ position: 'absolute', bottom: 4 }} />}
                 </Pressable>
               );
             })}
           </View>
-
-          <Panel color={level.kind === 'boss' ? COLORS.red : COLORS.border} style={styles.info}>
+          <View style={styles.detail}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <PixelText size={11} color={COLORS.gold}>{`${level.id}  ${level.title.toUpperCase()}`}</PixelText>
+              <PixelText size={12}>{`${level.id}  ${level.title.toUpperCase()}`}</PixelText>
               {best && <Stars n={best.stars} size={12} />}
             </View>
-            <PixelText size={8} color={level.kind === 'boss' ? '#ff8a7a' : COLORS.light}>
-              {level.kind === 'boss' && level.boss ? `${KIND.boss}: ${ENEMIES[level.boss].name}` : level.kind === 'survive' ? `${KIND.survive} (${level.seconds}s)` : level.kind === 'elite' && level.elite ? `${KIND.elite}: ${ENEMIES[level.elite].name}` : KIND.waves}
+            <PixelText size={8} color={level.kind === 'boss' ? C.red : C.teal}>
+              {level.kind === 'boss' && level.boss
+                ? `${KIND.boss}: ${ENEMIES[level.boss].name}`
+                : level.kind === 'survive'
+                  ? `${KIND.survive} (${level.seconds}s)`
+                  : level.kind === 'elite' && level.elite
+                    ? `${KIND.elite}: ${ENEMIES[level.elite].name}`
+                    : KIND.waves}
             </PixelText>
-            <PixelText size={7} shadow={false} style={{ marginVertical: 4 }}>
+            <PixelText size={7} color={C.dim} shadow={false} style={{ marginVertical: 4 }}>
               {level.line}
             </PixelText>
             {level.pool.length > 0 && (
-              <View style={{ flexDirection: 'row', gap: 4, marginBottom: 4 }}>
+              <View style={{ flexDirection: 'row', gap: 4 }}>
                 {level.pool.map((e) => (
                   <Sprite key={e} name={`enemies_${e}_0` as ImgKey} size={22} />
                 ))}
               </View>
             )}
-            <PixelText size={6} color={COLORS.dim} shadow={false}>
-              {'Stars: clear it · take few hits · '}
-              {level.kind === 'survive' ? 'hold out' : `finish within ${Math.floor(level.par / 60)}:${String(level.par % 60).padStart(2, '0')}`}
-              {best ? `  ·  best ${Math.floor(best.time / 60)}:${String(Math.floor(best.time % 60)).padStart(2, '0')}` : ''}
-            </PixelText>
-          </Panel>
+          </View>
         </View>
       </View>
-
-      <View style={styles.footer}>
-        <PixelButton label="BACK" onPress={onBack} color="#5a4a78" size={10} />
-        <PixelButton label={open ? 'CHOOSE YOUR CREW' : 'LOCKED'} onPress={() => open && onPlay(level.id)} color={open ? COLORS.gold : COLORS.edge} style={{ marginLeft: 16 }} />
-      </View>
-    </View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: COLORS.bg, paddingHorizontal: 20, paddingVertical: 12 },
-  shade: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(10,8,22,0.55)' },
-  tabs: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  tab: { minWidth: 30, alignItems: 'center', paddingHorizontal: 8, paddingVertical: 4, borderWidth: 2, borderColor: COLORS.edge, backgroundColor: COLORS.panel },
-  tabOn: { backgroundColor: COLORS.gold, borderColor: COLORS.gold },
-  body: { flex: 1, flexDirection: 'row', marginVertical: 8 },
-  story: { padding: 10 },
-  reward: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8, padding: 6, borderWidth: 1, borderColor: COLORS.edge },
-  path: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, paddingHorizontal: 4 },
-  route: { position: 'absolute', left: 20, right: 20, top: '50%', height: 3, backgroundColor: '#7a5a2a' },
-  node: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center', backgroundColor: '#1a1630', borderWidth: 2, borderColor: COLORS.edge },
+  body: { flex: 1, flexDirection: 'row', gap: 14 },
+  story: { width: '40%', backgroundColor: C.surface, borderWidth: 2, borderColor: C.line },
+  art: { width: '100%', aspectRatio: 16 / 9, maxHeight: 110 },
+  storyText: { padding: 8, flex: 1 },
+  reward: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 },
+  chapters: { flexDirection: 'row', gap: 6 },
+  chapterTab: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface, borderWidth: 2, borderColor: C.line },
+  chapterOn: { borderColor: C.gold, backgroundColor: C.raised },
+  path: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  route: { position: 'absolute', left: 24, right: 24, top: '50%', height: 3, backgroundColor: C.goldDark },
+  node: { width: 58, height: 58, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface, borderWidth: 2, borderColor: C.line },
   bossNode: { width: 70, height: 70, borderColor: '#7e1e22', backgroundColor: '#2a1420' },
-  nodeOn: { borderColor: COLORS.gold, transform: [{ translateY: -4 }] },
-  nodeLocked: { backgroundColor: '#14101f' },
-  info: { padding: 10 },
-  footer: { flexDirection: 'row', justifyContent: 'center' },
+  nodeOn: { borderColor: C.gold },
+  detail: { flex: 1, padding: 10, backgroundColor: C.surface, borderWidth: 2, borderColor: C.line },
 });

@@ -1,13 +1,14 @@
 import { useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { IMG } from '../assets';
-import { BOONS, HEROES } from '../game/data';
-import { Bio, CREATURE_BIOS, DEITY_SOURCE, GUARDIAN_BIOS, HALIYA_BIO, WORLD_BIOS } from '../game/story';
-import { BaybayinText, COLORS, CoverImage, Panel, PixelButton, PixelText, Sprite } from '../ui';
+import { BOONS, CharmId, CHARMS, HEROES, WeaponId, WEAPONS } from '../game/data';
+import { Bio, CREATURE_BIOS, DEITY_SOURCE, GUARDIAN_BIOS, HALIYA_BIO, PLACE_BIOS, WEAPON_LORE, WORLD_BIOS } from '../game/story';
+import { C, Screen, Scroll, SecondaryButton, Tabs } from '../kit';
+import { BaybayinText, COLORS, PixelText, Sprite } from '../ui';
 
 const BAYBAYIN = /[\u1700-\u171f]/;
 
-type Tab = 'guardians' | 'creatures' | 'gods' | 'world';
+type Tab = 'guardians' | 'creatures' | 'gods' | 'places' | 'arms' | 'world';
 
 const DEITY_BIOS: Bio[] = Object.values(BOONS).map((b) => ({
   id: b.id,
@@ -19,11 +20,33 @@ const DEITY_BIOS: Bio[] = Object.values(BOONS).map((b) => ({
   source: DEITY_SOURCE,
 }));
 
+const ARMS_BIOS: Bio[] = [
+  ...(Object.keys(WEAPONS) as WeaponId[]).map((w) => ({
+    id: `weapon_${w}`,
+    name: WEAPONS[w].name,
+    epithet: WEAPONS[w].melee ? 'Weapon · close' : 'Weapon · ranged',
+    sprite: `weapons_${w}` as Bio['sprite'],
+    facts: [['In the game', WEAPONS[w].desc]] as [string, string][],
+    story: [WEAPON_LORE[w]],
+  })),
+  ...(Object.keys(CHARMS) as CharmId[]).map((c) => ({
+    id: `charm_${c}`,
+    name: CHARMS[c].name,
+    epithet: 'Anting-anting (charm)',
+    sprite: `ui_charm_${c}` as Bio['sprite'],
+    facts: [['In the game', CHARMS[c].desc]] as [string, string][],
+    story: [CHARMS[c].lore],
+    source: 'Folk belief',
+  })),
+];
+
 const TABS: { id: Tab; label: string; entries: Bio[] }[] = [
-  { id: 'guardians', label: 'MAHARLIKA', entries: [...HEROES.map((h) => GUARDIAN_BIOS[h.id]), HALIYA_BIO] },
+  { id: 'guardians', label: 'HEROES', entries: [...HEROES.map((h) => GUARDIAN_BIOS[h.id]), HALIYA_BIO] },
   { id: 'creatures', label: 'CREATURES', entries: Object.values(CREATURE_BIOS) },
-  { id: 'gods', label: 'THE GODS', entries: DEITY_BIOS },
-  { id: 'world', label: 'THE WORLD', entries: WORLD_BIOS },
+  { id: 'gods', label: 'GODS', entries: DEITY_BIOS },
+  { id: 'places', label: 'PLACES', entries: PLACE_BIOS },
+  { id: 'arms', label: 'ARMS', entries: ARMS_BIOS },
+  { id: 'world', label: 'WORLD', entries: WORLD_BIOS },
 ];
 
 export function codexTabFor(id: string): Tab {
@@ -31,7 +54,7 @@ export function codexTabFor(id: string): Tab {
 }
 
 /** Alamat ("legends"): the lore book, with readable bios for every hero, creature, god and place. */
-export default function CodexScreen({ initial, onBack }: { initial?: string; onBack: () => void }) {
+export default function CodexScreen({ initial, onBack, onPrologue }: { initial?: string; onBack: () => void; onPrologue?: () => void }) {
   const [tab, setTab] = useState<Tab>(initial ? codexTabFor(initial) : 'guardians');
   const entries = TABS.find((t) => t.id === tab)!.entries;
   const [sel, setSel] = useState<string>(initial ?? entries[0].id);
@@ -39,34 +62,25 @@ export default function CodexScreen({ initial, onBack }: { initial?: string; onB
   const wide = bio.portrait?.startsWith('story_');
 
   return (
-    <View style={styles.root}>
-      <CoverImage name="screen_select_bg" />
-      <View style={styles.shade} />
-      <View style={styles.header}>
-        <PixelText size={14} color={COLORS.gold}>
-          ALAMAT
-        </PixelText>
-        <View style={styles.tabs}>
-          {TABS.map((t) => (
-            <Pressable
-              key={t.id}
-              onPress={() => {
-                setTab(t.id);
-                setSel(t.entries[0].id);
-              }}
-              style={[styles.tab, t.id === tab && styles.tabOn]}
-            >
-              <PixelText size={8} color={t.id === tab ? COLORS.bg : COLORS.dim} shadow={false}>
-                {t.label}
-              </PixelText>
-            </Pressable>
-          ))}
-        </View>
-        <PixelButton label="BACK" onPress={onBack} color="#5a4a78" size={8} />
-      </View>
-
+    <Screen
+      bg="screen_select_bg"
+      title="ALAMAT"
+      onBack={onBack}
+      shade={0.7}
+      right={onPrologue ? <SecondaryButton label="PROLOGO" onPress={onPrologue} size={8} style={{ minHeight: 32 }} /> : undefined}
+      left={
+        <Tabs
+          items={TABS.map((t) => [t.id, t.label] as [Tab, string])}
+          value={tab}
+          onChange={(v) => {
+            setTab(v);
+            setSel(TABS.find((t) => t.id === v)!.entries[0].id);
+          }}
+        />
+      }
+    >
       <View style={styles.body}>
-        <ScrollView style={styles.list} contentContainerStyle={{ gap: 4 }}>
+        <Scroll style={styles.list} contentContainerStyle={{ gap: 4 }}>
           {entries.map((e) => (
             <Pressable key={e.id} onPress={() => setSel(e.id)} style={[styles.item, e.id === bio.id && styles.itemOn]}>
               <Sprite name={e.sprite} size={28} />
@@ -75,10 +89,10 @@ export default function CodexScreen({ initial, onBack }: { initial?: string; onB
               </PixelText>
             </Pressable>
           ))}
-        </ScrollView>
+        </Scroll>
 
-        <Panel style={styles.detail} color={COLORS.edge}>
-          <ScrollView contentContainerStyle={{ paddingBottom: 8 }}>
+        <View style={styles.detail}>
+          <Scroll contentContainerStyle={{ paddingBottom: 8 }}>
             <View style={styles.top}>
               {bio.portrait ? (
                 <Image
@@ -132,10 +146,10 @@ export default function CodexScreen({ initial, onBack }: { initial?: string; onB
                 “{bio.quote}”
               </PixelText>
             )}
-          </ScrollView>
-        </Panel>
+          </Scroll>
+        </View>
       </View>
-    </View>
+    </Screen>
   );
 }
 
@@ -148,9 +162,9 @@ const styles = StyleSheet.create({
   tabOn: { backgroundColor: COLORS.light, borderColor: COLORS.light },
   body: { flex: 1, flexDirection: 'row', gap: 12 },
   list: { width: 190, flexGrow: 0 },
-  item: { flexDirection: 'row', alignItems: 'center', padding: 6, backgroundColor: 'rgba(16,38,44,0.85)', borderWidth: 2, borderColor: 'transparent' },
-  itemOn: { borderColor: COLORS.light },
-  detail: { flex: 1, padding: 12 },
+  item: { flexDirection: 'row', alignItems: 'center', padding: 6, backgroundColor: C.surface, borderWidth: 2, borderColor: C.surface },
+  itemOn: { borderColor: C.gold },
+  detail: { flex: 1, padding: 12, backgroundColor: C.surface, borderWidth: 2, borderColor: C.line },
   top: { flexDirection: 'row', gap: 14, marginBottom: 8 },
   portrait: { width: 96, height: 96, backgroundColor: COLORS.panelLight, borderWidth: 2, borderColor: COLORS.border },
   portraitFrame: { width: 96, height: 96, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.panelLight, borderWidth: 2, borderColor: COLORS.border },

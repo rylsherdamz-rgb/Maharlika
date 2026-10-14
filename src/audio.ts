@@ -19,7 +19,7 @@ const VOLUME: Partial<Record<SoundId, number>> = {
 /** Sounds that can fire many times a second get a few players so they overlap instead of cutting off. */
 const POOLED: SoundId[] = ['hit', 'shot', 'bow', 'dart', 'orb', 'slash', 'coin', 'light'];
 const MIN_GAP_MS = 45;
-const MUSIC_VOLUME = 0.4;
+let musicVolume = 0.4;
 
 const pools = new Map<SoundId, { players: AudioPlayer[]; next: number; last: number }>();
 const music = new Map<Track, AudioPlayer>();
@@ -47,7 +47,7 @@ export function initAudio() {
     for (const t of ['islands', 'bakunawa'] as Track[]) {
       const p = createAudioPlayer(SOUNDS[`music_${t}`]);
       p.loop = true;
-      p.volume = MUSIC_VOLUME;
+      p.volume = musicVolume;
       music.set(t, p);
     }
   } catch {
@@ -101,6 +101,16 @@ export function setMuted(m: boolean) {
     const p = current ? music.get(current) : undefined;
     if (m) p?.pause();
     else p?.play();
+  } catch {
+    // ignore
+  }
+}
+
+/** Music loudness, 0..1 (sound effects keep their own mix). */
+export function setMusicLevel(v: number) {
+  musicVolume = v;
+  try {
+    for (const p of music.values()) p.volume = v;
   } catch {
     // ignore
   }
