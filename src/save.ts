@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 import { CHAPTERS, levelById, ModeId, MODES, Reward, Run } from './game/campaign';
-import { CharmId, CHARMS, HEROES, HeroId, Loadout, NO_PERKS, PerkId, PERKS, Perks, WeaponId, WEAPONS } from './game/data';
+import { CharmId, CHARMS, DIFFICULTIES, HEROES, HeroId, Loadout, NO_PERKS, PerkId, PERKS, Perks, WeaponId, WEAPONS } from './game/data';
 import { DEFAULT_RELAY } from './net/relay';
 
 /** Everything the game remembers between sessions, on this phone only. */
@@ -21,6 +21,11 @@ export interface SaveData {
   charm: CharmId | null; // the one worn
   seen: string[]; // chapter cutscenes already shown ("intro:2", "outro:2")
   music: number; // 0..1
+  ginto: number; // the premium coin: from the store, and a little from great victories
+  hirap: 0 | 1 | 2; // voyage and endless difficulty (Madali, Katamtaman, Mahirap)
+  mahirap: boolean; // Mahirap opens once a voyage is won
+  receipts: string[]; // store transactions already granted, so none is granted twice
+  packs: string[]; // one-time store packs owned (restorable)
 }
 
 const KEY = 'maharlika.save.v1';
@@ -43,6 +48,11 @@ function fresh(): SaveData {
     charm: null,
     seen: [],
     music: 0.4,
+    ginto: 0,
+    hirap: 1,
+    mahirap: false,
+    receipts: [],
+    packs: [],
   };
 }
 
@@ -112,6 +122,11 @@ export function markSeen(key: string) {
   if (!data.seen.includes(key)) commit({ ...data, seen: [...data.seen, key] });
 }
 
+export function setDifficulty(hirap: 0 | 1 | 2) {
+  if (hirap === 2 && !data.mahirap) return;
+  commit({ ...data, hirap });
+}
+
 export function setMusicVolume(music: number) {
   commit({ ...data, music });
 }
@@ -147,9 +162,47 @@ function grantHero(d: SaveData, id: HeroId): SaveData {
   return { ...d, heroes: [...d.heroes, id], weapons: d.weapons.includes(weapon) ? d.weapons : [...d.weapons, weapon] };
 }
 
+/** Barya heroes cost barya; the legends cost ginto. */
 export function buyHero(id: HeroId) {
-  const price = HEROES.find((h) => h.id === id)?.unlock?.price ?? 0;
-  return !ownsHero(id) && spend(price, (d) => grantHero(d, id));
+  const unlock = HEROES.find((h) => h.id === id)?.unlock;
+  if (!unlock || ownsHero(id)) return false;
+  if (unlock.ginto !== undefined) return spendGinto(unlock.ginto, (d) => grantHero(d, id));
+  return spend(unlock.price ?? 0, (d) => grantHero(d, id));
+}
+
+// ---------------------------------------------------------------- ginto (premium)
+function spendGinto(price: number, change: (d: SaveData) => SaveData) {
+  if (data.ginto < price) return false;
+  commit(change({ ...data, ginto: data.ginto - price }));
+  return true;
+}
+
+/** Trade ginto for a pouch of barya. */
+export const BARYA_POUCHES = [
+  { id: 'supot', name: 'Supot ng Barya', ginto: 50, barya: 800 },
+  { id: 'bayong', name: 'Bayong ng Barya', ginto: 200, barya: 3600 },
+] as const;
+
+export function buyPouch(id: (typeof BARYA_POUCHES)[number]['id']) {
+  const p = BARYA_POUCHES.find((x) => x.id === id)!;
+  return spendGinto(p.ginto, (d) => ({ ...d, coins: d.coins + p.barya }));
+}
+
+/**
+ * What a store product gives. Called once per store transaction (`receipt`); repeats are ignored,
+ * so a purchase the store reports twice, or a restore, never pays out twice.
+ */
+export function grantProduct(receipt: string, grant: { ginto?: number; heroes?: HeroId[]; pack?: string }) {
+  if (data.receipts.includes(receipt)) return false;
+  if (grant.pack && data.packs.includes(grant.pack)) {
+    commit({ ...data, receipts: [...data.receipts, receipt].slice(-200) });
+    return false;
+  }
+  let d: SaveData = { ...data, receipts: [...data.receipts, receipt].slice(-200), ginto: data.ginto + (grant.ginto ?? 0) };
+  for (const h of grant.heroes ?? []) d = grantHero(d, h);
+  if (grant.pack) d.packs = [...d.packs, grant.pack];
+  commit(d);
+  return true;
 }
 
 export function buyWeapon(id: WeaponId) {
@@ -193,6 +246,7 @@ export interface RunOutcome {
   hurts: number; // hits the crew took
   players: number;
   wave: number; // endless: wave reached
+  difficulty: 0 | 1 | 2;
 }
 
 export interface RunRewards {
@@ -201,6 +255,8 @@ export interface RunRewards {
   firstClear: boolean;
   unlocked: Reward[];
   best?: boolean; // a new endless record
+  ginto: number; // premium coin earned by this run
+  mahirap?: boolean; // Mahirap just opened
 }
 
 /** Bank what a run earned and give out any first-clear rewards. */
@@ -210,6 +266,8 @@ export function recordRun(run: Run, out: RunOutcome): RunRewards {
   let stars = 0;
   let firstClear = false;
   let best = false;
+  let ginto = 0;
+  let mahirap = false;
   const unlocked: Reward[] = [];
   if (run.mode === 'campaign') {
     const level = levelById(run.level);
@@ -223,6 +281,7 @@ export function recordRun(run: Run, out: RunOutcome): RunRewards {
       const key = `chapter:${chapter.n}`;
       if (level.kind === 'boss' && !d.claimed.includes(key)) {
         d.claimed = [...d.claimed, key];
+        ginto += 25;
         unlocked.push(chapter.reward);
         const r = chapter.reward;
         if (r.kind === 'hero') d = grantHero(d, r.id);
@@ -232,6 +291,11 @@ export function recordRun(run: Run, out: RunOutcome): RunRewards {
     }
   } else if (run.mode === 'voyage') {
     coins += out.victory ? 200 : 0;
+    if (out.victory && !d.mahirap) {
+      d.mahirap = true;
+      mahirap = true;
+    }
+    if (out.victory && out.difficulty === 2) ginto += 20;
   } else if (run.mode === 'endless') {
     coins += out.wave * 6;
     if (out.wave > d.endless) {
@@ -240,10 +304,13 @@ export function recordRun(run: Run, out: RunOutcome): RunRewards {
     }
   } else if (run.mode === 'bossrush') {
     coins += out.victory ? 400 : 0;
+    if (out.victory) ginto += 15;
   }
+  if (run.mode === 'voyage' || run.mode === 'endless') coins = Math.round(coins * DIFFICULTIES[out.difficulty].coins);
   // the mutya brings luck
   if (d.charm === 'mutya') coins = Math.round(coins * 1.3);
   d.coins += coins;
+  d.ginto += ginto;
   commit(d);
-  return { coins, stars, firstClear, unlocked, best };
+  return { coins, stars, firstClear, unlocked, best, ginto, mahirap };
 }

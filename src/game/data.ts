@@ -1,5 +1,7 @@
-export type HeroId = 'kidlat' | 'liksi' | 'mayumi' | 'amihan' | 'banog' | 'alon' | 'dalisay' | 'hiraya';
-export type WeaponId = 'kampilan' | 'pana' | 'agimat' | 'sumpit' | 'sibat' | 'lantaka' | 'kris' | 'itak' | 'tirador' | 'agung' | 'bagakay' | 'panabas' | 'balaraw';
+export type HeroId = 'kidlat' | 'liksi' | 'mayumi' | 'amihan' | 'banog' | 'alon' | 'dalisay' | 'hiraya' | 'lamang' | 'urduja';
+export type WeaponId =
+  | 'kampilan' | 'pana' | 'agimat' | 'sumpit' | 'sibat' | 'lantaka' | 'kris' | 'itak' | 'tirador' | 'agung' | 'bagakay' | 'panabas' | 'balaraw'
+  | 'bangkaw' | 'lingganay' | 'baston' | 'buntot_pagi' | 'barang' | 'barong' | 'talibong' | 'lambat';
 export type BossType = 'aswang' | 'mambabarang' | 'bungisngis' | 'oryol' | 'bakunawa';
 export type EnemyType = 'duwende' | 'manananggal' | 'tikbalang' | 'kapre' | 'sigbin' | 'santelmo' | 'tiyanak' | BossType;
 export type BulletSprite =
@@ -13,7 +15,11 @@ export type BulletSprite =
   | 'shot_bug'
   | 'shot_star'
   | 'shot_bagakay'
-  | 'shot_knife';
+  | 'shot_knife'
+  | 'shot_spear'
+  | 'shot_chime'
+  | 'shot_beetle'
+  | 'shot_net';
 export type BoonId =
   | 'apolaki'
   | 'mayari'
@@ -38,8 +44,11 @@ export interface HeroDef {
   /** The ultimate: a second power that charges slowly, from kills and damage. */
   ult: { name: string; desc: string };
   color: string;
-  /** Heroes beyond the first four are earned in the campaign (a chapter's reward) or bought at the tindahan. */
-  unlock?: { chapter?: number; price: number };
+  /**
+   * Heroes beyond the first four are earned in the campaign (a chapter's reward) or bought at the tindahan:
+   * `price` in barya, or `ginto` (the premium coin) for the legends.
+   */
+  unlock?: { chapter?: number; price?: number; ginto?: number };
 }
 
 /** The ultimate meter fills from kills (+8) and damage dealt; full at 100. */
@@ -165,6 +174,36 @@ export const HEROES: HeroDef[] = [
     color: '#4aa06a',
     unlock: { price: 1100 },
   },
+  {
+    id: 'lamang',
+    name: 'Lam-ang',
+    title: 'Hero of the Ilocano Epic',
+    home: 'Nalbuan, La Union',
+    lore: 'Spoke on the day he was born and went alone to avenge his father. His white dog and his rooster never leave his side.',
+    hp: 8,
+    armor: 5,
+    speed: 76,
+    weapon: 'talibong',
+    skill: { name: 'Asong Puti', desc: 'His white dog bounds out and savages the nearest creatures for 6 seconds' },
+    ult: { name: 'Muling Buhay', desc: 'His rooster crows: heal 4, and for 10 seconds a killing blow raises him at full health' },
+    color: '#4268c4',
+    unlock: { ginto: 400 },
+  },
+  {
+    id: 'urduja',
+    name: 'Urduja',
+    title: 'Warrior Princess of Tawalisi',
+    home: 'Tawalisi (Pangasinan, by tradition)',
+    lore: 'Led an army of women warriors and would marry only a man who could beat her in single combat. None did.',
+    hp: 7,
+    armor: 5,
+    speed: 80,
+    weapon: 'barong',
+    skill: { name: 'Sigaw ng Hukbo', desc: 'A war cry: the crew nearby strikes 40% harder and 30% faster for 5 seconds' },
+    ult: { name: 'Unos ng Talim', desc: 'A storm of blades around her for 3 seconds, cutting down shots and foes' },
+    color: '#d6463a',
+    unlock: { ginto: 400 },
+  },
 ];
 
 export interface WeaponDef {
@@ -183,6 +222,10 @@ export interface WeaponDef {
   arc?: number; // melee: half-width of the swing in degrees (default 75)
   count?: number; // ranged: shots per attack, fanned by `spread`
   splash?: number; // ranged: bursts on impact, hitting everything within this radius
+  knock?: number; // melee: pixels a struck creature is thrown back
+  seek?: boolean; // ranged: shots turn toward the nearest creature
+  crit?: number; // chance a blow lands for double
+  hold?: number; // seconds a struck creature is held fast
   /** Coins at the tindahan; 0 = every hero starts with it. */
   price: number;
 }
@@ -201,7 +244,35 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
   panabas: { id: 'panabas', name: 'Panabas', desc: 'The great chopping blade. Slow, heavy, wide.', melee: true, damage: 12, rate: 0.7, speed: 0, spread: 0, radius: 30, pierce: true, arc: 85, price: 900 },
   balaraw: { id: 'balaraw', name: 'Balaraw', desc: 'Double-edged daggers, thrown in quick pairs.', melee: false, damage: 2, rate: 0.16, speed: 340, spread: 0.08, sprite: 'shot_knife', radius: 2.5, pierce: false, count: 2, price: 500 },
   tirador: { id: 'tirador', name: 'Tirador', desc: 'Slingshot. Three pebbles at once.', melee: false, damage: 2, rate: 0.36, speed: 230, spread: 0.18, sprite: 'shot_pebble', radius: 2.5, pierce: false, count: 3, price: 400 },
+  bangkaw: { id: 'bangkaw', name: 'Bangkaw', desc: 'Throwing spear. Slow, heavy, runs through foes.', melee: false, damage: 7, rate: 0.55, speed: 230, spread: 0.02, sprite: 'shot_spear', radius: 3, pierce: true, price: 750 },
+  lingganay: { id: 'lingganay', name: 'Lingganay', desc: 'Bronze bell. Rings out three chimes in a fan.', melee: false, damage: 3, rate: 0.5, speed: 170, spread: 0.32, sprite: 'shot_chime', radius: 3.5, pierce: true, count: 3, price: 850 },
+  baston: { id: 'baston', name: 'Baston', desc: 'Arnis sticks. Quick strikes that knock foes back.', melee: true, damage: 4, rate: 0.2, speed: 0, spread: 0, radius: 22, pierce: true, arc: 80, knock: 18, price: 550 },
+  buntot_pagi: { id: 'buntot_pagi', name: 'Buntot Pagi', desc: 'Stingray-tail whip. A long, narrow lash; the barbs poison.', melee: true, damage: 3, rate: 0.32, speed: 0, spread: 0, radius: 40, pierce: true, arc: 30, poison: 2.4, price: 700 },
+  barang: { id: 'barang', name: 'Barang', desc: 'Spirit beetles that seek out foes and poison them.', melee: false, damage: 2, rate: 0.42, speed: 120, spread: 0.3, sprite: 'shot_beetle', radius: 3, pierce: false, poison: 2, seek: true, price: 950 },
+  barong: { id: 'barong', name: 'Barong', desc: 'Leaf-shaped Tausug blade. One cut in four lands twice as hard.', melee: true, damage: 6, rate: 0.34, speed: 0, spread: 0, radius: 24, pierce: true, arc: 70, crit: 0.25, price: 1100 },
+  talibong: { id: 'talibong', name: 'Talibong', desc: 'Long Visayan blade. Wide reach, and its cuts bleed.', melee: true, damage: 5, rate: 0.36, speed: 0, spread: 0, radius: 32, pierce: true, arc: 70, poison: 1.8, price: 1200 },
+  lambat: { id: 'lambat', name: 'Lambat', desc: 'Weighted fishing net. Holds what it lands on for a moment.', melee: false, damage: 2, rate: 0.6, speed: 150, spread: 0.04, sprite: 'shot_net', radius: 5, pierce: true, hold: 0.9, price: 1000 },
 };
+
+/** Whetstones (hasaan) from chests sharpen the carried weapon: +20% damage per level, up to +5. */
+export const WEAPON_LV_MAX = 5;
+export const WEAPON_LV_BONUS = 0.2;
+
+/** Voyage and endless difficulty (hirap). Mahirap opens after a voyage is won. */
+export interface Difficulty {
+  id: 0 | 1 | 2;
+  name: string;
+  en: string;
+  hp: number; // creature health multiplier
+  shot: number; // creature shot speed multiplier
+  extra: number; // extra creatures per wave
+  coins: number; // barya multiplier at the end of a run
+}
+export const DIFFICULTIES: Difficulty[] = [
+  { id: 0, name: 'Madali', en: 'Easy', hp: 0.75, shot: 0.85, extra: -1, coins: 0.75 },
+  { id: 1, name: 'Katamtaman', en: 'Normal', hp: 1, shot: 1, extra: 0, coins: 1 },
+  { id: 2, name: 'Mahirap', en: 'Hard', hp: 1.4, shot: 1.2, extra: 2, coins: 1.5 },
+];
 
 /** Permanent upgrades bought at the tindahan, three ranks each. */
 export type PerkId = 'buhay' | 'lakas' | 'liwanag';

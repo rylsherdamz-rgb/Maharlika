@@ -47,14 +47,21 @@ lands. The fights and their folklore are described in [`docs/STORY.md`](docs/STO
 | **Liksi** | Butuan, navigator | Pana | Ulan ng Pana: arrow storm | Ulan ng Bituin: star arrows rain |
 | **Mayumi** | Panay, babaylan | Agimat rod | Anito Ring: spirit orbs | Anito: a guardian spirit fights beside her |
 | **Amihan** | Siquijor, mananambal | Sumpit | Tambal: heal | Hilom: heal and lift the whole crew |
-| **Banog** | Lanao, bagani | Sibat | Kalasag: block everything for 3s | Dagit: the hawk's dive |
+| **Banog** | Lanao, bagani | Sibat | Kalasag: block and turn back every shot for 3s | Dagit: the hawk's dive |
 | **Alon** | Sulu, lantakero | Lantaka | Kanyon: bursting volley | Bagyong Bakal: shells on every creature |
+| **Dalisay** | Maguindanao, kulintangan | Agung | Tagunggo: a stunning gong blast | Ang Ingay: the great noise |
+| **Hiraya** | Ma-i, trader | Bagakay | Lambat: a holding net | Habagat: the monsoon throws everything back |
+| **Lam-ang** | Ilocano epic hero | Talibong | Asong Puti: his white dog hunts for 6s | Muling Buhay: heal, and a killing blow raises him |
+| **Urduja** | Warrior princess of Tawalisi | Barong | Sigaw ng Hukbo: the crew hits harder and faster | Unos ng Talim: a storm of blades |
 
-Banog and Alon are earned in the campaign (chapters 2 and 4) or bought at the tindahan.
+Banog, Alon and Dalisay are earned in the campaign (chapters 2, 4 and 5) or bought for barya;
+Hiraya is bought for barya. The two legends, **Lam-ang** and **Urduja**, cost **ginto** (below).
+Every hero has a full set of animated poses: idle, walk, attack, dodge roll and hurt.
 
 ### Weapons
 
-Any owned weapon fits any hero (choose it on the hero screen).
+Twenty-one weapons. Any owned weapon fits any hero (choose it on the hero screen), and chests on the
+voyage drop weapons you can try for the rest of a run.
 
 | Weapon | Style |
 |---|---|
@@ -67,19 +74,55 @@ Any owned weapon fits any hero (choose it on the hero screen).
 | Kris | Wavy blade: very fast cuts that make foes bleed |
 | Itak | Farm bolo: wide, quick sweeps |
 | Tirador | Slingshot: three pebbles at once |
+| Agung | Bossed gong: rings out all around and turns shots aside |
+| Bagakay | Bamboo darts, two at a time, through foes |
+| Panabas | Great chopping blade: slow, heavy, wide |
+| Balaraw | Daggers thrown in quick pairs |
+| Bangkaw | Throwing spear: heavy, runs through foes |
+| Lingganay | Bronze bell: three chimes in a fan |
+| Baston | Arnis sticks: quick strikes that knock foes back |
+| Buntot Pagi | Stingray-tail whip: long, narrow, poisons |
+| Barang | Spirit beetles that seek foes and poison them |
+| Barong | Tausug leaf-blade: one cut in four lands double |
+| Talibong | Long Visayan blade: wide reach, cuts bleed |
+| Lambat | Weighted net: holds what it lands on |
 
 ### The tindahan and rewards
 
 Every creature drops **barya** (coins). Clearing islands, first clears, bosses and new records pay
-more. Spend them at the **tindahan** on heroes, weapons and three permanent upgrades (Buhay: health,
-Lakas: damage, Liwanag: faster skill and ultimate), three ranks each. Progress is saved on the phone.
+more. The **tindahan** (shop) has five shelves:
+
+- **Heroes**, **Weapons**, **Charms** (anting-anting, one worn at a time) and **Upgrades** (Buhay:
+  health, Lakas: damage, Liwanag: faster skill and ultimate; three ranks each), all for barya,
+  except the two legends.
+- **Ginto**, the premium shelf. Ginto is the second coin. It buys the legends (400 each) and trades
+  for barya pouches. It comes from real-money packs (**Dakot**, **Supot** and **Baul ng Ginto**) and
+  the one-time **Pakete ng Alamat** (both legends and 300 ginto). It is also earned in play: 25 for
+  each chapter's great spirit (first clear), 20 for a voyage won on Mahirap, 15 for a boss rush won.
+
+Purchases use the platform store (Google Play Billing / StoreKit) through
+[`expo-iap`](https://github.com/hyochan/expo-iap). They need a development or store build (not Expo
+Go), and the products must exist in Play Console / App Store Connect with these ids: `ginto_100`,
+`ginto_550`, `ginto_1200` (consumable) and `pakete_alamat` (non-consumable). Until then the shelf
+shows **Unavailable** and nothing is granted. Each store transaction is granted once, and *Restore
+purchases* brings back the legends pack. Grants happen on the device, with no server-side receipt
+check yet. Progress is saved on the phone.
 
 ### In a fight
 
-- **Islands, not rooms:** you walk on land; shots fly over water.
+- **Islands, not rooms:** you walk on land; shots fly over water. Voyages sometimes swap Siquijor for
+  the **Sulu Sea** and Banahaw for the **Ifugao terraces**.
 - **Dodge roll** for everyone. The **skill** charges with light (from hits and fireflies); the
   **ultimate** charges slowly from kills and damage.
 - **Health beads and amulets:** amulets (anting-anting) absorb hits and recharge.
+- **Antas (level):** the crew shares experience from every creature; each level adds health, damage
+  and a little speed, up to 15.
+- **Kaban (chests)** on every cleared voyage island: barya, fireflies, herbs, and a weapon to swap
+  for or a **hasaan** (whetstone, +20% damage a level, up to +5).
+- **Yungib (caves):** one or two voyage islands open a cave of three dark chambers, lit only around
+  the crew, with a giant guardian and a great kaban at the bottom.
+- **Hirap (difficulty)** for the voyage and the watch: Madali, Katamtaman, and Mahirap (opens once a
+  voyage is won). Harder runs pay more barya.
 - **Blessings of the gods** at each dambana in the voyage and the boss rush.
 - **Sound:** agung, kulintang and dabakan music and effects, all synthesized.
 
@@ -123,6 +166,9 @@ Single-file web build:
 npx expo export --platform web --output-dir dist
 python3 tools/build_web_single.py dist maharlika.html
 ```
+
+Engine tests (headless, no device): `npm run test:engine`. The tindahan's store needs a development
+build (`npx expo run:android`, or `npx eas-cli@latest build --profile development`).
 
 ## Assets
 

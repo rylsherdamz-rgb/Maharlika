@@ -16,7 +16,7 @@
     "android": {
       "package": "com.rylsherdamz.maharlika",
       "adaptiveIcon": {
-        "backgroundColor": "#1e1022",
+        "backgroundColor": "#180e22",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -36,7 +36,8 @@
           "enableBackgroundPlayback": false
         }
       ],
-      "expo-asset"
+      "expo-asset",
+      "expo-iap"
     ]
   }
 }

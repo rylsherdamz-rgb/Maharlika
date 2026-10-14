@@ -1,7 +1,8 @@
 import { StyleSheet, View } from 'react-native';
 import { CHAPTERS, LEVELS, ModeId, MODES } from '../game/campaign';
-import { C, Card, Screen } from '../kit';
-import { modeOpen, useSave } from '../save';
+import { DIFFICULTIES } from '../game/data';
+import { C, Card, Screen, Tabs } from '../kit';
+import { modeOpen, setDifficulty, useSave } from '../save';
 import { PixelText, Sprite } from '../ui';
 
 /** Choose how to play. Tapping a card starts down that path; no extra confirm. */
@@ -17,7 +18,30 @@ export default function PlayScreen({ onMode, onBack }: { onMode: (id: ModeId) =>
     bossrush: 'All five great spirits',
   };
   return (
-    <Screen bg="screen_title_bg" title="MAGLARO" onBack={onBack} shade={0.7}>
+    <Screen
+      bg="screen_title_bg"
+      title="MAGLARO"
+      onBack={onBack}
+      shade={0.7}
+      left={
+        // hirap: how hard the voyage and the watch are (the campaign keeps its own tuning)
+        <View style={styles.diff}>
+          <PixelText size={8} color={C.dim}>
+            HIRAP
+          </PixelText>
+          <Tabs
+            items={DIFFICULTIES.filter((d) => d.id < 2 || save.mahirap).map((d) => [`${d.id}`, `${d.name.toUpperCase()} · ${d.en}`] as [string, string])}
+            value={`${save.hirap}`}
+            onChange={(v) => setDifficulty(Number(v) as 0 | 1 | 2)}
+          />
+          {!save.mahirap && (
+            <PixelText size={7} color={C.dim} shadow={false}>
+              Win a voyage to open Mahirap
+            </PixelText>
+          )}
+        </View>
+      }
+    >
       <View style={styles.row}>
         {MODES.map((m) => {
           const open = modeOpen(m.id);
@@ -48,4 +72,5 @@ const styles = StyleSheet.create({
   row: { flex: 1, flexDirection: 'row', gap: 12, alignItems: 'center', justifyContent: 'center' },
   card: { flex: 1, maxWidth: 200, minHeight: 210, paddingVertical: 16, paddingHorizontal: 10 },
   desc: { textAlign: 'center', marginTop: 6, minHeight: 36 },
+  diff: { flexDirection: 'row', alignItems: 'center', gap: 8 },
 });

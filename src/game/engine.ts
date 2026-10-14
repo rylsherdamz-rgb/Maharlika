@@ -7,6 +7,8 @@ import {
   BossType,
   BulletSprite,
   CharmId,
+  DIFFICULTIES,
+  Difficulty,
   ENEMIES,
   EnemyType,
   HEROES,
@@ -14,11 +16,13 @@ import {
   LIGHT_MAX,
   Loadout,
   ULT_MAX,
+  WEAPON_LV_BONUS,
+  WEAPON_LV_MAX,
   WeaponId,
   WEAPONS,
 } from './data';
 import roomData from './rooms.json';
-import { bossDialogue, DialogueLine, HALIYA_LINES, PORT, SHORE, STAGES } from './story';
+import { bossDialogue, CAVE, DialogueLine, HALIYA_LINES, PORT, SHORE, STAGE_ALTS, STAGES } from './story';
 
 export const TILE = roomData.tile;
 export const ROOM_W = roomData.width * TILE;
@@ -30,6 +34,11 @@ const WATER = 4;
 const ENTRY = { x: 2.5 * TILE, y: 7.5 * TILE };
 export const CENTER = { x: 11.5 * TILE, y: 7.5 * TILE };
 const DOCK = { x: 20.5 * TILE, y: 7.5 * TILE };
+/** Chambers in a yungib; the last holds the cave's guardian and the great kaban. */
+export const CAVE_DEPTH = 3;
+/** Antas: the crew's level on this run, from the creatures they banish. */
+export const LEVEL_MAX = 15;
+export const xpToNext = (lv: number) => 18 + lv * 14;
 
 export interface Mods {
   dmg: number;
@@ -88,6 +97,15 @@ export interface Hero {
   down: boolean; // out of health: a teammate standing close brings them back
   revive: number; // seconds of a teammate's help so far
   gone: boolean; // the player's phone left the game
+  weaponLv: number; // hasaan (whetstones) applied this run, 0..WEAPON_LV_MAX
+  atkAnim: number; // >0 while the attack pose shows
+  dustAt: number; // walk time of the last footstep puff
+  lv: number; // antas: level on this run
+  xp: number; // toward the next level
+  rally: number; // Urduja's war cry: seconds left of +40% damage and faster attacks
+  storm: number; // Urduja's blade storm: seconds left
+  rise: number; // Lam-ang's rooster: seconds in which a killing blow raises him instead
+  dog: { x: number; y: number; t: number; bite: number } | null; // Lam-ang's white dog, while it hunts
 }
 
 export interface Enemy {
@@ -174,7 +192,8 @@ export interface Bullet {
   skill?: boolean; // part of a skill burst
   owner?: number; // slot of the hero who fired it
   splash?: number; // bursts on impact within this radius
-  homing?: number; // turns toward the nearest hero, radians per second
+  homing?: number; // turns toward its target (the nearest hero, or for a hero's seeking shot the nearest creature), radians per second
+  hold?: number; // a net: holds what it strikes for this many seconds
 }
 
 /** One stop on a run: an island and what waits on it. */
@@ -194,9 +213,10 @@ export interface Stop {
 }
 
 /** A visual flourish from an ultimate or an explosion. */
+export type FxKind = 'bolt' | 'boom' | 'star' | 'ring' | 'dust' | 'hit' | 'poof' | 'sparkle' | 'heal' | 'rally';
 export interface Fx {
   id: number;
-  kind: 'bolt' | 'boom' | 'star' | 'ring';
+  kind: FxKind;
   x: number;
   y: number;
   t: number;
@@ -216,7 +236,7 @@ export interface Hazard {
   owner?: number;
 }
 
-export type PickupKind = 'coin' | 'energy_orb' | 'potion_health';
+export type PickupKind = 'coin' | 'energy_orb' | 'potion_health' | 'whetstone' | 'weapon';
 
 export interface Pickup {
   id: number;
@@ -224,6 +244,27 @@ export interface Pickup {
   x: number;
   y: number;
   t: number;
+  weapon?: WeaponId;
+  /** false for a weapon a hero just put down, until every hero steps away from it */
+  armed?: boolean;
+}
+
+/** A kaban: a chest that appears once a voyage island is safe (a great one waits at the bottom of a cave). */
+export interface Chest {
+  x: number;
+  y: number;
+  open: boolean;
+  big?: boolean;
+}
+
+/** What the island looked like when the crew went down into its cave. */
+interface Surface {
+  room: RoomName;
+  grid: number[][];
+  chest: Chest | null;
+  shrine: { x: number; y: number } | null;
+  boat: { x: number; y: number } | null;
+  door: { x: number; y: number };
 }
 
 export interface FloatText {
@@ -246,6 +287,17 @@ export interface Input {
 
 export interface Game {
   heroes: Hero[];
+  diff: Difficulty;
+  chest: Chest | null;
+  /** A yungib entrance on a cleared voyage island. */
+  caveDoor: { x: number; y: number } | null;
+  /** Inside a cave: how deep, and the island to climb back to. */
+  cave: { depth: number; surface: Surface } | null;
+  /** The steps on inside a cave (deeper, or back up after the guardian). */
+  exit: { x: number; y: number } | null;
+  /** Voyage stops that hide a cave. */
+  caveStages: number[];
+  caves: number; // caves cleared this run
   enemies: Enemy[];
   bullets: Bullet[];
   pickups: Pickup[];
@@ -284,6 +336,7 @@ export const dist = (ax: number, ay: number, bx: number, by: number) => Math.hyp
 export const pick = <T>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 
 export function stageLabel(g: Game) {
+  if (g.cave) return `${CAVE.title} ${g.cave.depth}/${CAVE_DEPTH}`;
   return g.route[g.stage]?.label ?? '';
 }
 
@@ -343,6 +396,15 @@ function makeHero(lo: Loadout, slot: number): Hero {
     down: false,
     revive: 0,
     gone: false,
+    weaponLv: 0,
+    atkAnim: 0,
+    dustAt: 0,
+    lv: 1,
+    xp: 0,
+    rally: 0,
+    storm: 0,
+    rise: 0,
+    dog: null,
   };
 }
 
@@ -386,9 +448,12 @@ export function buildRoute(run: Run): Stop[] {
     }
     case 'voyage': {
       const route: Stop[] = [{ room: 'port', kind: 'port', label: 'TONDO', title: PORT.title, baybayin: PORT.baybayin, line: PORT.line, pool: [], waves: 0, tier: 1 }];
-      STAGES.forEach((st, i) =>
-        route.push({ room: pick([`pulo${i + 1}_a`, `pulo${i + 1}_b`]) as RoomName, kind: 'waves', label: st.title, title: st.title, baybayin: st.baybayin, line: st.line, pool: st.pool, waves: 2, tier: i + 1 }),
-      );
+      STAGES.forEach((base, i) => {
+        // Siquijor or the Sulu Sea, Banahaw or the Ifugao terraces
+        const st = STAGE_ALTS[i] && Math.random() < 0.5 ? STAGE_ALTS[i] : base;
+        const theme = st.theme ?? `pulo${i + 1}`;
+        route.push({ room: `${theme}_${pick(['a', 'b'])}` as RoomName, kind: 'waves', label: st.title, title: st.title, baybayin: st.baybayin, line: st.line, pool: st.pool, waves: 2, tier: i + 1 });
+      });
       route.push({ room: 'shore', kind: 'boss', label: 'ALBAY', title: SHORE.title, baybayin: SHORE.baybayin, line: SHORE.line, pool: [], waves: 0, boss: 'bakunawa', tier: 5 });
       return route;
     }
@@ -403,10 +468,21 @@ export function buildRoute(run: Run): Stop[] {
 }
 
 /** One loadout per player; slot 0 is the host (or the only player). */
-export function newGame(loadouts: Loadout[], run: Run = { mode: 'voyage' }): Game {
+export function newGame(loadouts: Loadout[], run: Run = { mode: 'voyage' }, difficulty: 0 | 1 | 2 = 1): Game {
   const route = buildRoute(run);
+  // one island on every voyage hides a cave, sometimes two
+  const islands = route.map((_, i) => i).filter((i) => route[i].kind === 'waves' && i < route.length - 1);
+  const caveStages = islands.length ? [pick(islands)] : [];
+  if (islands.length && Math.random() < 0.4) caveStages.push(pick(islands));
   const g: Game = {
     heroes: loadouts.map(makeHero),
+    diff: DIFFICULTIES[run.mode === 'campaign' ? 1 : difficulty],
+    chest: null,
+    caveDoor: null,
+    cave: null,
+    exit: null,
+    caveStages,
+    caves: 0,
     enemies: [],
     bullets: [],
     pickups: [],
@@ -443,30 +519,44 @@ export function newGame(loadouts: Loadout[], run: Run = { mode: 'voyage' }): Gam
   return g;
 }
 
-function enterRoom(g: Game, stage: number) {
-  const stop = g.route[stage];
-  g.stage = stage;
-  g.room = stop.room;
-  g.grid = roomData.rooms[g.room].grid;
+function resetRoom(g: Game) {
   g.enemies = [];
   g.bullets = [];
   g.pickups = [];
   g.shrine = null;
   g.boat = null;
+  g.chest = null;
+  g.caveDoor = null;
+  g.exit = null;
   g.npc = null;
   g.marks = [];
   g.gongs = [];
   g.fx = [];
   g.hazards = [];
   g.eclipse = 0;
-  g.timer = stop.seconds ?? 0;
   g.spawnCd = 0;
-  if (stage > 0) sfx(g, 'sail');
+}
+
+/** Stand the crew side by side at a spot (the landing beach, or a cave's steps). */
+function placeCrew(g: Game, x: number, y: number) {
   g.heroes.forEach((h, i) => {
-    // land side by side on the beach
-    h.x = ENTRY.x + (i % 2) * 12;
-    h.y = ENTRY.y + (i < 2 ? 0 : 1) * 14 - (g.heroes.length > 1 ? 7 : 0);
-    h.spin = h.swing = h.dash = h.dagit = h.slow = 0;
+    h.x = x + (i % 2) * 12;
+    h.y = y + (i < 2 ? 0 : 1) * 14 - (g.heroes.length > 1 ? 7 : 0);
+    h.spin = h.swing = h.dash = h.dagit = h.slow = h.storm = 0;
+    h.dog = null;
+  });
+}
+
+function enterRoom(g: Game, stage: number) {
+  const stop = g.route[stage];
+  g.stage = stage;
+  g.room = stop.room;
+  g.grid = roomData.rooms[g.room].grid;
+  resetRoom(g);
+  g.timer = stop.seconds ?? 0;
+  if (stage > 0) sfx(g, 'sail');
+  placeCrew(g, ENTRY.x, ENTRY.y);
+  g.heroes.forEach((h) => {
     h.shrineUsed = false;
     h.choice = null;
     h.ward = h.charm === 'asin';
@@ -498,6 +588,53 @@ function enterRoom(g: Game, stage: number) {
   } else {
     spawnWave(g);
   }
+}
+
+/** Go down into the island's cave, or one chamber deeper. */
+function enterCave(g: Game) {
+  if (!g.cave) {
+    g.cave = { depth: 1, surface: { room: g.room, grid: g.grid, chest: g.chest, shrine: g.shrine, boat: g.boat, door: g.caveDoor! } };
+  } else {
+    g.cave.depth++;
+  }
+  const rooms: RoomName[] = ['yungib_a', 'yungib_b', 'yungib_c'];
+  g.room = rooms[(g.cave.depth - 1) % rooms.length];
+  g.grid = roomData.rooms[g.room].grid;
+  resetRoom(g);
+  placeCrew(g, ENTRY.x, ENTRY.y);
+  sfx(g, 'splash');
+  g.banner = { text: `${CAVE.title} ${g.cave.depth}/${CAVE_DEPTH}`, baybayin: CAVE.baybayin, sub: g.cave.depth === 1 ? CAVE.line : undefined, t: 2.4 };
+  g.wave = 0;
+  if (g.cave.depth === CAVE_DEPTH) {
+    // the guardian: a champion grown huge in the dark, with hangers-on
+    g.waves = 1;
+    g.wave = 1;
+    spawnEnemy(g, pick(['kapre', 'tikbalang'] as EnemyType[]), 16 * TILE, 7.5 * TILE, true);
+    for (let i = 0; i < 2 + g.heroes.length; i++) {
+      const p = randomFloor(g, 80);
+      spawnEnemy(g, pick(g.route[g.stage].pool), p.x, p.y);
+    }
+    g.banner.sub = 'The guardian of the cave wakes.';
+  } else {
+    g.waves = 2;
+    spawnWave(g);
+  }
+}
+
+/** Climb back out onto the island, which is as the crew left it (minus the cave). */
+function leaveCave(g: Game) {
+  const s = g.cave!.surface;
+  g.cave = null;
+  g.caves++;
+  g.room = s.room;
+  g.grid = s.grid;
+  resetRoom(g);
+  g.chest = s.chest;
+  g.shrine = s.shrine;
+  g.boat = s.boat;
+  g.wave = g.waves;
+  placeCrew(g, s.door.x, s.door.y + 14);
+  g.banner = { text: 'BALIK SA ISLA', sub: 'Back on the island. The balangay is waiting.', t: 2 };
 }
 
 function spawnBoss(g: Game, boss: BossType) {
@@ -587,7 +724,7 @@ export function sfx(g: Game, id: SoundId) {
   if (!g.sounds.includes(id)) g.sounds.push(id);
 }
 
-export function randomFloor(g: Game, minDistFromHero: number) {
+export function randomFloor(g: Game, minDistFromHero: number, avoid: { x: number; y: number }[] = []) {
   for (let i = 0; i < 300; i++) {
     const tx = 3 + Math.floor(Math.random() * (roomData.width - 6));
     const ty = 2 + Math.floor(Math.random() * (roomData.height - 4));
@@ -595,6 +732,7 @@ export function randomFloor(g: Game, minDistFromHero: number) {
     const x = (tx + 0.5) * TILE;
     const y = (ty + 0.5) * TILE;
     if (g.heroes.some((h) => dist(x, y, h.x, h.y) < minDistFromHero)) continue;
+    if (avoid.some((a) => dist(x, y, a.x, a.y) < 28)) continue;
     return { x, y };
   }
   return { x: CENTER.x, y: CENTER.y };
@@ -605,9 +743,9 @@ export function spawnEnemy(g: Game, type: EnemyType, x: number, y: number, elite
   const def = ENEMIES[type];
   const stop = g.route[g.stage];
   // endless creatures toughen with every wave; bosses keep their own health
-  const tier = stop.kind === 'endless' ? 1 + g.wave * 0.4 : stop.tier;
+  const tier = stop.kind === 'endless' ? 1 + g.wave * 0.4 : stop.tier + (g.cave ? 2 * g.cave.depth : 0);
   const scale = def.boss ? 1 + (stop.kind === 'endless' ? g.wave * 0.04 : 0) : 1 + (tier - 1) * 0.15;
-  const hp = Math.round(def.hp * scale * partyScale(g) * (elite ? 5 : 1));
+  const hp = Math.round(def.hp * scale * partyScale(g) * g.diff.hp * (elite ? 5 : 1));
   const e: Enemy = {
     id: g.nextId++,
     type,
@@ -649,7 +787,7 @@ function spawnWave(g: Game) {
       g.banner = { text: `WAVE ${g.wave}: ${ENEMIES[boss].name.toUpperCase()}`, sub: 'A great spirit comes for the watch.', t: 2.5 };
       return;
     }
-    const n = 3 + Math.floor(g.wave * 1.2) + extra;
+    const n = Math.max(2, 3 + Math.floor(g.wave * 1.2) + extra + g.diff.extra);
     for (let i = 0; i < n; i++) {
       const p = randomFloor(g, 90);
       spawnEnemy(g, pick(stop.pool.slice(0, Math.min(stop.pool.length, 2 + Math.floor(g.wave / 2)))), p.x, p.y);
@@ -657,10 +795,12 @@ function spawnWave(g: Game) {
     g.banner = { text: `WAVE ${g.wave}`, t: 1.4 };
     return;
   }
-  const n = stop.kind === 'survive' ? 3 + stop.tier : 3 + stop.tier + (g.wave - 1) + extra;
+  const n = Math.max(2, (stop.kind === 'survive' ? 3 + stop.tier : 3 + stop.tier + (g.wave - 1) + extra) + g.diff.extra);
+  // caves have their own crawlers in the dark
+  const pool: EnemyType[] = g.cave ? [...stop.pool, 'tiyanak', 'sigbin'] : stop.pool;
   for (let i = 0; i < n; i++) {
     const p = randomFloor(g, 90);
-    spawnEnemy(g, pick(stop.pool), p.x, p.y);
+    spawnEnemy(g, pick(pool), p.x, p.y);
   }
   if (stop.kind === 'elite' && stop.elite && g.wave === 1) {
     const p = randomFloor(g, 110);
@@ -673,8 +813,29 @@ export function addText(g: Game, x: number, y: number, text: string, color: stri
   g.texts.push({ id: g.nextId++, x, y, text, color, t: 0.8 });
 }
 
-function dropPickup(g: Game, kind: PickupKind, x: number, y: number) {
-  g.pickups.push({ id: g.nextId++, kind, x: x + rand(-4, 4), y: y + rand(-4, 4), t: 0 });
+function dropPickup(g: Game, kind: PickupKind, x: number, y: number, weapon?: WeaponId) {
+  g.pickups.push({ id: g.nextId++, kind, x: x + rand(-4, 4), y: y + rand(-4, 4), t: 0, weapon, armed: true });
+}
+
+/** Open a kaban: barya, fireflies, maybe herbs, and a weapon or a whetstone (a great one holds both). */
+function openChest(g: Game, c: Chest) {
+  c.open = true;
+  addFx(g, 'sparkle', c.x, c.y - 6, 0.5);
+  addText(g, c.x, c.y - 14, c.big ? 'MALAKING KABAN!' : 'KABAN!', '#ffe882');
+  sfx(g, 'boon');
+  const coins = (c.big ? 14 : 5) + Math.floor(Math.random() * 4);
+  for (let i = 0; i < coins; i++) dropPickup(g, 'coin', c.x, c.y + 8);
+  for (let i = 0; i < (c.big ? 5 : 2); i++) dropPickup(g, 'energy_orb', c.x, c.y + 8);
+  if (c.big || Math.random() < 0.4) dropPickup(g, 'potion_health', c.x, c.y + 8);
+  const held = g.heroes.map((h) => h.weapon);
+  const loot = (Object.keys(WEAPONS) as WeaponId[]).filter((w) => !held.includes(w));
+  const newWeapon = () => dropPickup(g, 'weapon', c.x + rand(-10, 10), c.y + 14, pick(loot));
+  if (c.big) {
+    newWeapon();
+    dropPickup(g, 'whetstone', c.x - 8, c.y + 14);
+    dropPickup(g, 'whetstone', c.x + 8, c.y + 14);
+  } else if (Math.random() < 0.5) newWeapon();
+  else dropPickup(g, 'whetstone', c.x, c.y + 12);
 }
 
 export function shoot(g: Game, x: number, y: number, angle: number, speed: number, dmg: number, fromHero: boolean, sprite: BulletSprite, r = 2.5, pierce = false, poison?: number) {
@@ -682,8 +843,8 @@ export function shoot(g: Game, x: number, y: number, angle: number, speed: numbe
     id: g.nextId++,
     x,
     y,
-    vx: Math.cos(angle) * speed,
-    vy: Math.sin(angle) * speed,
+    vx: Math.cos(angle) * speed * (fromHero ? 1 : g.diff.shot),
+    vy: Math.sin(angle) * speed * (fromHero ? 1 : g.diff.shot),
     dmg,
     fromHero,
     sprite,
@@ -723,6 +884,16 @@ export function hurtHero(g: Game, h: Hero, dmg: number) {
   g.shake = 0.25;
   addText(g, h.x, h.y - 10, `-${dmg}`, left > 0 ? '#ff5a5a' : '#82eed6');
   sfx(g, 'hurt');
+  if (h.hp <= 0 && h.rise > 0) {
+    // the rooster crows and Lam-ang stands again, as he did in the epic
+    h.rise = 0;
+    h.hp = h.maxHp;
+    h.invuln = 1.5;
+    addText(g, h.x, h.y - 16, 'MULING BUHAY!', '#ffe882');
+    addFx(g, 'heal', h.x, h.y - 4, 0.6);
+    sfx(g, 'heal');
+    return;
+  }
   if (h.hp <= 0) {
     h.hp = 0;
     h.down = true;
@@ -742,9 +913,11 @@ export function damageEnemy(g: Game, e: Enemy, dmg: number, by?: Hero) {
   if (e.hp <= 0 || (e.boss && bossHidden(e.boss)) || e.lb?.mode === 'gone') return;
   const stunned = e.boss?.mode === 'stun' || e.lb?.mode === 'stun';
   const garlic = by?.charm === 'bawang' && (e.type === 'aswang' || e.type === 'manananggal' || e.type === 'tiyanak') ? 1.4 : 1;
-  const d = Math.round(dmg * (by?.mods.dmg ?? 1) * (stunned ? 2 : 1) * garlic * 10) / 10;
+  const edge = by ? (1 + by.weaponLv * WEAPON_LV_BONUS) * (by.rally > 0 ? 1.4 : 1) : 1;
+  const d = Math.round(dmg * (by?.mods.dmg ?? 1) * edge * (stunned ? 2 : 1) * garlic * 10) / 10;
   e.hp -= d;
   e.flash = 0.1;
+  if (by && g.fx.length < 40) addFx(g, 'hit', e.x + rand(-3, 3), e.y + rand(-3, 3), 0.18);
   if (by) {
     by.light = Math.min(LIGHT_MAX, by.light + d * 1.3 * by.charge);
     by.ult = Math.min(ULT_MAX, by.ult + d * 0.25 * by.charge);
@@ -761,12 +934,37 @@ export function damageEnemy(g: Game, e: Enemy, dmg: number, by?: Hero) {
 
 function killEnemy(g: Game, e: Enemy, by?: Hero) {
   g.kills++;
+  addFx(g, 'poof', e.x, e.y, 0.36);
+  gainXp(g, Math.ceil(e.maxHp / (3 * partyScale(g))));
+  if (g.cave && e.elite) {
+    // the cave's guardian falls; its hoard is behind it
+    g.chest = { x: e.x, y: e.y, open: false, big: true };
+    g.banner = { text: 'NATALO ANG BANTAY', sub: 'The cave guardian is down. Open the great kaban.', t: 2.4 };
+  }
   if (by) by.ult = Math.min(ULT_MAX, by.ult + 8 * by.charge);
   const def = ENEMIES[e.type];
   for (let i = 0; i < def.coins * (e.elite ? 5 : 1); i++) dropPickup(g, 'coin', e.x, e.y);
   const orbs = def.boss ? 10 : e.elite ? 5 : 1 + Math.floor(Math.random() * 2);
   for (let i = 0; i < orbs; i++) dropPickup(g, 'energy_orb', e.x, e.y);
   if (Math.random() < 0.06 + Math.max(...g.heroes.map((h) => h.mods.herbs))) dropPickup(g, 'potion_health', e.x, e.y);
+}
+
+/** Antas: the crew shares what it banishes; each level adds health, damage and a little speed. */
+function gainXp(g: Game, amount: number) {
+  for (const h of g.heroes) {
+    if (h.gone || h.lv >= LEVEL_MAX) continue;
+    h.xp += amount;
+    while (h.lv < LEVEL_MAX && h.xp >= xpToNext(h.lv)) {
+      h.xp -= xpToNext(h.lv);
+      h.lv++;
+      h.maxHp += 1;
+      if (!h.down) h.hp = Math.min(h.maxHp, h.hp + 1);
+      h.mods.dmg *= 1.06;
+      h.mods.speed *= 1.015;
+      addText(g, h.x, h.y - 18, `ANTAS ${h.lv}!`, '#ffe882');
+      addFx(g, 'sparkle', h.x, h.y - 8, 0.5);
+    }
+  }
 }
 
 // ---------------------------------------------------------------- blessings
@@ -861,17 +1059,39 @@ export function update(g: Game, inputs: Input[], dt: number) {
 
   // island flow: waves, then the shrine and the boat (or, on the last island, victory)
   const stop = g.route[g.stage];
-  if (stop.kind !== 'port' && !g.boat && g.enemies.length === 0 && !(stop.kind === 'survive' && g.timer > 0)) {
+  if (stop.kind !== 'port' && !g.boat && !g.exit && g.enemies.length === 0 && !(stop.kind === 'survive' && g.timer > 0)) {
     if (stop.kind === 'endless' || g.wave < g.waves) {
       spawnWave(g);
+    } else if (g.cave) {
+      g.exit = { ...DOCK };
+      if (g.cave.depth < CAVE_DEPTH) g.banner = { text: 'MAY DAAN PABABA', sub: 'A way down. Take the steps to go deeper.', t: 2 };
     } else if (g.stage === g.route.length - 1) {
       g.result = 'victory';
       sfx(g, 'victory');
     } else {
       g.boat = { ...DOCK };
       g.shrine = { x: CENTER.x, y: CENTER.y - TILE };
-      g.banner = { text: 'THE ISLAND IS SAFE', sub: 'Visit the dambana, then sail on.', t: 2 };
+      const spot = randomFloor(g, 40, [g.shrine, g.boat]);
+      g.chest = { x: spot.x, y: spot.y, open: false };
+      const cave = g.caveStages.includes(g.stage);
+      if (cave) g.caveDoor = randomFloor(g, 40, [g.shrine, g.boat, g.chest]);
+      g.banner = {
+        text: 'THE ISLAND IS SAFE',
+        sub: cave ? 'Open the kaban, visit the dambana. A cave opens below the island.' : 'Open the kaban, visit the dambana, then sail on.',
+        t: 2.6,
+      };
     }
+  }
+  const touching = (o: { x: number; y: number } | null, r: number) => !!o && standing(g).some((h) => dist(h.x, h.y, o.x, o.y) < r);
+  if (g.chest && !g.chest.open && touching(g.chest, 14)) openChest(g, g.chest);
+  if (g.caveDoor && touching(g.caveDoor, 10) && !g.heroes.some((h) => h.choice)) {
+    enterCave(g);
+    return;
+  }
+  if (g.exit && touching(g.exit, 10)) {
+    if (g.cave && g.cave.depth < CAVE_DEPTH) enterCave(g);
+    else leaveCave(g);
+    return;
   }
   // every hero gets their own blessing at the dambana
   const shrine = g.shrine;
@@ -1018,12 +1238,15 @@ function slash(g: Game, h: Hero, aim: number, reach: number, arc: number, dmg: n
     const d = dist(h.x, cy, e.x, e.y);
     // anything pressed right against the hero is struck whatever the swing's angle
     if (d < reach + radiusOf(e) && (d < radiusOf(e) + 6 || angleDiff(Math.atan2(e.y - cy, e.x - h.x), aim) < arc)) {
-      damageEnemy(g, e, dmg, h);
       const w = WEAPONS[h.weapon];
+      const crit = w.melee && w.crit && Math.random() < w.crit;
+      if (crit) addText(g, e.x, e.y - 16, 'SAPOL!', '#ffba48');
+      damageEnemy(g, e, crit ? dmg * 2 : dmg, h);
       if (w.melee && w.poison) {
         e.poison = w.poison;
         if (e.poisonTick <= 0) e.poisonTick = 0.5;
       }
+      if (w.melee && w.knock && !ENEMIES[e.type].boss && e.hp > 0) push(g, e, h.x, cy, w.knock);
     }
   }
   for (const b of g.bullets) {
@@ -1033,6 +1256,12 @@ function slash(g: Game, h: Hero, aim: number, reach: number, arc: number, dmg: n
   for (const gong of g.gongs) {
     if (dist(h.x, cy, gong.x, gong.y) < reach + 6 && angleDiff(Math.atan2(gong.y - cy, gong.x - h.x), aim) < arc) ringGong(g, gong);
   }
+}
+
+/** Shove a creature directly away from a point, stopping at walls and water. */
+function push(g: Game, e: Enemy, fx: number, fy: number, amount: number) {
+  const d = dist(e.x, e.y, fx, fy) || 1;
+  for (let i = 0; i < 4; i++) moveBody(g, e, ((e.x - fx) / d) * (amount / 4), ((e.y - fy) / d) * (amount / 4), radiusOf(e) - 1);
 }
 
 function updateHero(g: Game, h: Hero, input: Input, dt: number) {
@@ -1050,6 +1279,22 @@ function updateHero(g: Game, h: Hero, input: Input, dt: number) {
   h.spin = Math.max(0, h.spin - dt);
   h.shield = Math.max(0, h.shield - dt);
   h.slow = Math.max(0, h.slow - dt);
+  h.atkAnim = Math.max(0, h.atkAnim - dt);
+  h.rally = Math.max(0, h.rally - dt);
+  h.rise = Math.max(0, h.rise - dt);
+  if (h.shield > 0) {
+    // the raised kalasag turns shots back on the creatures that threw them
+    for (const b of g.bullets) {
+      if (b.fromHero || dist(b.x, b.y, h.x, h.y + 2) > 20) continue;
+      b.fromHero = true;
+      b.owner = h.slot;
+      b.vx *= -1.3;
+      b.vy *= -1.3;
+      b.dmg = 3;
+      b.homing = undefined;
+      b.life = 1.5;
+    }
+  }
   h.sinceHit += dt;
   updatePowers(g, h, dt);
 
@@ -1082,6 +1327,7 @@ function updateHero(g: Game, h: Hero, input: Input, dt: number) {
       h.dash = 0.2;
       h.invuln = Math.max(h.invuln, 0.3);
       h.dodgeCd = 0.9 * m.dodgeCd;
+      addFx(g, 'dust', h.x, h.y + 7, 0.36);
       sfx(g, 'dodge');
     }
   }
@@ -1096,6 +1342,10 @@ function updateHero(g: Game, h: Hero, input: Input, dt: number) {
   }
   h.moving = mag > 0.15 || h.dash > 0;
   if (h.moving) h.walk += dt;
+  if (h.moving && h.dash <= 0 && h.walk - h.dustAt > 0.3) {
+    h.dustAt = h.walk;
+    addFx(g, 'dust', h.x - h.facing * 3, h.y + 8, 0.36);
+  }
 
   const target = nearestTarget(g, h);
   if (target) h.aim = Math.atan2(target.y - h.y, target.x - h.x);
@@ -1128,10 +1378,13 @@ function updateHero(g: Game, h: Hero, input: Input, dt: number) {
         const b = shoot(g, gx, gy, h.aim + fan, w.speed, w.damage, true, w.sprite!, w.radius, w.pierce || m.pierce, w.poison);
         b.owner = h.slot;
         b.splash = w.splash;
+        b.hold = w.hold;
+        if (w.seek) b.homing = 5;
       }
       sfx(g, w.sprite === 'shot_arrow' ? 'bow' : w.sprite === 'shot_spirit' ? 'orb' : w.sprite === 'shot_ball' ? 'burst' : 'dart');
     }
-    h.atkCd = w.rate * m.rate;
+    h.atkCd = w.rate * m.rate * (h.rally > 0 ? 0.7 : 1);
+    h.atkAnim = Math.min(0.2, h.atkCd);
   }
 }
 
@@ -1197,6 +1450,16 @@ function castUlt(g: Game, h: Hero) {
         damageEnemy(g, e, 8, h);
       }
       break;
+    case 'lamang': // the rooster crows: heal, and death will not keep him for a while
+      h.hp = Math.min(h.maxHp, h.hp + 4);
+      h.rise = 10;
+      addFx(g, 'heal', h.x, h.y - 4, 0.6);
+      sfx(g, 'heal');
+      break;
+    case 'urduja': // a storm of blades all around her
+      h.storm = 3;
+      h.invuln = Math.max(h.invuln, 0.5);
+      break;
     case 'alon': { // shells fall on the creatures in sight
       const targets = g.enemies.filter((e) => e.hp > 0 && !(e.boss && bossHidden(e.boss))).slice(0, 10);
       targets.forEach((e, i) => addHazard(g, 'shell', e.x, e.y, 26, 0.25 + i * 0.09, 16, h.slot));
@@ -1236,6 +1499,33 @@ function updatePowers(g: Game, h: Hero, dt: number) {
         b.owner = h.slot;
         b.skill = true;
       }
+    }
+  }
+  if (h.storm > 0) {
+    h.storm -= dt;
+    h.spin = Math.max(h.spin, 0.1);
+    if (h.fxCd <= 0) {
+      h.fxCd = 0.15;
+      slash(g, h, 0, 50 * h.mods.reach, Math.PI + 0.01, 5);
+    }
+  }
+  const dog = h.dog;
+  if (dog) {
+    // the white dog runs down the nearest creature and bites
+    dog.t -= dt;
+    dog.bite -= dt;
+    const prey = nearestCreature(g, dog.x, dog.y, 160);
+    const tx = prey ? prey.x : h.x - h.facing * 10;
+    const ty = prey ? prey.y : h.y + 4;
+    const d = dist(dog.x, dog.y, tx, ty);
+    if (d > 4) moveBody(g, dog, ((tx - dog.x) / d) * 150 * dt, ((ty - dog.y) / d) * 150 * dt, 3);
+    if (prey && d < radiusOf(prey) + 7 && dog.bite <= 0) {
+      dog.bite = 0.35;
+      damageEnemy(g, prey, 4, h);
+    }
+    if (dog.t <= 0) {
+      addFx(g, 'poof', dog.x, dog.y, 0.36);
+      h.dog = null;
     }
   }
   if (h.dagit > 0) {
@@ -1307,6 +1597,19 @@ function castSkill(g: Game, h: Hero) {
       addText(g, h.x, h.y - 14, 'LAMBAT!', '#82eed6');
       break;
     }
+    case 'lamang':
+      h.dog = { x: h.x + h.facing * 8, y: h.y + 4, t: 6, bite: 0 };
+      addText(g, h.x, h.y - 14, 'ASONG PUTI!', '#fff6e4');
+      break;
+    case 'urduja': // the war cry: everyone close fights harder
+      addFx(g, 'rally', h.x, h.y, 0.5);
+      for (const o of standing(g)) {
+        if (dist(o.x, o.y, h.x, h.y) > 90) continue;
+        o.rally = 5;
+        addText(g, o.x, o.y - 14, 'LABAN!', '#ff8a64');
+      }
+      g.shake = 0.15;
+      break;
     case 'alon':
       for (const off of [-0.2, 0, 0.2]) {
         const b = shoot(g, h.x, h.y + 2, h.aim + off, 160, 10, true, 'shot_ball', 3.5);
@@ -1347,9 +1650,22 @@ function flowField(g: Game, h: Hero) {
   return field;
 }
 
-/** Walk straight at the hero when in sight, otherwise down the flow field. */
+/** True when a body of half-width `hw` could walk the straight line between two points. */
+function walkLine(g: Game, ax: number, ay: number, bx: number, by: number, hw: number) {
+  const steps = Math.ceil(dist(ax, ay, bx, by) / 4);
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps;
+    if (!boxFree(g, ax + (bx - ax) * t, ay + (by - ay) * t, hw)) return false;
+  }
+  return true;
+}
+
+/**
+ * Walk straight at the hero when the way is clear for the whole body, otherwise down the flow field.
+ * (A plain line of sight let creatures press forever against water or a pillar corner.)
+ */
 function chaseDir(g: Game, e: Enemy, h: Hero, field: number[], ux: number, uy: number): [number, number] {
-  if (lineOfSight(g, e.x, e.y + 3, h.x, h.y + 3)) return [ux, uy];
+  if (walkLine(g, e.x, e.y, h.x, h.y, radiusOf(e) - 1)) return [ux, uy];
   const W = g.grid[0].length;
   const tx = Math.floor(e.x / TILE);
   const ty = Math.floor((e.y + 3) / TILE);
@@ -1888,10 +2204,25 @@ function burst(g: Game, b: Bullet) {
   b.splash = 0;
 }
 
+function nearestCreature(g: Game, x: number, y: number, range: number) {
+  let best: Enemy | null = null;
+  let bd = range;
+  for (const e of g.enemies) {
+    if (e.spawn > 0 || e.hp <= 0 || (e.boss && bossHidden(e.boss)) || e.lb?.mode === 'gone') continue;
+    const d = dist(x, y, e.x, e.y);
+    if (d < bd) {
+      bd = d;
+      best = e;
+    }
+  }
+  return best;
+}
+
 function updateBullets(g: Game, dt: number) {
   for (const b of g.bullets) {
-    if (b.homing && !b.fromHero) {
-      const h = nearestHero(g, b.x, b.y);
+    const prey = b.homing && b.fromHero ? nearestCreature(g, b.x, b.y, 120) : null;
+    if (b.homing && (!b.fromHero || prey)) {
+      const h = prey ?? nearestHero(g, b.x, b.y);
       const want = Math.atan2(h.y - b.y, h.x - b.x);
       const cur = Math.atan2(b.vy, b.vx);
       let turn = want - cur;
@@ -1922,6 +2253,7 @@ function updateBullets(g: Game, dt: number) {
           }
           damageEnemy(g, e, b.dmg, h);
           if (b.splash) burst(g, b);
+          if (b.hold) e.stun = Math.max(e.stun, ENEMIES[e.type].boss ? b.hold / 3 : b.hold);
           if (b.poison) {
             e.poison = b.poison;
             if (e.poisonTick <= 0) e.poisonTick = 0.5;
@@ -1958,8 +2290,33 @@ function updatePickups(g: Game, dt: number) {
       p.x += ((h.x - p.x) / d) * 120 * dt;
       p.y += ((h.y - p.y) / d) * 120 * dt;
     }
-    if (d < 8) {
-      if (p.kind === 'coin') {
+    if (p.kind === 'weapon') {
+      if (!p.armed && standing(g).every((o) => dist(o.x, o.y, p.x, p.y) > 14)) p.armed = true;
+      if (d < 8 && p.armed && !h.down) {
+        // swap: the old weapon stays on the ground, in case they change their mind
+        const old = h.weapon;
+        h.weapon = p.weapon!;
+        keep.push({ id: g.nextId++, kind: 'weapon', x: p.x, y: p.y, t: 0, weapon: old, armed: false });
+        addText(g, h.x, h.y - 14, WEAPONS[h.weapon].name.toUpperCase(), '#ffba48');
+        addFx(g, 'sparkle', h.x, h.y - 6, 0.5);
+        sfx(g, 'boon');
+        continue;
+      }
+      keep.push(p);
+      continue;
+    }
+    if (d < 8 && !h.down) {
+      if (p.kind === 'whetstone') {
+        if (h.weaponLv < WEAPON_LV_MAX) {
+          h.weaponLv++;
+          addText(g, h.x, h.y - 14, `HASA +${h.weaponLv}`, '#ffe882');
+        } else {
+          g.coins += 10;
+          addText(g, h.x, h.y - 14, '+10 BARYA', '#ffe882');
+        }
+        addFx(g, 'sparkle', h.x, h.y - 6, 0.5);
+        sfx(g, 'coin');
+      } else if (p.kind === 'coin') {
         g.coins++;
         sfx(g, 'coin');
       } else if (p.kind === 'energy_orb') {
@@ -1969,6 +2326,7 @@ function updatePickups(g: Game, dt: number) {
         sfx(g, 'heal');
         h.hp = Math.min(h.maxHp, h.hp + 2);
         addText(g, h.x, h.y - 12, '+2', '#62b24a');
+        addFx(g, 'heal', h.x, h.y - 4, 0.6);
       }
       continue;
     }

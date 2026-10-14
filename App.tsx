@@ -9,6 +9,7 @@ import { Loadout } from './src/game/data';
 import { ENDING, EPILOGUE, INTRO } from './src/game/story';
 import type { Link } from './src/net/link';
 import { setMusicLevel } from './src/audio';
+import { initStore } from './src/iap';
 import { getSave, levelOpen, loadSave, loadoutFor, markSeen, recordRun, RunRewards } from './src/save';
 import CampaignScreen from './src/screens/CampaignScreen';
 import CodexScreen from './src/screens/CodexScreen';
@@ -53,6 +54,8 @@ export default function App() {
       setMuted(getSave().muted);
       setMusicLevel(getSave().music);
       setReady(true);
+      // the store connects after the save loads, so any purchase it settles lands in the save
+      void initStore();
     });
   }, []);
 
@@ -75,7 +78,7 @@ export default function App() {
   };
 
   const finish = (stats: RunStats, loadout: Loadout) => {
-    const rewards = recordRun(stats.run, { victory: stats.victory, coins: stats.coins, time: stats.time, hurts: stats.hurts, players: stats.players, wave: stats.wave });
+    const rewards = recordRun(stats.run, { victory: stats.victory, coins: stats.coins, time: stats.time, hurts: stats.hurts, players: stats.players, wave: stats.wave, difficulty: stats.difficulty });
     // the story's ending plays after the Bakunawa falls: the voyage, or the last campaign island
     const finale = stats.victory && (stats.run.mode === 'voyage' || (stats.run.mode === 'campaign' && stats.run.level === '5-5'));
     const result: Screen = finale ? { name: 'ending', stats, rewards, loadout } : { name: 'result', stats, rewards, loadout };

@@ -1637,6 +1637,13 @@ def portrait(skin, shade, hair, outfit, style, extras=()):
     if "tapis" in extras:
         for y in (28, 30):
             d.line([(5, y), (26, y)], fill=PAL["O"])
+    if "feather" in extras:  # Lam-ang's rooster feather tucked in the putong
+        d.line([(22, 4), (26, 0)], fill=PAL["Y"])
+        d.point([(25, 0), (27, 1)], fill=PAL["R"])
+    if "circlet" in extras:  # Urduja's gold circlet with a red stone
+        d.line([(9, 7), (22, 7)], fill=PAL["A"])
+        d.point((15, 6), fill=PAL["X"])
+        d.point((16, 6), fill=PAL["Y"])
     if "cane" in extras:
         d.line([(27, 18), (27, 31)], fill=PAL["n"])
         d.line([(25, 18), (27, 18)], fill=PAL["n"])
@@ -2748,6 +2755,668 @@ def bg_pier():
 
 MENU_BACKGROUNDS = {"seachart": bg_seachart, "tindahan": bg_tindahan, "pier": bg_pier}
 
+# ---------------------------------------------------------------- legends of the islands: Lam-ang and Urduja
+# Lam-ang: the Ilocano epic hero who spoke at birth; a red putong, an abel-woven vest, a rooster feather.
+HEROES["lamang"] = {
+    "body": [
+        "..........Y.....",
+        ".........YR.....",
+        "....RRRRRRR.....",
+        "...RRWRRWRRR....",
+        "....DFFFFFFD....",
+        "....FEFFFEFf....",
+        "....FFFFFFFf....",
+        ".....FFffFF.....",
+        "......FFFF......",
+        "...BBwBBwBBB....",
+        "..BBwBBwBBwBB...",
+        "..FBBwBBwBBBF...",
+        "...wBBwBBwBB....",
+        "....bbbbbbb.....",
+    ],
+    "legs": ["....FF....FF....", ".....FF..FF....."],
+}
+# Urduja: warrior princess of Tawalisi, a gold circlet, long hair and a red-and-gold baro.
+HEROES["urduja"] = {
+    "body": [
+        "................",
+        ".....DDDDDD.....",
+        "....DDYYYYDD....",
+        "...DDYAYYAYDD...",
+        "...DDFFFFFFDD...",
+        "...DFEFFFEFfD...",
+        "...DFFFFFFFfD...",
+        "...DDFFMMFFDD...",
+        "....D.FFFF.D....",
+        "...RRRYRRYRRR...",
+        "..RRyRRRRRRyRR..",
+        "..FRRRYYYYRRRF..",
+        "...rRRRRRRRRr...",
+        "...rrrrrrrrrr...",
+    ],
+    "legs": ["....FF....FF....", ".....FF..FF....."],
+}
+
+# ---------------------------------------------------------------- guardian animation
+# Every guardian gets a full set of poses built from the same pixel map, so the
+# moves stay on-model: idle breathing, a 4-step walk, a two-beat attack, a tucked
+# dodge roll and a hurt recoil. All frames face right; the game mirrors them.
+def leg_char(name):
+    return next(c for c in HEROES[name]["legs"][0] if c != ".")
+
+
+def body_img(name, legs):
+    h = HEROES[name]
+    return rows_to_img(h["body"] + [legs], outline=False)
+
+
+def offset(img, dx=0, dy=0):
+    out = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    out.alpha_composite(img, (max(dx, 0), max(dy, 0)), (max(-dx, 0), max(-dy, 0)))
+    return out
+
+
+def lift_top(img, y_split, dy):
+    """Move the rows above `y_split` by `dy` (a breath or a step bob), keep the legs planted."""
+    out = img.copy()
+    top = img.crop((0, 0, img.width, y_split))
+    ImageDraw.Draw(out).rectangle([0, 0, img.width, y_split - 1 + max(dy, 0)], fill=(0, 0, 0, 0))
+    out.alpha_composite(top, (0, dy))
+    return out
+
+
+def recolor(img, fn):
+    out = img.copy()
+    px = out.load()
+    for y in range(out.height):
+        for x in range(out.width):
+            p = px[x, y]
+            if p[3]:
+                px[x, y] = fn(p[:3]) + (p[3],)
+    return out
+
+
+def hero_pose(name, pose, f):
+    c = leg_char(name)
+    stand = HEROES[name]["legs"][0]
+    if pose == "idle":
+        img = body_img(name, stand)
+        if f == 1:
+            img = lift_top(img, 9, 1)            # shoulders drop on the out-breath
+    elif pose == "walk":
+        strides = [f"...{c}{c}.....{c}{c}....", HEROES[name]["legs"][1],
+                   f"....{c}{c}.....{c}{c}...", f"......{c}{c}{c}{c}......"]
+        img = body_img(name, strides[f])
+        if f % 2 == 1:                           # body rises on the passing step, legs stretch
+            img = offset(img, 0, -1)
+            ImageDraw.Draw(img).rectangle([0, 14, 15, 14], fill=(0, 0, 0, 0))
+            img.alpha_composite(rows_to_img([""] * 14 + [strides[f]], outline=False))
+    elif pose == "attack":
+        if f == 0:                               # wind up: weight on the back foot
+            img = offset(body_img(name, f"..{c}{c}.....{c}{c}....."), -1, 0)
+        else:                                    # strike: lunge, lead arm thrown out
+            img = offset(body_img(name, f"...{c}{c}......{c}{c}.."), 1, 0)
+            ImageDraw.Draw(img).point([(15, 10), (15, 11)], fill=PAL["F"])
+    elif pose == "roll":
+        ball = body_img(name, stand).resize((12, 12), Image.NEAREST)
+        img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+        img.alpha_composite(ball, (2, 3))
+        img = img.rotate(-90 * f, resample=Image.NEAREST, center=(8, 9))
+    elif pose == "hurt":
+        img = offset(body_img(name, f".{c}{c}......{c}{c}....."), -1, 1)
+        img = recolor(img, lambda p: (min(255, p[0] + 45), int(p[1] * 0.82), int(p[2] * 0.82)))
+    else:
+        raise ValueError(pose)
+    return add_outline(img)
+
+
+HERO_POSES = {"idle": 2, "walk": 4, "attack": 2, "roll": 4, "hurt": 1}
+
+# Lam-ang's white dog, mid-run (two frames)
+ASO = [
+    "", "", "", "", "",
+    "...........ww...",
+    "..........wwEw..",
+    ".w........wwwwk.",
+    "..w.wwwwwwwww...",
+    "...wwwwwwwwww...",
+    "...wwwwwwwwh....",
+    "...ww.h...ww....",
+    "..ww..h....ww...",
+]
+ASO_B = ASO[:11] + ["....wwh..wwh....", "....w.....w....."]
+
+# ---------------------------------------------------------------- weapons found in chests, and the new ones
+WEAPONS.update({
+    # bangkaw: a throwing spear with a leaf-shaped iron head
+    "bangkaw": [
+        "", "", "", "", "", "",
+        "............SS..",
+        "nnNNNNNNNNNySSWS",
+        "............SS..",
+    ],
+    # lingganay: the babaylan's bronze bell; its ring scatters spirits
+    "lingganay": [
+        "", "", "", "",
+        "...........yy...",
+        ".........yyAAy..",
+        "..nnNNNyyAAAAAy.",
+        "..nNNNNyyAAYAAy.",
+        ".........yyAAy..",
+        "...........yy...",
+    ],
+    # baston: rattan sticks of arnis / eskrima (fast melee that knocks foes back)
+    "baston": [
+        "", "", "", "",
+        "............Q...",
+        "..........QQ....",
+        "........QQ......",
+        "......qQ........",
+        "....qQ.....QQ...",
+        "..qQ.....QQ.....",
+        ".......QQ.......",
+        ".....qQ.........",
+        "...qQ...........",
+    ],
+    # buntot pagi: stingray-tail whip; the barbs carry venom (long, narrow melee)
+    "buntot_pagi": [
+        "", "", "", "", "", "",
+        ".nn.............",
+        ".nnshshshshshsh.",
+        "...............s",
+    ],
+    # barang: a bamboo tube of spirit beetles, the sorcery Siquijor is feared for
+    "barang": [
+        "", "", "", "", "",
+        "..........gGg...",
+        ".qQQQQQqnnGgGg..",
+        ".qqqqqqqnnGGGg..",
+        "..........gGg...",
+    ],
+    # barong: the leaf-shaped blade of the Tausug; a clean cut sometimes lands twice as hard
+    "barong": [
+        "", "", "", "",
+        "..........SS....",
+        ".nnyyy..SSSWSS..",
+        ".nnyyySSSWWWSSS.",
+        "........SSSSS...",
+        "..........SS....",
+    ],
+    # talibong: the long, single-edged Visayan blade; its cuts bleed
+    "talibong": [
+        "", "", "", "", "",
+        "...........SSSS.",
+        ".nNyy.SSSSSSWWS.",
+        ".nNyySSSSSSSS...",
+        "....y...........",
+    ],
+    # lambat: a fisher's throwing net, weighted at the edges; it holds what it lands on
+    "lambat": [
+        "", "", "",
+        "........w.w.w...",
+        ".......w.w.w.w..",
+        "......wwwwwwwww.",
+        ".nnNNw.w.w.w.w..",
+        "......wwwwwwwww.",
+        ".......w.w.w.w..",
+        "........s.s.s...",
+    ],
+})
+
+PROJECTILES.update({
+    "shot_spear": ["........", "........", "......S.", "nNNNNySW", "......S."],
+    "shot_chime": ["........", "..AAA...", ".A...A..", ".A.Y.A..", ".A...A..", "..AAA..."],
+    "shot_beetle": ["........", "..g.g...", ".gGGGg..", "gGCGGGg.", ".gGGGg..", "..g.g..."],
+    "shot_net": ["w.w.w...", ".www....", "wwWww...", ".www....", "w.w.w...", ""],
+})
+
+# ---------------------------------------------------------------- effects: dust, sparks, puffs, glints
+def dust_fx(f):
+    """Footstep / roll dust: a puff that grows and thins out (8x8)."""
+    img = Image.new("RGBA", (8, 8), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    r = 1.5 + f * 1.2
+    al = (200, 150, 90)[f]
+    for cx, cy, k in ((3.5, 4.5, 1.0), (2, 5.5, 0.7), (5.5, 5, 0.8)):
+        rr = r * k
+        d.ellipse([cx - rr, cy - rr, cx + rr, cy + rr], fill=(206, 196, 170, al))
+    return img
+
+
+def hit_fx(f):
+    """Impact spark when a blow or shot lands (8x8)."""
+    rows = [
+        ["...Y....", "...W....", ".Y.W.Y..", "..WWW...", "YWWVWWY.", "..WWW...", ".Y.W.Y..", "...W...."],
+        ["Y......Y", ".Y....Y.", "...WW...", "..W..W..", "..W..W..", "...WW...", ".Y....Y.", "Y......Y"],
+    ][f]
+    return rows_to_img(rows, 8, 8, outline=False)
+
+
+def sparkle_fx(f):
+    """Glints for chests, upgrades and pickups (8x8)."""
+    rows = [
+        ["........", "...Y....", "...Y....", ".YYWYY..", "...Y....", "...Y....", "........", "........"],
+        ["Y.....Y.", "........", "...W....", "..WYW...", "...W....", "........", "Y.....Y.", "........"],
+    ][f]
+    return rows_to_img(rows, 8, 8, outline=False)
+
+
+def heal_fx(f):
+    """A rising green cross when health returns (8x8)."""
+    rows = [
+        ["........", "........", "...G....", "..GVG...", "...G....", "........", "........", "........"],
+        ["...G....", "..GVG...", "...G....", "........", "......G.", ".G...GVG", "GVG...G.", ".G......"],
+    ][f]
+    return rows_to_img(rows, 8, 8, outline=False)
+
+
+def poof_fx(f):
+    """Smoke puff when a creature is banished (16x16)."""
+    img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    r = 3 + f * 2
+    al = (230, 170, 90)[f]
+    for a in range(0, 360, 60):
+        cx = 8 + math.cos(math.radians(a + f * 20)) * (2 + f * 2)
+        cy = 8 + math.sin(math.radians(a + f * 20)) * (2 + f * 2)
+        d.ellipse([cx - r / 2, cy - r / 2, cx + r / 2, cy + r / 2], fill=(200, 190, 210, al))
+    if f == 0:
+        d.ellipse([5, 5, 10, 10], fill=PAL["W"] + (255,))
+    return img
+
+
+def ring_fx(color, width=2):
+    """A thin ring, scaled in game: Banog's kalasag and Urduja's rally (32x32)."""
+    img = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.ellipse([1, 1, 30, 30], outline=color + (230,), width=width)
+    d.ellipse([4, 4, 27, 27], outline=color + (90,), width=1)
+    return img
+
+
+# ---------------------------------------------------------------- loot: the kaban and the hasaan
+CHEST = [
+    "", "", "",
+    "...nnnnnnnnnn...",
+    "..nNNNNNNNNNNn..",
+    "..nyyyyyyyyyyn..",
+    "..nNNNNyyNNNNn..",
+    "..nNNNNAYNNNNn..",
+    "..nNNNNyyNNNNn..",
+    "..nyyyyyyyyyyn..",
+    "..nNNNNNNNNNNn..",
+    "..nnnnnnnnnnnn..",
+]
+CHEST_OPEN = [
+    "",
+    "...nnnnnnnnnn...",
+    "..nNNNNNNNNNNn..",
+    "..nyyyyyyyyyyn..",
+    "..nkkkkkkkkkkn..",
+    "..nkYkAkkYkkkn..",
+    "..nyyyyyyyyyyn..",
+    "..nNNNNNNNNNNn..",
+    "..nNNNNNNNNNNn..",
+    "..nyyyyyyyyyyn..",
+    "..nNNNNNNNNNNn..",
+    "..nnnnnnnnnnnn..",
+]
+ITEMS.update({
+    # hasaan: whetstone, sharpens whatever weapon you carry (+1 level)
+    "whetstone": [
+        "", "", "", "",
+        "........Y.......",
+        "...SSSSSSSSs....",
+        "..SSWWSSSSSSs...",
+        "..sSSSSSSSSss...",
+        "...sssssssss....",
+    ],
+})
+
+# ---------------------------------------------------------------- Sulu and Ifugao islands
+ISLANDS.update({
+    # Sulu Sea: white coral sand, reef, houses on stilts over the shallows
+    "sulu":   {"ground": (176, 160, 118), "grass": (120, 150, 96), "sand": (226, 214, 176), "deco": "coral", "big": "stilt"},
+    # Ifugao: the rice terraces of the Cordillera, guarded by carved bulul
+    "ifugao": {"ground": (70, 98, 52), "grass": (130, 160, 70), "sand": (120, 104, 72), "deco": "palay", "big": "bulul"},
+})
+DECO.update({
+    "coral": [
+        "", "", "", "",
+        "....M...M.......",
+        "...MMM.MMM..M...",
+        "....M.M.M..MMM..",
+        "..M..MMMM...M...",
+        ".MMM..MM..M.M...",
+        "..M.MMMMMMMM....",
+        "....MMMMMMM.....",
+        "...wwwwwwwww....",
+    ],
+    "palay": [
+        "", "", "",
+        "...Y.....Y......",
+        "..YQ.Y..YQ..Y...",
+        "...Q.QY..Q.YQ...",
+        "...GgQ..GgQ.Q...",
+        "..GGgG.GGgGGg...",
+        "...GgGGgGgGg....",
+        "....gggggggg....",
+    ],
+})
+BIG.update({
+    "stilt": [
+        "..qqqqqqqqqqqq..",
+        ".qQQQQQQQQQQQQq.",
+        "qQQqQQQqQQQqQQQq",
+        "qQQQQQQQQQQQQQQq",
+        ".qqqqqqqqqqqqqq.",
+        "..nNNNNNNNNNNn..",
+        "..n.n..nn..n.n..",
+        "..n.n..nn..n.n..",
+        "..n.n..nn..n.n..",
+    ],
+    "bulul": [
+        "",
+        "......nnnn......",
+        ".....nNNNNn.....",
+        ".....NENNEN.....",
+        ".....nNNNNn.....",
+        "......nNNn......",
+        ".....NNNNNN.....",
+        "....nN.NN.Nn....",
+        "....nN.NN.Nn....",
+        ".....NNNNNN.....",
+        ".....NN..NN.....",
+        "....sssssssss...",
+    ],
+})
+
+
+def island_theme_fx(img, g, theme):
+    """Per-theme touches drawn over a rendered island: terrace walls, turquoise shallows."""
+    def land(x, y):
+        return 0 <= x < ROOM_W and 0 <= y < ROOM_H and g[y][x] != WATER
+
+    if theme == "ifugao":  # terrace walls: a stone step every third row of land
+        d = ImageDraw.Draw(img)
+        for y in range(0, ROOM_H, 3):
+            for x in range(ROOM_W):
+                if g[y][x] == FLOOR and land(x, y - 1):
+                    d.line([(x * 16, y * 16), (x * 16 + 15, y * 16)], fill=(96, 84, 64, 255))
+                    d.line([(x * 16, y * 16 + 1), (x * 16 + 15, y * 16 + 1)], fill=(60, 52, 40, 255))
+    if theme == "sulu":  # clear turquoise shallows
+        fx = Image.new("RGBA", img.size, (0, 0, 0, 0))
+        fp = fx.load()
+        for y in range(ROOM_H):
+            for x in range(ROOM_W):
+                if g[y][x] == WATER and any(land(x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1)):
+                    for yy in range(16):
+                        for xx in range(16):
+                            fp[x * 16 + xx, y * 16 + yy] = (60, 200, 190, 90)
+        img.alpha_composite(fx)
+    return img
+
+
+# ---------------------------------------------------------------- yungib (caves)
+def make_cave(seed):
+    """An underground chamber: rock walls, stalagmites, a still pool. Entry left, exit right."""
+    rnd = random.Random(seed)
+    g = [[WALL] * ROOM_W for _ in range(ROOM_H)]
+    cx, cy = ROOM_W // 2, ROOM_H // 2 + 1
+    ph = [rnd.random() * 6.28 for _ in range(3)]
+    for y in range(ROOM_H):
+        for x in range(ROOM_W):
+            a = math.atan2(y - cy, x - cx)
+            wob = 0.18 * math.sin(4 * a + ph[0]) + 0.1 * math.sin(7 * a + ph[1])
+            if ((x - cx + 0.5) / 10.4) ** 2 + ((y - cy + 0.5) / 5.6) ** 2 < 1 + wob:
+                g[y][x] = FLOOR
+    for x in range(1, ROOM_W - 1):
+        g[cy][x] = FLOOR
+    for y in (cy - 1, cy + 1):
+        for x in (1, 2, ROOM_W - 3, ROOM_W - 2):
+            g[y][x] = FLOOR
+    for x in range(ROOM_W):
+        g[0][x] = g[ROOM_H - 1][x] = WALL
+    for y in range(ROOM_H):
+        g[y][0] = g[y][ROOM_W - 1] = WALL
+    # an underground pool (shots cross it) and a few stalagmites and rock columns
+    px, py = rnd.randrange(7, ROOM_W - 7), rnd.choice([3, ROOM_H - 4])
+    for dx in range(-2, 2):
+        for dy in (0, 1):
+            if g[py + dy][px + dx] == FLOOR and py + dy != cy:
+                g[py + dy][px + dx] = WATER
+    for _ in range(rnd.randint(5, 8)):
+        x, y = rnd.randrange(4, ROOM_W - 4), rnd.randrange(3, ROOM_H - 2)
+        if g[y][x] == FLOOR and y != cy and not (cx - 1 <= x <= cx + 2 and abs(y - cy) <= 1):
+            g[y][x] = rnd.choice([CRATE, CRATE, PILLAR])
+    seen, stack = {(2, cy)}, [(2, cy)]
+    while stack:
+        x, y = stack.pop()
+        for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if 0 <= nx < ROOM_W and 0 <= ny < ROOM_H and (nx, ny) not in seen and g[ny][nx] == FLOOR:
+                seen.add((nx, ny))
+                stack.append((nx, ny))
+    for y in range(ROOM_H):
+        for x in range(ROOM_W):
+            if g[y][x] == FLOOR and (x, y) not in seen:
+                g[y][x] = WALL
+    return g
+
+
+STALAGMITE = [
+    "", "", "",
+    ".......s........",
+    "......sSs.......",
+    "......sSs.......",
+    ".....sSSSs......",
+    ".....sSWSs...s..",
+    "....sSSSSSs.sSs.",
+    "....sSSSSSs.sSs.",
+    "...sssssssss....",
+]
+CRYSTAL = [
+    "", "",
+    ".......C........",
+    "......CVC.......",
+    "...C..CVC.......",
+    "..CVC.CVC..C....",
+    "..CVC.CVCC.CC...",
+    "..CVCCCVCCCVC...",
+    "...ssssssssss...",
+]
+YUNGIB = [
+    "", "",
+    "....ssssssss....",
+    "...sSSSSSSSSs...",
+    "..sSSkkkkkkSSs..",
+    ".sSSkKKKKKKkSSs.",
+    ".sSkKKKKKKKKkSs.",
+    ".sSkKKKKKKKKkSs.",
+    ".sSkKKKKKKKKkSs.",
+    "sSSkKKKKKKKKkSSs",
+    "sssssssssssssss.",
+]
+HAGDAN = [
+    "", "",
+    "..nnnnnnnnnnnn..",
+    "..nNNNNNNNNNNn..",
+    "..n..........n..",
+    "..nNNNNNNNNNNn..",
+    "..n..........n..",
+    "..nNNNNNNNNNNn..",
+    "..n..........n..",
+    "..nNNNNNNNNNNn..",
+    "..nn........nn..",
+]
+
+
+def tile_cave_floor(seed):
+    rnd = random.Random(seed)
+    img = Image.new("RGBA", (16, 16), (40, 36, 46, 255))
+    for _ in range(14):
+        img.putpixel((rnd.randrange(16), rnd.randrange(16)), rnd.choice([(52, 46, 58), (30, 26, 36)]) + (255,))
+    return img
+
+
+def tile_cave_wall(seed):
+    rnd = random.Random(seed)
+    img = Image.new("RGBA", (16, 16), (18, 14, 22, 255))
+    d = ImageDraw.Draw(img)
+    for _ in range(4):
+        x, y = rnd.randrange(16), rnd.randrange(16)
+        d.line([(x, y), (x + rnd.randrange(2, 6), y + rnd.randrange(-1, 2))], fill=(34, 28, 40))
+    return img
+
+
+def render_cave(g, seed):
+    rnd = random.Random(seed)
+    img = Image.new("RGBA", (ROOM_W * 16, ROOM_H * 16), (0, 0, 0, 255))
+    stal, crys, rock = rows_to_img(STALAGMITE), rows_to_img(CRYSTAL), rows_to_img(BIG["boulder"])
+    for y in range(ROOM_H):
+        for x in range(ROOM_W):
+            pos = (x * 16, y * 16)
+            t = g[y][x]
+            if t == WALL:
+                img.alpha_composite(tile_cave_wall(rnd.randrange(999)), pos)
+                # a lit rock edge where the wall meets the floor below it
+                if y + 1 < ROOM_H and g[y + 1][x] != WALL:
+                    ImageDraw.Draw(img).line([(pos[0], pos[1] + 15), (pos[0] + 15, pos[1] + 15)], fill=(70, 62, 76, 255))
+                continue
+            if t == WATER:
+                img.alpha_composite(tile_water(rnd.randrange(999), deep=True), pos)
+                continue
+            img.alpha_composite(tile_cave_floor(rnd.randrange(999)), pos)
+            if t == FLOOR and rnd.random() < 0.08:
+                img.putpixel((pos[0] + rnd.randrange(3, 12), pos[1] + rnd.randrange(3, 12)), PAL["C"] + (255,))  # glowworm
+            if t == CRATE:
+                img.alpha_composite(stal if rnd.random() < 0.6 else crys, pos)
+            elif t == PILLAR:
+                img.alpha_composite(rock, pos)
+    return img
+
+
+def darkness(size=64):
+    """A soft hole of light, dark at the edges; drawn huge around the heroes in caves."""
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    px = img.load()
+    c = (size - 1) / 2
+    for y in range(size):
+        for x in range(size):
+            r = math.hypot(x - c, y - c) / c
+            a = 0 if r < 0.2 else min(1, (r - 0.2) / 0.34)
+            px[x, y] = (4, 2, 10, int(240 * a))
+    return img
+
+
+# ---------------------------------------------------------------- the tindahan's premium shelf
+# ginto: the gold of the old kingdoms, the premium coin
+GINTO = [
+    "", "", "",
+    "......yyyy......",
+    "....yyAAAAyy....",
+    "...yAAYYYYAAy...",
+    "...yAYWYYYYAy...",
+    "..yAAYYyyYYAAy..",
+    "..yAAYYyyYYAAy..",
+    "...yAYYYYYYAy...",
+    "...yAAYYYYAAy...",
+    "....yyAAAAyy....",
+    "......yyyy......",
+]
+# a stack of ginto for the larger packs
+GINTO_STACK = [
+    "", "",
+    ".....yyyyyy.....",
+    "....yAAYYAAy....",
+    ".....yyyyyy.....",
+    "...yyyyyy.......",
+    "..yAAYYAAy..yyy.",
+    "...yyyyyy..yAYAy",
+    "...yAAYYAy..yyy.",
+    "....yyyyy.yAAYAy",
+    "..yyyyyy...yyyy.",
+    ".yAAYYAAy.yAYAy.",
+    "..yyyyyy...yyy..",
+]
+# a sealed bundle of heroes: the supporter pack
+BALUTAN = [
+    "", "",
+    "......RRRR......",
+    ".....RYRRYR.....",
+    "......RRRR......",
+    "...NNNNyyNNNN...",
+    "..NnnnnyynnnnN..",
+    "..NnMnnyynnMnN..",
+    "..yyyyyyyyyyyy..",
+    "..NnnnnyynnnnN..",
+    "..NnnMnyynMnnN..",
+    "..NnnnnyynnnnN..",
+    "...NNNNNNNNNN...",
+]
+
+
+def app_icon_art():
+    """The app icon: the last moon as a red crescent, the Bakunawa coiled beneath it, a kampilan across."""
+    img = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+    px = img.load()
+    for y in range(32):
+        for x in range(32):
+            in_moon = (x - 15.5) ** 2 + (y - 12.5) ** 2 < 8.5 ** 2
+            in_bite = (x - 20.5) ** 2 + (y - 9.5) ** 2 < 7.5 ** 2
+            if in_moon and not in_bite:
+                px[x, y] = (226, 104, 72, 255) if x + y < 26 else (176, 64, 50, 255)
+    d = ImageDraw.Draw(img)
+    d.arc([3, 6, 29, 30], 10, 175, fill=(54, 164, 160), width=3)      # coil under the moon
+    d.arc([5, 8, 27, 28], 30, 150, fill=(24, 92, 104), width=1)
+    for a in (40, 80, 120, 160):                                          # dorsal fins
+        x = 16 + 14 * math.cos(math.radians(a))
+        y = 18 + 13 * math.sin(math.radians(a))
+        d.point((x, y + 1), fill=PAL["R"])
+    d.ellipse([25, 13, 30, 18], fill=(54, 164, 160))                      # head rising to the moon
+    d.point((27, 14), fill=PAL["X"])
+    d.line([(6, 27), (23, 4)], fill=PAL["S"], width=2)                    # kampilan
+    d.point([(23, 3), (25, 4)], fill=PAL["W"])
+    d.line([(4, 30), (7, 26)], fill=PAL["y"], width=2)
+    add_outline(img)
+    return img
+
+
+def loading_bg():
+    """Loading screen: the Bakunawa coiled around the last moon over a quiet sea."""
+    img = Image.new("RGBA", (320, 180), (0, 0, 0, 255))
+    dither_gradient(img, (8, 8, 22), (34, 20, 44), 0, 140)
+    stars(img, 140, 11, 130)
+    glow_disc(img, 160, 70, 30, (240, 200, 150))
+    moon(img, 160, 70, 22)
+    serpent_arc(img, 160, 70, 34, 0.4, 5.6, 6, (40, 118, 118), (196, 52, 44))
+    sea(img, 136, (30, 22, 44), (10, 8, 22), 13, glint=(220, 200, 160))
+    moon_path(img, 160, 136, (230, 210, 170))
+    balangay_fleet(img, [(40, 150, 1, 0), (250, 154, 1, 1)])
+    return img
+
+
+def animation_sheet():
+    """Every guardian pose in a row."""
+    order = [(p, f) for p, n in HERO_POSES.items() for f in range(n)]
+    cell = 20
+    W = 8 + 44 + len(order) * cell + 8
+    H = 16 + len(HEROES) * (cell + 4) + 6
+    img = Image.new("RGBA", (W, H), (14, 12, 28, 255))
+    d = ImageDraw.Draw(img)
+    x = 52
+    for pose, n in HERO_POSES.items():
+        d.text((x + 1, 2), pose.upper()[:n * 3 + 1], fill=(255, 186, 72))
+        x += n * cell
+    for r, name in enumerate(HEROES):
+        y = 16 + r * (cell + 4)
+        d.text((6, y + 4), name.upper(), fill=(255, 246, 228))
+        for i, (pose, f) in enumerate(order):
+            cx = 52 + i * cell
+            d.rectangle([cx, y, cx + 17, y + 17], fill=(26, 22, 48))
+            img.alpha_composite(hero_pose(name, pose, f), (cx + 1, y + 1))
+    return img
+
+
 # ---------------------------------------------------------------- main
 def main():
     import shutil
@@ -2756,6 +3425,11 @@ def main():
     for name in HEROES:
         for f in range(2):
             save(hero_frame(name, f), f"sprites/heroes/{name}_{f}.png")
+        for pose, n in HERO_POSES.items():
+            for f in range(n):
+                save(hero_pose(name, pose, f), f"sprites/heroes/{name}_{pose}_{f}.png")
+    for f, rows in enumerate((ASO, ASO_B)):
+        save(rows_to_img(rows), f"sprites/heroes/aso_{f}.png")
     for name, frames in ENEMIES.items():
         for f, rows in enumerate(frames):
             save(rows_to_img(rows), f"sprites/enemies/{name}_{f}.png")
@@ -2772,6 +3446,23 @@ def main():
         save(slash_fx(f), f"sprites/fx/slash_{f}.png", 4)
         save(fx_boom(f), f"sprites/fx/boom_{f}.png", 4)
     save(fx_bolt(), "sprites/fx/bolt.png", 4)
+    for f in range(2):
+        save(hit_fx(f), f"sprites/fx/hit_{f}.png")
+        save(sparkle_fx(f), f"sprites/fx/sparkle_{f}.png")
+        save(heal_fx(f), f"sprites/fx/heal_{f}.png")
+    for f in range(3):
+        save(dust_fx(f), f"sprites/fx/dust_{f}.png")
+        save(poof_fx(f), f"sprites/fx/poof_{f}.png")
+    save(ring_fx((236, 200, 120), 3), "sprites/fx/ring_shield.png", 4)
+    save(ring_fx((255, 140, 100)), "sprites/fx/ring_rally.png", 4)
+    save(darkness(), "sprites/fx/darkness.png", 4)
+    save(rows_to_img(YUNGIB), "sprites/deco/yungib.png")
+    save(rows_to_img(HAGDAN), "sprites/deco/hagdan.png")
+    save(rows_to_img(CHEST), "sprites/deco/chest_0.png")
+    save(rows_to_img(CHEST_OPEN), "sprites/deco/chest_1.png")
+    save(rows_to_img(GINTO), "ui/ginto.png")
+    save(rows_to_img(GINTO_STACK), "ui/ginto_stack.png")
+    save(rows_to_img(BALUTAN), "ui/balutan.png")
     for name, (fn, frames) in BOSS_ART.items():
         for f in range(frames):
             save(fn(f), f"sprites/enemies/{name}_{f}.png")
@@ -2808,11 +3499,13 @@ def main():
     save(select_bg(), "screens/select_bg.png", SCREEN_SCALE)
     save(defeat_bg(), "screens/gameover_bg.png", SCREEN_SCALE)
     save(dawn_bg(), "screens/victory_bg.png", SCREEN_SCALE)
+    save(loading_bg(), "screens/loading_bg.png", SCREEN_SCALE)
     save(text_img("MAHARLIKA", 4, (255, 232, 130), (210, 110, 40), depth=3), "screens/logo.png", 4)
     save(baybayin_img("ᜋᜑᜇ᜔ᜎᜒᜃ", 12, (240, 210, 130)), "screens/logo_baybayin.png", 4)
     save(text_img("NILAMON", 3, (255, 130, 110), (150, 24, 34)), "screens/gameover_text.png", 4)
     save(text_img("MALAYA!", 3, (255, 248, 200), (240, 150, 50)), "screens/victory_text.png", 4)
     save(brand_sheet(), "brand/brand_sheet.png", 4)
+    save(animation_sheet(), "brand/animation_sheet.png", 4)
     save(portrait(PAL["F"], PAL["f"], PAL["D"], PAL["Q"], "short", ("putong", "vest")), "portraits/kidlat.png")
     save(portrait(PAL["F"], PAL["f"], PAL["D"], PAL["G"], "short", ("salakot", "leaf", "blush")), "portraits/liksi.png")
     save(portrait(PAL["F"], PAL["f"], PAL["D"], PAL["T"], "long", ("flower", "beads")), "portraits/mayumi.png")
@@ -2823,6 +3516,8 @@ def main():
     save(portrait(PAL["F"], PAL["f"], PAL["D"], PAL["w"], "short", ("earrings",)), "portraits/alon.png")
     save(portrait(PAL["F"], PAL["f"], PAL["D"], PAL["M"], "bun", ("earrings", "beads")), "portraits/dalisay.png")
     save(portrait(PAL["F"], PAL["f"], PAL["D"], PAL["Q"], "short", ("leaf",)), "portraits/hiraya.png")
+    save(portrait(PAL["F"], PAL["f"], PAL["D"], PAL["B"], "short", ("putong", "feather", "vest")), "portraits/lamang.png")
+    save(portrait(PAL["F"], PAL["f"], PAL["D"], PAL["R"], "long", ("circlet", "earrings")), "portraits/urduja.png")
     for name, fn in CHAPTER_PANELS.items():
         save(fn(), f"story/{name}.png", SCREEN_SCALE)
     for name, rows in CHARMS.items():
@@ -2843,6 +3538,13 @@ def main():
     for i in range(1, 5):
         for v, sfx in enumerate("ab"):
             plan.append((f"pulo{i}_{sfx}", "combat", f"pulo{i}", 200 + i * 10 + v))
+    for i, theme in enumerate(("sulu", "ifugao")):
+        for v, sfx in enumerate("ab"):
+            plan.append((f"{theme}_{sfx}", "combat", theme, 400 + i * 10 + v))
+    for i, sfx in enumerate("abc"):
+        g = make_cave(700 + i)
+        layouts[f"yungib_{sfx}"] = {"kind": "cave", "grid": g}
+        save(render_cave(g, 700 + i), f"rooms/yungib_{sfx}.png", ROOM_SCALE)
     plan.append(("shore", "shore", "shore", 300))
     # the campaign: five chapters of four islands and a boss ground (chapter five fights on the shore)
     for ch, theme in enumerate(("pulo1", "pulo2", "pulo3", "pulo4", "shore"), start=1):
@@ -2853,29 +3555,32 @@ def main():
     for name, kind, theme, seed in plan:
         g = make_island(seed, kind)
         layouts[name] = {"kind": kind, "grid": g}
-        save(render_island(g, seed, theme), f"rooms/{name}.png", ROOM_SCALE)
+        save(island_theme_fx(render_island(g, seed, theme), g, theme), f"rooms/{name}.png", ROOM_SCALE)
     with open(os.path.join(ROOT, "src", "game", "rooms.json"), "w") as fh:
         json.dump({"tile": 16, "width": ROOM_W, "height": ROOM_H, "rooms": layouts}, fh)
 
-    icon = app_icon()
+    art = app_icon_art()
+    icon = Image.new("RGBA", (32, 32), (24, 14, 34, 255))
+    stars(icon, 8, 5, 32)
+    ImageDraw.Draw(icon).rectangle([0, 0, 31, 31], outline=PAL["y"])
+    icon.alpha_composite(art)
     up(icon, 32).save(os.path.join(ASSETS, "icon.png"))
-    fg = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
-    fg.alpha_composite(hero_frame("kidlat", 0), (8, 8))
-    up(fg, 32).save(os.path.join(ASSETS, "android-icon-foreground.png"))
-    bgi = Image.new("RGBA", (32, 32), (30, 16, 34, 255))
-    stars(bgi, 10, 7, 32)
-    ImageDraw.Draw(bgi).ellipse([22, 3, 28, 9], fill=(214, 120, 96))
-    up(bgi, 32).save(os.path.join(ASSETS, "android-icon-background.png"))
-    mono = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
-    kp = hero_frame("kidlat", 0).load()
-    for y in range(16):
-        for x in range(16):
-            if kp[x, y][3]:
+    fg = Image.new("RGBA", (48, 48), (0, 0, 0, 0))
+    fg.alpha_composite(art, (8, 8))
+    up(fg, 21).save(os.path.join(ASSETS, "android-icon-foreground.png"))
+    bgi = Image.new("RGBA", (48, 48), (24, 14, 34, 255))
+    stars(bgi, 16, 7, 48)
+    up(bgi, 21).save(os.path.join(ASSETS, "android-icon-background.png"))
+    mono = Image.new("RGBA", (48, 48), (0, 0, 0, 0))
+    ap = art.load()
+    for y in range(32):
+        for x in range(32):
+            if ap[x, y][3]:
                 mono.putpixel((x + 8, y + 8), (255, 255, 255, 255))
-    up(mono, 32).save(os.path.join(ASSETS, "android-icon-monochrome.png"))
+    up(mono, 21).save(os.path.join(ASSETS, "android-icon-monochrome.png"))
     up(icon, 8).save(os.path.join(ASSETS, "favicon.png"))
     splash = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
-    splash.alpha_composite(up(hero_frame("kidlat", 0), 2), (16, 12))
+    splash.alpha_composite(up(art, 2), (0, 0))
     up(splash, 16).save(os.path.join(ASSETS, "splash-icon.png"))
 
     contact_sheet()

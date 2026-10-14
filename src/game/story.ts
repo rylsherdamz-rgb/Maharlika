@@ -85,6 +85,10 @@ export const EPILOGUE: Record<HeroId, string> = {
     'Dalisay played the agung on the shore of Albay until her arms ached, and the whole coast kept time with her. In Maguindanao they still ask her to play that night again.',
   hiraya:
     'Hiraya sailed for Ma-i with a hold full of stories instead of cargo. She sold every one of them twice.',
+  lamang:
+    'Lam-ang went home to Nalbuan and told the tale at his own feast. The rooster said he left out the best parts.',
+  urduja:
+    'Urduja returned to Tawalisi and was asked again to marry. She offered single combat again. Still nobody won.',
 };
 
 export interface Bio {
@@ -244,6 +248,44 @@ export const GUARDIAN_BIOS: Record<HeroId, Bio> = {
       'Her name means a hope or a dream given shape. She will tell you that it was her mother\'s hope that she would stay home.',
     ],
     quote: 'Everything has a price. Even serpents.',
+  },
+  lamang: {
+    id: 'lamang',
+    name: 'Lam-ang',
+    epithet: 'Hero of the Ilocano epic',
+    sprite: 'heroes_lamang_0',
+    portrait: 'portraits_lamang',
+    facts: [
+      ['From', 'Biag ni Lam-ang (Ilocano epic)'],
+      ['Home', 'Nalbuan, La Union'],
+      ['Weapon', 'Talibong (long Visayan blade)'],
+      ['Companions', 'A white dog and a rooster'],
+    ],
+    story: [
+      'The Biag ni Lam-ang ("The Life of Lam-ang") is the epic of the Ilocano people, first written down in the 1600s. Lam-ang spoke on the day he was born, chose his own name, and as a boy went alone to the mountains to avenge his father.',
+      'Swallowed by the giant fish Berkakan, his bones were gathered from the sea, and his rooster crowed and his dog barked until he rose again. He is still the most stubborn hero in the islands.',
+    ],
+    quote: 'I have died once already. It did not take.',
+    source: 'Ilocano epic',
+  },
+  urduja: {
+    id: 'urduja',
+    name: 'Urduja',
+    epithet: 'Warrior princess of Tawalisi',
+    sprite: 'heroes_urduja_0',
+    portrait: 'portraits_urduja',
+    facts: [
+      ['From', 'The travels of Ibn Battuta (1300s)'],
+      ['Home', 'Tawalisi (Pangasinan, by tradition)'],
+      ['Weapon', 'Barong (Tausug leaf-blade)'],
+      ['Joins', 'At the tindahan, for ginto'],
+    ],
+    story: [
+      'The traveler Ibn Battuta wrote of a princess of Tawalisi who led women warriors into battle and would marry only the man who beat her in single combat. Pangasinan has long claimed her as its own.',
+      'Historians argue over whether Tawalisi was ever in the islands at all. Urduja does not care for the argument; she cares for the moon.',
+    ],
+    quote: 'Line up. I will take you one at a time, or all together.',
+    source: 'Pangasinan tradition',
   },
 };
 
@@ -509,6 +551,30 @@ export const PLACE_BIOS: Bio[] = [
     facts: [['Spirit', 'Bakunawa'], ['Volcano', 'Mayon']],
     story: ['The shore beneath Mayon, the near-perfect cone. Bicol is the home of Haliya\'s story, so it is here that the serpent comes for the last moon.'],
   },
+  {
+    id: 'place_sulu',
+    name: 'The Sulu Sea',
+    epithet: 'Pearls, reefs and stilt villages',
+    sprite: 'tiles_stilt',
+    facts: [['Where', 'Between Mindanao, Palawan and Borneo'], ['Known for', 'Pearls, trade, the lantaka']],
+    story: ['For centuries the Sulu Sea was a crossroads of trade between the islands, Borneo and China, and its pearls were famous. Many coastal families still live in houses on stilts over the shallows. On the voyage it sometimes takes the place of Siquijor.'],
+  },
+  {
+    id: 'place_ifugao',
+    name: 'Ifugao Rice Terraces',
+    epithet: 'Stairways to the sky',
+    sprite: 'tiles_bulul',
+    facts: [['Where', 'Cordillera, northern Luzon'], ['Guardian', 'The bulul']],
+    story: ['The Ifugao carved terraced rice fields into the mountains of the Cordillera, fed by forest water through channels and walls built by hand. They are a UNESCO World Heritage Site. The bulul, carved wooden figures, guard the harvest.'],
+  },
+  {
+    id: 'place_yungib',
+    name: 'Yungib',
+    epithet: 'The caves under the islands',
+    sprite: 'deco_yungib',
+    facts: [['Depth', 'Three chambers'], ['Guardian', 'A giant bungisngis'], ['Prize', 'The great kaban']],
+    story: ['On some voyages a cave opens on a cleared island. Its chambers are dark except around the heroes. At the bottom waits a bungisngis grown huge in the dark, and behind it a great kaban (chest) with a weapon and two hasaan (whetstones). Each whetstone sharpens the weapon you carry by a level, up to five.'],
+  },
 ];
 
 /** Where each weapon comes from, for the Alamat. */
@@ -526,6 +592,14 @@ export const WEAPON_LORE: Record<WeaponId, string> = {
   bagakay: 'Sharpened bamboo darts thrown by hand, described as a Visayan weapon in old accounts.',
   panabas: 'A heavy chopping sword with a broad, forward-curved blade, from Mindanao.',
   balaraw: 'A short double-edged dagger of the Tagalog and Visayan islands.',
+  bangkaw: 'A throwing spear with a leaf-shaped iron head, carried by Visayan warriors.',
+  lingganay: 'A bronze bell. Babaylan rang bells in rituals; their sound was said to call spirits and to drive them off.',
+  baston: 'The rattan sticks of arnis (eskrima, kali), the Filipino martial art and national sport.',
+  buntot_pagi: 'A whip made from a stingray\'s tail, its barbs left on. Kept against spirits, and feared by everything else.',
+  barang: 'The barang is sorcery worked with beetles kept in a bamboo tube, the craft Siquijor is whispered about.',
+  barong: 'The leaf-shaped blade of the Tausug of Sulu, short and heavy, made for one decisive cut.',
+  talibong: 'A long, single-edged Visayan blade with a slight curve, both a tool and a weapon.',
+  lambat: 'The fisher\'s throwing net, weighted with stones or lead along its edge.',
 };
 
 export const DEITY_SOURCE = 'Tagalog mythology';
@@ -535,7 +609,17 @@ export interface StageInfo {
   baybayin: string;
   line: string;
   pool: EnemyType[];
+  /** The island art; the default is `pulo<n>` for the n-th leg. */
+  theme?: 'sulu' | 'ifugao';
 }
+
+/** Islands that can take a leg's place on a voyage: Sulu for Siquijor, Ifugao for Banahaw. */
+export const STAGE_ALTS: Record<number, StageInfo> = {
+  1: { title: 'SULU SEA', baybayin: 'ᜐᜓᜎᜓ', line: 'Stilt houses over the reef. Fires drift on the water, and nobody is fishing.', pool: ['santelmo', 'santelmo', 'manananggal', 'sigbin', 'duwende'], theme: 'sulu' },
+  2: { title: 'IFUGAO TERRACES', baybayin: 'ᜁᜉᜓᜄᜏ᜔', line: 'The bulul guard the rice. Tonight something walks the terrace walls.', pool: ['tikbalang', 'tiyanak', 'duwende', 'duwende', 'sigbin'], theme: 'ifugao' },
+};
+
+export const CAVE = { title: 'YUNGIB', baybayin: 'ᜌᜓᜅᜒᜊ᜔', line: 'A cave under the island. Something laughs in the dark below.' };
 
 export const STAGES: StageInfo[] = [
   { title: 'PUNSO FIELDS', baybayin: 'ᜉᜓᜈ᜔ᜐᜓ', line: 'Tabi-tabi po. The duwende do not want to be stepped on tonight.', pool: ['duwende', 'duwende', 'duwende', 'manananggal'] },

@@ -21,6 +21,9 @@ export interface RunStats {
   hurts: number;
   players: number;
   wave: number;
+  level: number; // antas reached
+  caves: number; // caves cleared
+  difficulty: 0 | 1 | 2;
 }
 
 function fmtTime(s: number) {
@@ -50,7 +53,9 @@ export default function ResultScreen({
     ['ui_skull', 'BANISHED', `${stats.kills}`],
     ['items_coin', 'BARYA', `+${rewards.coins}`],
     ['ui_gem', 'TIME', fmtTime(stats.time)],
+    ['ui_star', 'ANTAS', `${stats.level}${stats.caves ? `  ·  ${stats.caves} YUNGIB` : ''}`],
   ];
+  if (rewards.ginto > 0) rows.push(['ui_ginto', 'GINTO', `+${rewards.ginto}`]);
   return (
     <View style={styles.root}>
       <CoverImage name={stats.victory ? 'screen_victory_bg' : 'screen_gameover_bg'} />
@@ -87,6 +92,11 @@ export default function ResultScreen({
                 </PixelText>
               )}
             </View>
+          )}
+          {rewards.mahirap && (
+            <PixelText size={8} color={COLORS.gold} style={{ marginTop: 4 }}>
+              MAHIRAP (HARD) IS OPEN
+            </PixelText>
           )}
           {rewards.best && (
             <PixelText size={8} color={COLORS.gold} style={{ marginTop: 4 }}>

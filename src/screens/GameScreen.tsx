@@ -17,6 +17,7 @@ import {
   Hero,
   Input,
   isWater,
+  LEVEL_MAX,
   Mark,
   newGame,
   playerLeft,
@@ -25,9 +26,11 @@ import {
   ROOM_W,
   SoundId,
   stageLabel,
+  standing,
   update,
+  xpToNext,
 } from '../game/engine';
-import { setMutedSave } from '../save';
+import { getSave, setMutedSave } from '../save';
 import type { Link } from '../net/link';
 import { TICK_MS } from '../net/protocol';
 import { blendGame, decodeGame, encodeGame } from '../net/snapshot';
@@ -40,6 +43,19 @@ const SEA = '#0c2c3e';
 /** Trail positions (newest first) where the Bakunawa's coils break the water; the last is its tail. */
 const BOSS_COILS = [7, 13, 19, 25, 31];
 const dist = (ax: number, ay: number, bx: number, by: number) => Math.hypot(ax - bx, ay - by);
+const DODGE_TIME = 0.2;
+
+/** Which pose a hero is in this frame: roll, hurt, attack, walk or idle. */
+function heroPose(h: Hero, time: number) {
+  if (h.down) return 'hurt_0';
+  if (h.dash > 0) return `roll_${Math.min(3, Math.max(0, Math.floor(((DODGE_TIME - h.dash) / DODGE_TIME) * 4)))}`;
+  if (h.sinceHit < 0.25) return 'hurt_0';
+  if (h.atkAnim > 0) return h.atkAnim > 0.08 ? 'attack_1' : 'attack_0';
+  if (h.moving) return `walk_${Math.floor(h.walk * 10) % 4}`;
+  return `idle_${Math.floor(time * 2) % 2}`;
+}
+/** Frames in each effect's sprite strip. */
+const FX_FRAMES = { dust: 3, hit: 2, poof: 3, sparkle: 2, heal: 2 } as const;
 
 /** A row of diamond beads: filled up to `value`, empty up to `max`. */
 function Pips({ value, max, full, empty }: { value: number; max: number; full: ImgKey; empty: ImgKey }) {
@@ -85,7 +101,7 @@ export default function GameScreen({
 }) {
   const { width: W, height: H } = useWindowDimensions();
   const gameRef = useRef<Game>(null as unknown as Game);
-  if (!gameRef.current) gameRef.current = newGame(loadouts, run);
+  if (!gameRef.current) gameRef.current = newGame(loadouts, run, getSave().hirap);
   const coop = !!link;
   const [lost, setLost] = useState<string | null>(null);
   // a joiner keeps the previous snapshot to blend toward the newest one
@@ -201,6 +217,9 @@ export default function GameScreen({
               hurts: g.hurts,
               players: g.heroes.length,
               wave: g.wave,
+              level: me.lv,
+              caves: g.caves,
+              difficulty: g.diff.id,
             }),
           g.result === 'victory' ? 1200 : 900,
         );
@@ -365,12 +384,12 @@ export default function GameScreen({
     if (p.gone) continue;
     const k = `h${p.slot}`;
     const weapon = WEAPONS[p.weapon];
-    const frame = p.moving ? Math.floor(p.walk * 8) % 2 : 0;
+    const pose = heroPose(p, g.time);
     const blink = p.invuln > 0 && p.dash <= 0 && Math.floor(g.time * 20) % 2 === 0;
     const nodes: React.ReactNode[] = [shadow(p.x, p.y + 8, 10, `${k}s`)];
     if (p.down) {
       // fallen: lying on the sand, a ring fills while a teammate helps them up
-      nodes.push(sprite(`heroes_${p.def.id}_0`, p.x, p.y + 4, 16, { transform: [{ rotate: '90deg' }], opacity: 0.6 }, `${k}b`));
+      nodes.push(sprite(`heroes_${p.def.id}_hurt_0`, p.x, p.y + 4, 16, { transform: [{ rotate: '90deg' }], opacity: 0.6 }, `${k}b`));
       nodes.push(
         <View key={`${k}r`} style={{ position: 'absolute', left: (p.x - 9) * s, top: (p.y - 14) * s, width: 18 * s, height: 3 * s, backgroundColor: 'rgba(8,18,24,0.8)' }}>
           <View style={{ width: `${(p.revive / REVIVE_TIME) * 100}%`, height: '100%', backgroundColor: COLORS.gold }} />
@@ -390,8 +409,10 @@ export default function GameScreen({
         nodes.push(sprite('projectiles_shot_spirit', p.x + Math.cos(a) * 14, p.y + Math.sin(a) * 14, 10, undefined, `${k}sp`));
       }
       if (p.slow > 0) nodes.push(sprite('projectiles_shot_star', p.x, p.y - 14 + Math.sin(g.time * 8), 7, undefined, `${k}ch`));
+      if (p.rally > 0) nodes.push(sprite('fx_ring_rally', p.x, p.y + 3, 22 + Math.sin(g.time * 10) * 2, { opacity: Math.min(1, p.rally) * 0.8 }, `${k}ra`));
+      if (p.rise > 0) nodes.push(sprite(`fx_sparkle_${Math.floor(g.time * 6) % 2}`, p.x, p.y - 15, 8, undefined, `${k}ri`));
       nodes.push(
-        sprite(`heroes_${p.def.id}_${frame}`, p.x, p.y, 16, { transform: [{ scaleX: p.facing }], opacity: blink ? 0.35 : p.dash > 0 || p.dagit > 0 ? 0.55 : 1, tintColor: p.slow > 0 && Math.floor(g.time * 6) % 2 === 0 ? '#ff8ad8' : undefined }, `${k}b`),
+        sprite(`heroes_${p.def.id}_${pose}`, p.x, p.y, 16, { transform: [{ scaleX: p.facing }], opacity: blink ? 0.35 : p.dash > 0 || p.dagit > 0 ? 0.55 : 1, tintColor: p.slow > 0 && Math.floor(g.time * 6) % 2 === 0 ? '#ff8ad8' : undefined }, `${k}b`),
         sprite(`weapons_${weapon.id}`, p.x + Math.cos(p.aim) * reach, p.y + 3 + Math.sin(p.aim) * reach, 14, { transform: [{ rotate: `${deg}deg` }, { scaleY: p.facing }] }, `${k}w`),
       );
       if (p.swing > 0 && weapon.id === 'agung') {
@@ -418,6 +439,46 @@ export default function GameScreen({
       );
     }
     layers.push({ y: p.y, node: nodes });
+    if (p.dog) {
+      // Lam-ang's white dog
+      const dg = p.dog;
+      layers.push({
+        y: dg.y,
+        node: [shadow(dg.x, dg.y + 5, 8, `${k}ds`), sprite(`heroes_aso_${Math.floor(g.time * 10) % 2}`, dg.x, dg.y, 12, { opacity: Math.min(1, dg.t * 2) }, `${k}dog`)],
+      });
+    }
+  }
+
+  // the way down into a cave, and the steps on inside it
+  for (const [spot, key, label] of [
+    [g.caveDoor, 'deco_yungib', 'YUNGIB'],
+    [g.exit, 'deco_hagdan', g.cave && g.cave.depth >= 3 ? 'PALABAS' : 'PABABA'],
+  ] as const) {
+    if (!spot) continue;
+    const glow = 0.25 + 0.2 * Math.sin(g.time * 3);
+    layers.push({
+      y: spot.y - 8,
+      node: [
+        <View key={`${key}g`} style={{ position: 'absolute', left: (spot.x - 12) * s, top: (spot.y - 4) * s, width: 24 * s, height: 14 * s, borderRadius: 12 * s, backgroundColor: `rgba(130,238,214,${glow})` }} />,
+        sprite(key, spot.x, spot.y, 18, undefined, key),
+        <PixelText key={`${key}t`} size={Math.max(6, 2.6 * s)} color={COLORS.light} style={{ position: 'absolute', left: spot.x * s - 50, width: 100, textAlign: 'center', top: (spot.y - 17) * s }}>
+          {label}
+        </PixelText>,
+      ],
+    });
+  }
+
+  if (g.chest) {
+    const c = g.chest;
+    const glow = c.open ? 0 : 0.3 + 0.2 * Math.sin(g.time * 4);
+    layers.push({
+      y: c.y,
+      node: [
+        <View key="chestGlow" style={{ position: 'absolute', left: (c.x - 12) * s, top: (c.y - 2) * s, width: 24 * s, height: 12 * s, borderRadius: 12 * s, backgroundColor: `rgba(255,232,130,${glow})` }} />,
+        shadow(c.x, c.y + 7, 12, 'chestS'),
+        sprite(`deco_chest_${c.open ? 1 : 0}`, c.x, c.y, c.big ? 22 : 16, undefined, 'chest'),
+      ],
+    });
   }
 
   /** The Bakunawa: coils and tail along its wake in the sea, then the head, its reach when it bites, and its daze. */
@@ -497,7 +558,7 @@ export default function GameScreen({
     const def = ENEMIES[e.type];
     const spawning = e.spawn > 0;
     const tint = e.flash > 0 ? '#ffffff' : e.stun > 0 ? '#ffe882' : e.poison > 0 && Math.floor(g.time * 6) % 2 === 0 ? '#9be36d' : undefined;
-    const size = def.size * (e.elite ? 1.5 : 1);
+    const size = def.size * (e.elite ? (g.cave ? 2 : 1.5) : 1);
     const nodes: React.ReactNode[] = [shadow(e.x, e.y + size / 2, size * 0.6, `es${e.id}`)];
     if (e.elite) {
       nodes.push(
@@ -557,9 +618,44 @@ export default function GameScreen({
 
   for (const p of g.pickups) {
     const bob = Math.sin(p.t * 4 + p.id) * 1.5;
+    if (p.kind === 'weapon') {
+      // a weapon lying on the ground, glinting; one just put down is dimmer until walked away from
+      layers.push({
+        y: p.y - 4,
+        node: [
+          <View key={`pg${p.id}`} style={{ position: 'absolute', left: (p.x - 9) * s, top: (p.y + 2) * s, width: 18 * s, height: 6 * s, borderRadius: 4 * s, backgroundColor: `rgba(255,186,72,${p.armed ? 0.35 + 0.2 * Math.sin(g.time * 5) : 0.12})` }} />,
+          sprite(`weapons_${p.weapon}`, p.x, p.y + bob, 15, { transform: [{ rotate: '-30deg' }] }, `p${p.id}`),
+        ],
+      });
+      continue;
+    }
     layers.push({ y: p.y - 4, node: [sprite(`items_${p.kind}`, p.x, p.y + bob, 16, undefined, `p${p.id}`)] });
   }
   layers.sort((a, b) => a.y - b.y);
+
+  // caves are dark: a pool of light around the crew, black beyond it
+  let darkness: React.ReactNode = null;
+  if (g.cave) {
+    const lit = standing(g).length ? standing(g) : g.heroes;
+    const cx = lit.reduce((a, o) => a + o.x, 0) / lit.length;
+    const cy = lit.reduce((a, o) => a + o.y, 0) / lit.length;
+    const spread = Math.max(...lit.map((o) => Math.hypot(o.x - cx, o.y - cy)));
+    // the clear middle of the light pool is a fifth of its size; keep every hero inside it
+    const half = Math.max(200, (spread + 30) / 0.2);
+    const l = (cx - half) * s;
+    const t = (cy - half) * s;
+    const size = half * 2 * s;
+    const black = 'rgba(4,2,10,0.94)';
+    darkness = (
+      <>
+        <Image source={IMG.fx_darkness} fadeDuration={0} resizeMode="stretch" style={{ position: 'absolute', left: l, top: t, width: size, height: size }} />
+        <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: Math.max(0, t), backgroundColor: black }} />
+        <View style={{ position: 'absolute', left: 0, right: 0, top: t + size, bottom: 0, backgroundColor: black }} />
+        <View style={{ position: 'absolute', left: 0, width: Math.max(0, l), top: t, height: size, backgroundColor: black }} />
+        <View style={{ position: 'absolute', left: l + size, right: 0, top: t, height: size, backgroundColor: black }} />
+      </>
+    );
+  }
 
   const stop = currentStop(g);
   // any great spirit on the field gets the bar: its title, its phase, and its notches
@@ -584,8 +680,10 @@ export default function GameScreen({
         {g.marks.map((m) => markView(m))}
         {g.boat && img(`deco_balangay_${Math.floor(g.time * 2) % 2}`, g.boat.x + 14, g.boat.y - 2, 32, 20, undefined, 'boat')}
         {layers.map((l) => l.node)}
+        {/* shots and numbers stay readable above the cave darkness */}
+        {darkness}
         {g.bullets.map((b) => {
-          const rot = b.sprite === 'shot_arrow' || b.sprite === 'shot_dart';
+          const rot = b.sprite === 'shot_arrow' || b.sprite === 'shot_dart' || b.sprite === 'shot_spear' || b.sprite === 'shot_beetle';
           const deg = (Math.atan2(b.vy, b.vx) * 180) / Math.PI;
           return sprite(`projectiles_${b.sprite}`, b.x, b.y, b.r > 3 ? 10 : rot ? 9 : 7, rot ? { transform: [{ rotate: `${deg}deg` }] } : undefined, `b${b.id}`);
         })}
@@ -600,7 +698,14 @@ export default function GameScreen({
               <View key={`fx${f.id}`} style={{ position: 'absolute', left: (f.x - r) * s, top: (f.y - r * 0.7) * s, width: r * 2 * s, height: r * 1.4 * s, borderRadius: r * s, borderWidth: 2 * s, borderColor: `rgba(255,232,130,${1 - k})` }} />
             );
           }
-          return sprite('projectiles_shot_star', f.x, f.y - k * 10, 10, { opacity: 1 - k }, `fx${f.id}`);
+          if (f.kind === 'rally') {
+            const r = 12 + k * 80;
+            return img('fx_ring_rally', f.x, f.y, r * 2, r * 1.4, { opacity: 1 - k }, `fx${f.id}`);
+          }
+          if (f.kind === 'star') return sprite('projectiles_shot_star', f.x, f.y - k * 10, 10, { opacity: 1 - k }, `fx${f.id}`);
+          const n = FX_FRAMES[f.kind];
+          const size = f.kind === 'poof' ? 18 : f.kind === 'heal' ? 10 : 8;
+          return sprite(`fx_${f.kind}_${Math.min(n - 1, Math.floor(k * n))}`, f.x, f.y - (f.kind === 'heal' ? k * 8 : 0), size, undefined, `fx${f.id}`);
         })}
         {g.texts.map((t) => (
           <PixelText
@@ -659,6 +764,20 @@ export default function GameScreen({
             <View style={styles.lampTrack}>
               <View style={[styles.lampFill, { width: `${(h.ult / ULT_MAX) * 100}%`, backgroundColor: h.ult >= ULT_MAX ? '#ff8ad8' : '#a0508c' }]} />
             </View>
+          </View>
+          <View style={styles.lamp}>
+            <PixelText size={7} color={COLORS.gold}>
+              {`ANTAS ${h.lv}`}
+            </PixelText>
+            <View style={[styles.lampTrack, { width: 52, height: 5 }]}>
+              <View style={[styles.lampFill, { width: `${h.lv >= LEVEL_MAX ? 100 : Math.min(1, h.xp / xpToNext(h.lv)) * 100}%`, backgroundColor: COLORS.light }]} />
+            </View>
+          </View>
+          <View style={styles.lamp}>
+            <Sprite name={`weapons_${h.weapon}` as ImgKey} size={16} />
+            <PixelText size={7} color={COLORS.light}>
+              {`${WEAPONS[h.weapon].name.toUpperCase()}${h.weaponLv ? ` +${h.weaponLv}` : ''}`}
+            </PixelText>
           </View>
           {h.boons.length > 0 && (
             <View style={styles.pips}>

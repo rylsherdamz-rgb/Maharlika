@@ -74,6 +74,11 @@ Myths vary by region and teller. Where versions differ, the game uses the common
 | 4 | **Ibalong Forests** (ᜁᜊᜎᜓᜅ᜔) | Cigar smoke from the old balete | kapre, tikbalang, manananggal, duwende |
 | 5 | **Shore of Albay** (ᜀᜎ᜔ᜊᜌ᜔) | Beneath Mayon, the sea is red | the Bakunawa (summons manananggal) |
 
+On about half of all voyages, leg 2 is the **Sulu Sea** (ᜐᜓᜎᜓ: stilt houses, coral, santelmo over
+the water) instead of Siquijor, and leg 3 is the **Ifugao terraces** (ᜁᜉᜓᜄᜏ᜔: rice walls guarded by
+bulul) instead of Banahaw. One or two islands per voyage open a **yungib** (cave) once cleared:
+three dark chambers, a giant guardian, and a great **kaban** (chest).
+
 ### The campaign
 
 Five chapters, each an island region with its own myth. Islands 1-4 are waves, waves, *survive until
@@ -150,6 +155,19 @@ cool northeast wind. Her **sumpit** darts are poisoned with what grows on Siquij
 ### Haliya, goddess of moonlight (folklore)
 From Bicolano myth. Masked, guardian of Bulan, sworn enemy of the Bakunawa. She cannot drive the
 serpent off alone. She needs the people's noise, and someone to clear their way.
+
+### The legends: Lam-ang and Urduja (folklore and history, not invented)
+
+The two heroes of the tindahan's premium shelf come from older stories than the game's own crew.
+
+- **Lam-ang** is the hero of the *Biag ni Lam-ang*, the Ilocano epic first written down in the 1600s.
+  He spoke at birth, avenged his father alone, and was swallowed by the giant fish Berkakan; his
+  rooster and his white dog brought him back from his bones. In the game his dog hunts at his side
+  (the skill), and his rooster's crow lets him rise once from a killing blow (the ultimate).
+- **Urduja** is the warrior princess of Tawalisi in the travels of Ibn Battuta (1300s), who led women
+  warriors and would marry only a man who beat her in single combat. Pangasinan claims her, though
+  historians argue over where Tawalisi was. In the game she rallies the crew (the skill) and fights
+  in a storm of blades (the ultimate).
 
 ## The gods (blessings at the dambana)
 

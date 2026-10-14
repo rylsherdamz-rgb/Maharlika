@@ -29,6 +29,14 @@ export function Coins() {
       <PixelText size={10} color={C.gold}>
         {save.coins.toLocaleString()}
       </PixelText>
+      {save.ginto > 0 && (
+        <>
+          <Sprite name="ui_ginto" size={16} style={{ marginLeft: 8 }} />
+          <PixelText size={10} color="#ffe882">
+            {save.ginto.toLocaleString()}
+          </PixelText>
+        </>
+      )}
     </View>
   );
 }
