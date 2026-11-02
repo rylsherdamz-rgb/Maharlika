@@ -1396,6 +1396,33 @@ export function chooseBoon(g: Game, slot: number, id: BoonId) {
   sfx(g, 'boon');
 }
 
+/** Laktawan: close the whole conversation at once. */
+export function skipDialog(g: Game) {
+  g.dialog = null;
+}
+
+/** What to do next, in a few words, for the line under the island's name. */
+export function objective(g: Game, slot = 0): string {
+  const stop = g.route[g.stage];
+  if (g.travel) return '';
+  if (stop.kind === 'port') return 'Talk to Haliya, then board the balangay';
+  if (g.enemies.length) {
+    const left = g.enemies.filter((e) => e.hp > 0).length;
+    if (stop.kind === 'survive' && g.timer > 0) return `Hold out ${Math.ceil(g.timer)}s`;
+    if (stop.kind === 'boss' || g.enemies.some((e) => ENEMIES[e.type].boss)) return 'Defeat the great spirit';
+    return g.waves > 1 ? `${left} left  ·  wave ${g.wave}/${g.waves}` : `${left} left`;
+  }
+  if (g.exit) return g.cave && g.cave.depth < CAVE_DEPTH ? 'Take the steps down' : 'Climb back to the island';
+  const todo: string[] = [];
+  if (g.chest && !g.chest.open) todo.push('Kaban');
+  const h = g.heroes[slot] ?? g.heroes[0];
+  if (g.shrine && !h.shrineUsed) todo.push('Dambana');
+  if (g.shop?.items.some((i) => !i.sold)) todo.push('Tindahan');
+  if (g.caveDoor) todo.push('Yungib');
+  if (g.boat) return [...todo, g.home ? 'then home' : 'then the balangay'].join('  ·  ');
+  return todo.join('  ·  ');
+}
+
 /** Moves the open dialogue on by one line; closes it after the last. */
 export function advanceDialog(g: Game) {
   if (!g.dialog) return;

@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 import { CHAPTERS, levelById, ModeId, MODES, Reward, Run } from './game/campaign';
-import { CharmId, CHARMS, DIFFICULTIES, HEROES, HeroId, Loadout, NO_PERKS, PerkId, PERKS, Perks, VOW_COINS, VOW_GINTO, VOW_IDS, VowId, WeaponId, WEAPONS } from './game/data';
+import { CharmId, CHARMS, RelicId, DIFFICULTIES, HEROES, HeroId, Loadout, NO_PERKS, PerkId, PERKS, Perks, VOW_COINS, VOW_GINTO, VOW_IDS, VowId, WeaponId, WEAPONS } from './game/data';
 import { DEFAULT_RELAY } from './net/relay';
 import { haliyaGreeting, Memory, NEW_MEMORY } from './game/tales';
 
@@ -31,6 +31,7 @@ export interface SaveData {
   receipts: string[]; // store transactions already granted, so none is granted twice
   packs: string[]; // one-time store packs owned (restorable)
   memory: Memory; // what Haliya remembers of earlier voyages
+  mutya: RelicId[]; // every mutya ever found (for the Alamat)
 }
 
 const KEY = 'maharlika.save.v1';
@@ -62,6 +63,7 @@ function fresh(): SaveData {
     receipts: [],
     packs: [],
     memory: { ...NEW_MEMORY },
+    mutya: [],
   };
 }
 
@@ -372,4 +374,10 @@ export function rememberVoyage(out: { victory: boolean; reached: string; heroes:
       cavesCleared: m.cavesCleared + out.caves,
     },
   });
+}
+
+/** Keep every mutya found in any mode, for the Mga Mutya page of the Alamat. */
+export function recordMutya(found: RelicId[]) {
+  const fresh = found.filter((r) => !data.mutya.includes(r));
+  if (fresh.length) commit({ ...data, mutya: [...data.mutya, ...fresh] });
 }

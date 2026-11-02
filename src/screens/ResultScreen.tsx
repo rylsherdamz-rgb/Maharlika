@@ -1,7 +1,7 @@
 import { Image, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { IMG, ImgKey } from '../assets';
 import type { Run } from '../game/campaign';
-import { BoonId, BOONS, HeroId } from '../game/data';
+import { BoonId, BOONS, HeroId, RelicId } from '../game/data';
 import { DEFEAT_LINES } from '../game/story';
 import type { RunRewards } from '../save';
 import { rewardLabel, rewardSprite } from './CampaignScreen';
@@ -27,6 +27,7 @@ export interface RunStats {
   difficulty: 0 | 1 | 2;
   vows: number; // panata sworn
   relics?: number; // mutya found this run
+  mutya?: RelicId[];
   crew?: HeroId[]; // every hero who sailed
 }
 

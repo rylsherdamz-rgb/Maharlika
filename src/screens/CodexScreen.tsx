@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { IMG } from '../assets';
-import { BOONS, CharmId, CHARMS, HEROES, WeaponId, WEAPONS } from '../game/data';
+import { BOONS, CharmId, CHARMS, HEROES, RelicId, RELICS, WeaponId, WEAPONS } from '../game/data';
+import { getSave } from '../save';
 import { Bio, CREATURE_BIOS, DEITY_SOURCE, GUARDIAN_BIOS, HALIYA_BIO, PLACE_BIOS, WEAPON_LORE, WORLD_BIOS } from '../game/story';
 import { C, Screen, Scroll, SecondaryButton, Tabs } from '../kit';
 import { BaybayinText, COLORS, PixelText, Sprite } from '../ui';
 
 const BAYBAYIN = /[\u1700-\u171f]/;
 
-type Tab = 'guardians' | 'creatures' | 'gods' | 'places' | 'arms' | 'world';
+type Tab = 'guardians' | 'creatures' | 'gods' | 'places' | 'arms' | 'mutya' | 'world';
 
 const DEITY_BIOS: Bio[] = Object.values(BOONS).map((b) => ({
   id: b.id,
@@ -40,12 +41,23 @@ const ARMS_BIOS: Bio[] = [
   })),
 ];
 
+/** Mga Mutya: found charms show in full; the rest only say who guards them. */
+const mutyaBios = (): Bio[] =>
+  (Object.keys(RELICS) as RelicId[]).map((id) => {
+    const r = RELICS[id];
+    const found = getSave().mutya.includes(id);
+    return found
+      ? { id: `mutya_${id}`, name: r.name, epithet: r.en, sprite: `relics_${id}` as Bio['sprite'], facts: [['Guarded by', r.from], ['Effect', r.desc]], story: [r.lore] }
+      : { id: `mutya_${id}`, name: '? ? ?', epithet: 'Not yet found', sprite: 'ui_lock' as Bio['sprite'], facts: [['Guarded by', r.from]], story: ['Defeat its guardian to carry this mutya, and it will be written here.'] };
+  });
+
 const TABS: { id: Tab; label: string; entries: Bio[] }[] = [
   { id: 'guardians', label: 'HEROES', entries: [...HEROES.map((h) => GUARDIAN_BIOS[h.id]), HALIYA_BIO] },
   { id: 'creatures', label: 'CREATURES', entries: Object.values(CREATURE_BIOS) },
   { id: 'gods', label: 'GODS', entries: DEITY_BIOS },
   { id: 'places', label: 'PLACES', entries: PLACE_BIOS },
   { id: 'arms', label: 'ARMS', entries: ARMS_BIOS },
+  { id: 'mutya', label: 'MUTYA', entries: [] },
   { id: 'world', label: 'WORLD', entries: WORLD_BIOS },
 ];
 
@@ -56,7 +68,8 @@ export function codexTabFor(id: string): Tab {
 /** Alamat ("legends"): the lore book, with readable bios for every hero, creature, god and place. */
 export default function CodexScreen({ initial, onBack, onPrologue }: { initial?: string; onBack: () => void; onPrologue?: () => void }) {
   const [tab, setTab] = useState<Tab>(initial ? codexTabFor(initial) : 'guardians');
-  const entries = TABS.find((t) => t.id === tab)!.entries;
+  const entriesOf = (t: Tab) => (t === 'mutya' ? mutyaBios() : TABS.find((x) => x.id === t)!.entries);
+  const entries = entriesOf(tab);
   const [sel, setSel] = useState<string>(initial ?? entries[0].id);
   const bio = entries.find((e) => e.id === sel) ?? entries[0];
   const wide = bio.portrait?.startsWith('story_');
@@ -74,7 +87,7 @@ export default function CodexScreen({ initial, onBack, onPrologue }: { initial?:
           value={tab}
           onChange={(v) => {
             setTab(v);
-            setSel(TABS.find((t) => t.id === v)!.entries[0].id);
+            setSel(entriesOf(v)[0].id);
           }}
         />
       }

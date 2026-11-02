@@ -546,4 +546,15 @@ test("Haliya's greeting opens the voyage at the docks", () => {
   assert.equal(g.dialog.lines[0].speaker, 'HALIYA');
 });
 
+test('the objective line says what to do next', () => {
+  const g = island();
+  E.spawnEnemy(g, 'duwende', 100, 100);
+  assert.match(E.objective(g), /left/);
+  clear(g);
+  assert.match(E.objective(g), /Kaban/);
+  assert.match(E.objective(g), /balangay/);
+  E.skipDialog(g);
+  assert.equal(g.dialog, null);
+});
+
 console.log(`${passed} passed`);

@@ -27,12 +27,14 @@ import {
   LEVEL_MAX,
   Mark,
   newGame,
+  objective,
   playerLeft,
   REVIVE_TIME,
   ROOM_H,
   ROOM_W,
   SoundId,
   stageLabel,
+  skipDialog,
   standing,
   TRAVEL_TIME,
   update,
@@ -252,6 +254,7 @@ export default function GameScreen({
               vows: g.vows.length,
               relics: g.relics.length,
               crew: g.heroes.map((p) => p.def.id),
+              mutya: [...g.relics],
             }),
           g.result === 'victory' ? 1200 : 900,
         );
@@ -268,9 +271,28 @@ export default function GameScreen({
   }, []);
 
   /** Dialogue and blessings go to the host when this phone is only a joiner. */
+  // dialogue types out; a tap finishes the line, the next tap moves on
+  const typing = useRef({ key: '', start: 0 });
+  const TYPE_CPS = 45;
+  const lineKey = (g: Game) => (g.dialog ? `${g.dialog.lines[0]?.text.length}:${g.dialog.lines.length}:${g.dialog.i}` : '');
+  const typedChars = (g: Game) => {
+    const k = lineKey(g);
+    if (typing.current.key !== k) typing.current = { key: k, start: Date.now() };
+    return Math.floor(((Date.now() - typing.current.start) / 1000) * TYPE_CPS);
+  };
   const advance = () => {
+    const g = gameRef.current;
+    const line = g.dialog?.lines[g.dialog.i];
+    if (line && typedChars(g) < line.text.length) {
+      typing.current.start = 0; // finish the line at once
+      return;
+    }
     if (link?.role === 'client') link.advance();
-    else advanceDialog(gameRef.current);
+    else advanceDialog(g);
+  };
+  /** Laktawan: skip the conversation (the host or a lone player only). */
+  const skip = () => {
+    if (link?.role !== 'client') skipDialog(gameRef.current);
   };
   const choose = (id: BoonId) => {
     if (link?.role === 'client') link.choose(id);
@@ -291,6 +313,11 @@ export default function GameScreen({
       const k = e.key.toLowerCase();
       const g = gameRef.current;
       if (!down.has(k) && !pausedRef.current) {
+        if (g.dialog && k === 'escape') {
+          skip();
+          down.add(k);
+          return;
+        }
         if (g.dialog && (k === ' ' || k === 'enter' || k === 'j')) {
           advance();
           down.add(k);
@@ -328,7 +355,9 @@ export default function GameScreen({
     const g = gameRef.current;
     if (pausedRef.current || me().choice) return;
     if (g.dialog) {
-      advance();
+      const t = e.nativeEvent.changedTouches[0];
+      if (t && link?.role !== 'client' && t.pageX > W - 150 - safe.right && t.pageY < 70 + safe.top) skip();
+      else advance();
       return;
     }
     for (const t of e.nativeEvent.changedTouches) {
@@ -889,7 +918,53 @@ export default function GameScreen({
         })()}
       </View>
 
-      {g.banner && (
+      {!h.down && !g.result && h.hp <= Math.max(1, Math.floor(h.maxHp / 4)) && (
+        // low health: the screen's edge pulses red
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderWidth: 14, borderColor: `rgba(220,40,40,${0.25 + 0.2 * Math.sin(g.time * 7)})` }]} />
+      )}
+
+      {tr?.kind === 'sail' && tr.to === 'island' && g.run.mode === 'voyage' && g.route[g.stage + 1] && (() => {
+        // the voyage map: the route, the balangay crossing to the next island, and what waits there
+        const stops = g.route;
+        const next = stops[g.stage + 1];
+        const k = Math.min(1, Math.max(0, (trK - 0.15) / 0.3));
+        const mapW = Math.min(W * 0.8, 560);
+        const x0 = (W - mapW) / 2;
+        const px = (i: number) => x0 + 30 + (i / (stops.length - 1)) * (mapW - 60);
+        const boatX = px(g.stage) + (px(g.stage + 1) - px(g.stage)) * Math.min(1, trK * 1.2);
+        return (
+          <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(6,10,24,${0.85 * k})`, alignItems: 'center', justifyContent: 'center', opacity: k }]}>
+            <PixelText size={10} color={COLORS.dim} style={{ marginBottom: 18 }}>
+              PAGLALAKBAY
+            </PixelText>
+            <View style={{ width: W, height: 60 }}>
+              <View style={{ position: 'absolute', left: px(0), width: px(stops.length - 1) - px(0), top: 22, height: 2, backgroundColor: '#2c4a60' }} />
+              {stops.map((st, i) => (
+                <View key={i} style={{ position: 'absolute', left: px(i) - 6, top: 17, width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: i <= g.stage ? COLORS.gold : '#5a6a80', backgroundColor: i < g.stage + 1 ? COLORS.gold : i === g.stage + 1 ? '#ffba48' : '#0e0c1c' }} />
+              ))}
+              {stops.map((st, i) => (
+                <PixelText key={`l${i}`} size={6} color={i === g.stage + 1 ? COLORS.gold : COLORS.dim} style={{ position: 'absolute', left: px(i) - 45, width: 90, textAlign: 'center', top: 36 }}>
+                  {st.label}
+                </PixelText>
+              ))}
+              <Image source={IMG.deco_balangay_0} fadeDuration={0} style={{ position: 'absolute', left: boatX - 14, top: -4 + Math.sin(g.time * 5) * 2, width: 28, height: 28 }} />
+            </View>
+            <PixelText size={14} color={COLORS.gold} style={{ marginTop: 14 }}>
+              {next.title}
+            </PixelText>
+            <PixelText size={8} color={COLORS.text} style={{ marginTop: 6, maxWidth: mapW, textAlign: 'center' }}>
+              {next.line}
+            </PixelText>
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+              {[...new Set(next.pool.length ? next.pool : next.boss ? [next.boss] : [])].map((t) => (
+                <Sprite key={t} name={`enemies_${t}_0` as ImgKey} size={28} />
+              ))}
+            </View>
+          </View>
+        );
+      })()}
+
+      {g.banner && !tr && (
         <View pointerEvents="none" style={[styles.banner, { top: H * 0.26 }]}>
           {g.banner.baybayin && <BaybayinText size={18} color={COLORS.light}>{g.banner.baybayin}</BaybayinText>}
           <PixelText size={16} color={COLORS.gold}>
@@ -1007,6 +1082,11 @@ export default function GameScreen({
           {g.run.mode === 'voyage' ? `${stageLabel(g)}  ${g.stage}/${g.route.length - 1}` : g.route.length > 1 ? `${stageLabel(g)}  PULO ${g.stage + 1}/${g.route.length}` : stageLabel(g)}
         </PixelText>
       </View>
+      {!!objective(g, slot) && (
+        <PixelText size={7} color={COLORS.text} style={{ position: 'absolute', right: 60 + safe.right, top: 40 + safe.top, textAlign: 'right' }}>
+          {objective(g, slot)}
+        </PixelText>
+      )}
       {button('ui_btn_pause', pauseBtn)}
       {g.combo.n >= 2 && (() => {
         // sunod-sunod: the chain, its tier's call, and the time left to keep it going
@@ -1190,6 +1270,13 @@ export default function GameScreen({
         const enemy = line.speaker === 'BAKUNAWA';
         return (
           <View pointerEvents="none" style={[styles.dialogWrap, { paddingTop: 16 + safe.top, paddingBottom: 16 + safe.bottom, paddingLeft: 16 + safe.left, paddingRight: 16 + safe.right }]}>
+            {link?.role !== 'client' && (
+              <View style={[styles.skip, { top: 12 + safe.top, right: 12 + safe.right }]}>
+                <PixelText size={8} color={COLORS.light}>
+                  LAKTAWAN ▸▸
+                </PixelText>
+              </View>
+            )}
             <View style={[styles.dialog, { flexDirection: left ? 'row' : 'row-reverse' }]}>
               <Image source={IMG[line.portrait]} fadeDuration={0} resizeMode="stretch" style={styles.dialogPortrait} />
               <View style={{ flex: 1, marginHorizontal: 12 }}>
@@ -1197,10 +1284,10 @@ export default function GameScreen({
                   {line.speaker}
                 </PixelText>
                 <PixelText size={9} shadow={false} style={{ textAlign: left ? 'left' : 'right' }}>
-                  {line.text}
+                  {line.text.slice(0, typedChars(g))}
                 </PixelText>
                 <PixelText size={7} color={COLORS.dim} shadow={false} style={{ marginTop: 4, textAlign: left ? 'right' : 'left' }}>
-                  TAP ▸
+                  {`${g.dialog.i + 1}/${g.dialog.lines.length}  ${typedChars(g) >= line.text.length ? (Math.floor(Date.now() / 400) % 2 ? '▸' : ' ') : '…'}`}
                 </PixelText>
               </View>
             </View>
@@ -1337,6 +1424,7 @@ const styles = StyleSheet.create({
   overlay: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(5,10,18,0.78)', alignItems: 'center', justifyContent: 'center', padding: 16 },
   cards: { flexDirection: 'row', gap: 12 },
   card: { width: 170, alignItems: 'center', padding: 12, backgroundColor: 'rgba(20,16,34,0.95)', borderWidth: 3, borderColor: '#b07a30' },
+  skip: { position: 'absolute', paddingHorizontal: 10, paddingVertical: 6, borderWidth: 2, borderColor: COLORS.edge, backgroundColor: 'rgba(8,18,24,0.85)' },
   dialogWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, top: 0, justifyContent: 'flex-end', padding: 16, backgroundColor: 'rgba(5,12,16,0.45)' },
   dialog: { alignItems: 'center', padding: 12, backgroundColor: 'rgba(8,18,24,0.95)', borderWidth: 3, borderColor: '#ffba48' },
   dialogPortrait: { width: 84, height: 84, borderWidth: 2, borderColor: '#2c4a50', backgroundColor: '#1c3a40' },
