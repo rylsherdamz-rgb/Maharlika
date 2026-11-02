@@ -40,6 +40,7 @@ export function initAudio() {
       const players = Array.from({ length: n }, () => {
         const p = createAudioPlayer(SOUNDS[key]);
         p.volume = VOLUME[id] ?? 0.8;
+        p.shouldCorrectPitch = false; // a faster rate should also sound higher
         return p;
       });
       pools.set(id, { players, next: 0, last: 0 });
@@ -72,6 +73,8 @@ export function playSound(id: SoundId) {
   const p = pool.players[pool.next];
   pool.next = (pool.next + 1) % pool.players.length;
   try {
+    // a small pitch wobble so rapid repeats sound like many blows, not one sample on a loop
+    if (POOLED.includes(id)) p.setPlaybackRate(0.92 + Math.random() * 0.16);
     restart(p);
   } catch {
     // a sound that fails to play is skipped

@@ -13,13 +13,19 @@ function test(name, fn) {
   console.log(`  ok  ${name}`);
 }
 
+/** Step onto the boat (or a cave mouth) and ride the trip through to the other side. */
+function go(g) {
+  E.update(g, [idle()], 1 / 60);
+  for (let i = 0; g.travel && i < 600; i++) E.update(g, [idle()], 1 / 60);
+}
+
 /** A voyage already landed on its first island with nothing alive on it. */
 function island(hero = 'kidlat', difficulty = 1) {
   const g = E.newGame([defaultLoadout(hero)], { mode: 'voyage' }, difficulty);
   g.dialog = null;
   g.heroes[0].x = g.boat.x;
   g.heroes[0].y = g.boat.y;
-  E.update(g, [idle()], 1 / 60); // sail
+  go(g); // sail
   g.enemies = [];
   g.banner = null;
   return g;
@@ -29,6 +35,7 @@ function island(hero = 'kidlat', difficulty = 1) {
 function clear(g) {
   g.enemies = [];
   g.wave = g.waves;
+  g.hitstop = 0; // the freeze after a last kill
   E.update(g, [idle()], 1 / 60);
 }
 
@@ -113,7 +120,7 @@ test('a cave: three chambers down, a guardian with the great kaban, and back to 
   const surface = g.room;
   h.x = g.caveDoor.x;
   h.y = g.caveDoor.y;
-  E.update(g, [idle()], 1 / 60);
+  go(g);
   assert.equal(g.cave?.depth, 1);
   assert.match(g.room, /^yungib_/);
   for (let depth = 1; depth <= E.CAVE_DEPTH; depth++) {
@@ -128,7 +135,7 @@ test('a cave: three chambers down, a guardian with the great kaban, and back to 
     assert.ok(g.exit, `no way on at depth ${depth}`);
     h.x = g.exit.x;
     h.y = g.exit.y;
-    E.update(g, [idle()], 1 / 60);
+    go(g);
   }
   assert.equal(g.cave, null);
   assert.equal(g.room, surface);
@@ -254,6 +261,188 @@ test('levels (antas) rise as the crew banishes creatures', () => {
   for (let i = 0; i < 10; i++) E.damageEnemy(g, creature(g, 'kapre', 200, 40), 1e6, h);
   assert.ok(h.lv > 1, 'no level gained');
   assert.ok(h.maxHp > hp);
+});
+
+test('kills chain into a combo that pays more, and a hit breaks it', () => {
+  const g = island();
+  const h = g.heroes[0];
+  g.wave = g.waves = 99;
+  for (let i = 0; i < 12; i++) E.damageEnemy(g, creature(g, 'duwende', 200, 5), 1e6, h);
+  assert.equal(g.combo.n, 12);
+  assert.equal(E.comboTier(g.combo.n), 2);
+  assert.ok(g.hitstop > 0, 'a kill should hold the world for a heartbeat');
+  h.invuln = 0;
+  E.hurtHero(g, h, 1);
+  assert.equal(g.combo.n, 0, 'a hit should break the chain');
+  assert.equal(g.combo.best, 12);
+  E.damageEnemy(g, creature(g, 'duwende', 200, 5), 1e6, h);
+  for (let t = 0; t < E.COMBO_TIME + 0.5; t += 1 / 60) E.update(g, [idle()], 1 / 60);
+  assert.equal(g.combo.n, 0, 'the chain should lapse when the timer runs out');
+});
+
+test('a blow slipped mid-roll is a perfect dodge (sakto), once per roll', () => {
+  const g = island();
+  const h = g.heroes[0];
+  g.wave = g.waves = 99;
+  const hp = h.hp;
+  E.update(g, [{ ...idle(), mx: 1, dodge: true }], 1 / 60);
+  assert.ok(h.dash > 0);
+  E.hurtHero(g, h, 1);
+  assert.equal(h.hp, hp, 'the roll should slip the blow');
+  assert.ok(h.sakto && g.slowmo > 0 && h.light > 0 && h.dodgeCd === 0);
+  const slow = g.slowmo;
+  E.hurtHero(g, h, 1);
+  assert.equal(g.slowmo, slow, 'only the first blow of a roll counts');
+});
+
+test('a wave cleared without a hit pays the malinis bonus', () => {
+  const g = island();
+  const coins = g.pickups.filter((p) => p.kind === 'coin').length;
+  g.enemies = [];
+  g.wave = 1;
+  g.waves = 2;
+  g.waveHurts = g.hurts;
+  E.update(g, [idle()], 1 / 60);
+  assert.ok(g.pickups.filter((p) => p.kind === 'coin').length > coins, 'no bonus coins');
+  assert.equal(g.wave, 1, 'a breather comes before the next wave');
+  assert.ok(g.breather > 0);
+  for (let t = 0; t < E.BREATHER + 0.1; t += 1 / 60) E.update(g, [idle()], 1 / 60);
+  assert.equal(g.wave, 2, 'the next wave should follow the breather');
+  assert.equal(g.pickups.filter((p) => p.kind === 'coin').length, 0, 'the breather should pull the coins in');
+});
+
+test('a dodge pressed a moment early still fires (input buffer)', () => {
+  const g = island();
+  const h = g.heroes[0];
+  g.wave = g.waves = 99;
+  h.dodgeCd = 0.05;
+  E.update(g, [{ ...idle(), mx: 1, dodge: true }], 1 / 60);
+  assert.equal(h.dash, 0, 'still cooling down');
+  for (let t = 0; t < 0.1; t += 1 / 60) E.update(g, [{ ...idle(), mx: 1 }], 1 / 60);
+  assert.ok(h.dash > 0 || h.dodgeCd > 0.5, 'the early press was lost');
+  const g2 = island();
+  const h2 = g2.heroes[0];
+  g2.wave = g2.waves = 99;
+  h2.dodgeCd = 0.5;
+  E.update(g2, [{ ...idle(), dodge: true }], 1 / 60);
+  for (let t = 0; t < 0.6; t += 1 / 60) E.update(g2, [idle()], 1 / 60);
+  assert.equal(h2.dash, 0, 'a stale press should expire, not fire late');
+});
+
+/** Like island(), with vows sworn. */
+function sworn(vows, difficulty = 1) {
+  const g = E.newGame([defaultLoadout('kidlat')], { mode: 'voyage' }, difficulty, vows);
+  g.dialog = null;
+  g.heroes[0].x = g.boat.x;
+  g.heroes[0].y = g.boat.y;
+  go(g);
+  g.enemies = [];
+  g.banner = null;
+  return g;
+}
+
+test('Mahirap and the vow of blood make every blow hit harder', () => {
+  const lost = (g) => {
+    const h = g.heroes[0];
+    h.armor = 0;
+    h.hp = 10;
+    E.hurtHero(g, h, 1);
+    return 10 - h.hp;
+  };
+  assert.equal(lost(sworn([])), 1);
+  assert.equal(lost(sworn([], 2)), 2);
+  assert.equal(lost(sworn(['dugo'], 2)), 3);
+});
+
+test('vows are left behind in the campaign', () => {
+  const g = E.newGame([defaultLoadout('kidlat')], { mode: 'campaign', level: '1-1' }, 1, ['dugo', 'gutom']);
+  assert.deepEqual(g.vows, []);
+});
+
+test('lamon ng buwan: the moon wanes while creatures stand, and they grow wild', () => {
+  const g = sworn([]);
+  const h = g.heroes[0];
+  h.hp = h.maxHp = 999;
+  g.wave = g.waves = 99;
+  const e = creature(g, 'duwende', 120, 999);
+  e.stun = 9999;
+  for (let t = 0; t < E.LAMON_STEP + 0.5; t += 1 / 30) E.update(g, [idle()], 1 / 30);
+  assert.equal(g.galit, 1, 'one stack of fury after a step');
+  for (let t = 0; t < E.LAMON_STEP * 4; t += 1 / 30) E.update(g, [idle()], 1 / 30);
+  assert.equal(g.galit, E.LAMON_MAX, 'fury is capped');
+  const fast = sworn(['lamon']);
+  fast.wave = fast.waves = 99;
+  creature(fast, 'duwende', 120, 999).stun = 9999;
+  for (let t = 0; t < E.LAMON_STEP / 2 + 0.5; t += 1 / 30) E.update(fast, [idle()], 1 / 30);
+  assert.equal(fast.galit, 1, 'the hungry serpent eats twice as fast');
+});
+
+test('creatures under fury cover more ground', () => {
+  const run = (galit) => {
+    const g = sworn([]);
+    g.wave = g.waves = 99;
+    g.heroes[0].hp = 999;
+    const e = creature(g, 'manananggal', 150, 999);
+    const x0 = e.x;
+    g.galit = galit;
+    g.lamon = galit * E.LAMON_STEP;
+    for (let i = 0; i < 30; i++) E.update(g, [idle()], 1 / 60);
+    return Math.abs(e.x - x0);
+  };
+  assert.ok(run(3) > run(0) * 1.3, 'fury should speed the creature');
+});
+
+test('the vow of hunger turns herbs into fireflies; the vow of no fence holds the amulets', () => {
+  const g = sworn(['gutom', 'bakod']);
+  g.wave = g.waves = 99;
+  for (let i = 0; i < 40; i++) {
+    const e = creature(g, 'duwende', 200, 1);
+    E.damageEnemy(g, e, 99, g.heroes[0]);
+  }
+  assert.equal(g.pickups.filter((p) => p.kind === 'potion_health').length, 0);
+  const h = g.heroes[0];
+  creature(g, 'duwende', 200, 999).stun = 9999;
+  h.armor = 0;
+  h.sinceHit = 99;
+  for (let t = 0; t < 6; t += 1 / 30) E.update(g, [idle()], 1 / 30);
+  assert.equal(h.armor, 0, 'amulets should wait for a clear island');
+  g.enemies = [];
+  g.wave = 0;
+  g.waves = 0;
+  for (let t = 0; t < 3; t += 1 / 30) E.update(g, [idle()], 1 / 30);
+  assert.ok(h.armor > 0, 'amulets recharge once the island is clear');
+});
+
+test('campaign levels cross islands on the way; the last one ends in a boat home', () => {
+  const { LEVELS } = require('../../.sim/game/campaign.js');
+  for (const lv of LEVELS) {
+    const route = E.buildRoute({ mode: 'campaign', level: lv.id });
+    assert.equal(route.length, lv.islands, `${lv.id}: wrong number of islands`);
+    assert.equal(route[route.length - 1].room, lv.room, `${lv.id}: its own island should come last`);
+    assert.equal(new Set(route.map((r) => r.room)).size, route.length, `${lv.id}: an island repeats`);
+    for (const st of route) assert.ok(rooms.rooms[st.room], `${lv.id}: no map ${st.room}`);
+  }
+  const g = E.newGame([defaultLoadout('kidlat')], { mode: 'campaign', level: '1-1' });
+  g.dialog = null;
+  assert.equal(g.route.length, 2);
+  clear(g);
+  assert.ok(g.boat && !g.home, 'the first island should send the crew on');
+  assert.equal(g.result, null);
+  g.heroes[0].x = g.boat.x;
+  g.heroes[0].y = g.boat.y;
+  E.update(g, [idle()], 1 / 60);
+  assert.equal(g.travel?.kind, 'sail', 'boarding should set sail, not jump');
+  assert.equal(g.stage, 0, 'still on the first island while the boat leaves');
+  go(g);
+  assert.equal(g.stage, 1, 'landed on the next island');
+  assert.ok(g.arrive > 0, 'the new island fades in');
+  clear(g);
+  assert.equal(g.result, null, 'the last island no longer ends the level on the spot');
+  assert.ok(g.boat && g.home && g.chest, 'a kaban and the boat home');
+  g.heroes[0].x = g.boat.x;
+  g.heroes[0].y = g.boat.y;
+  go(g);
+  assert.equal(g.result, 'victory');
 });
 
 console.log(`${passed} passed`);

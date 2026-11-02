@@ -1,13 +1,16 @@
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { CHAPTERS, LEVELS, ModeId, MODES } from '../game/campaign';
-import { DIFFICULTIES } from '../game/data';
-import { C, Card, Screen, Tabs } from '../kit';
-import { modeOpen, setDifficulty, useSave } from '../save';
+import { DIFFICULTIES, VOW_COINS, VOW_IDS, VOWS } from '../game/data';
+import { C, Card, Screen, SecondaryButton, Tabs } from '../kit';
+import { modeOpen, setDifficulty, toggleVow, useSave } from '../save';
 import { PixelText, Sprite } from '../ui';
 
 /** Choose how to play. Tapping a card starts down that path; no extra confirm. */
 export default function PlayScreen({ onMode, onBack }: { onMode: (id: ModeId) => void; onBack: () => void }) {
   const save = useSave();
+  const [vowsOpen, setVowsOpen] = useState(false);
+  const vows = save.mahirap ? save.vows : [];
   const stars = Object.values(save.levels).reduce((n, l) => n + l.stars, 0);
   const cleared = LEVELS.filter((l) => save.levels[l.id]).length;
   const chapter = CHAPTERS.find((c) => c.levels.some((l) => !save.levels[l.id]))?.n ?? 5;
@@ -20,6 +23,7 @@ export default function PlayScreen({ onMode, onBack }: { onMode: (id: ModeId) =>
   return (
     <Screen
       bg="screen_title_bg"
+      bgFocusY={0}
       title="MAGLARO"
       onBack={onBack}
       shade={0.7}
@@ -36,12 +40,45 @@ export default function PlayScreen({ onMode, onBack }: { onMode: (id: ModeId) =>
           />
           {!save.mahirap && (
             <PixelText size={7} color={C.dim} shadow={false}>
-              Win a voyage to open Mahirap
+              Win a voyage to open Mahirap and the panata
             </PixelText>
+          )}
+          {save.mahirap && (
+            <SecondaryButton
+              label={vowsOpen ? 'TAPOS · Done' : `PANATA · ${vows.length}`}
+              tone={vows.length ? 'teal' : undefined}
+              onPress={() => setVowsOpen((o) => !o)}
+            />
           )}
         </View>
       }
     >
+      {vowsOpen ? (
+        // panata: vows sworn to Haliya for the voyage, the watch and the boss rush
+        <View style={styles.vows}>
+          <PixelText size={8} color={C.dim} shadow={false} style={{ textAlign: 'center' }}>
+            {`Swear vows for a harder night. +${Math.round(VOW_COINS * 100)}% barya each; a won voyage pays ginto. Not in the campaign.${save.sworn ? `  Record: ${save.sworn}` : ''}`}
+          </PixelText>
+          <View style={styles.vowGrid}>
+            {VOW_IDS.map((id) => {
+              const on = vows.includes(id);
+              return (
+                <Card key={id} selected={on} onPress={() => toggleVow(id)} style={styles.vow}>
+                  <PixelText size={9} color={on ? C.gold : C.text}>
+                    {VOWS[id].name.toUpperCase()}
+                  </PixelText>
+                  <PixelText size={7} color={C.dim} shadow={false}>
+                    {VOWS[id].en}
+                  </PixelText>
+                  <PixelText size={7} color={on ? C.text : C.dim} shadow={false} style={styles.desc}>
+                    {VOWS[id].desc}
+                  </PixelText>
+                </Card>
+              );
+            })}
+          </View>
+        </View>
+      ) : (
       <View style={styles.row}>
         {MODES.map((m) => {
           const open = modeOpen(m.id);
@@ -64,6 +101,7 @@ export default function PlayScreen({ onMode, onBack }: { onMode: (id: ModeId) =>
           );
         })}
       </View>
+      )}
     </Screen>
   );
 }
@@ -73,4 +111,7 @@ const styles = StyleSheet.create({
   card: { flex: 1, maxWidth: 200, minHeight: 210, paddingVertical: 16, paddingHorizontal: 10 },
   desc: { textAlign: 'center', marginTop: 6, minHeight: 36 },
   diff: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  vows: { flex: 1, justifyContent: 'center', gap: 10 },
+  vowGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },
+  vow: { width: '31%', minHeight: 64, paddingVertical: 8 },
 });

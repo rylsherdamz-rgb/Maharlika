@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import Constants from 'expo-constants';
 import { setMuted, setMusicLevel } from '../audio';
-import { C, Screen, SecondaryButton, Tabs } from '../kit';
-import { resetProgress, setMusicVolume, setMutedSave, setRelay, useSave } from '../save';
+import { C, Screen, Scroll, SecondaryButton, Tabs } from '../kit';
+import { resetProgress, setMusicVolume, setMutedSave, setRelay, setShake, useSave } from '../save';
 import { PixelText } from '../ui';
 
 function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
@@ -37,7 +37,7 @@ export default function SettingsScreen({ onBack, onHelp, onCredits }: { onBack: 
   const music = MUSIC.reduce((best, [v]) => (Math.abs(Number(v) - save.music) < Math.abs(Number(best) - save.music) ? v : best), '0.4');
   return (
     <Screen bg="screen_select_bg" title="SETTINGS" onBack={onBack} shade={0.75}>
-      <View style={styles.list}>
+      <Scroll contentContainerStyle={styles.list}>
         <Row label="Sound" hint="Effects and music">
           <Tabs
             items={[
@@ -59,6 +59,17 @@ export default function SettingsScreen({ onBack, onHelp, onCredits }: { onBack: 
               setMusicVolume(Number(v));
               setMusicLevel(Number(v));
             }}
+          />
+        </Row>
+        <Row label="Screen shake" hint="How hard the screen shakes on big hits">
+          <Tabs
+            items={[
+              ['1', 'FULL'],
+              ['0.5', 'LOW'],
+              ['0', 'OFF'],
+            ]}
+            value={String(save.shake)}
+            onChange={(v) => setShake(Number(v))}
           />
         </Row>
         <Row label="Online server" hint="For online co-op. Ask whoever hosts your relay.">
@@ -100,13 +111,13 @@ export default function SettingsScreen({ onBack, onHelp, onCredits }: { onBack: 
         <PixelText size={7} color={C.dim} shadow={false} style={{ marginTop: 6 }}>
           {`Maharlika ${Constants.expoConfig?.version ?? ''}`}
         </PixelText>
-      </View>
+      </Scroll>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  list: { flex: 1, maxWidth: 640, width: '100%', alignSelf: 'center', gap: 6 },
+  list: { maxWidth: 640, width: '100%', alignSelf: 'center', gap: 6, paddingBottom: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: C.line },
   input: { minWidth: 240, fontFamily: 'PixelifySans_500Medium', fontSize: 13, color: C.text, borderBottomWidth: 2, borderColor: C.line, paddingVertical: 4 },
 });

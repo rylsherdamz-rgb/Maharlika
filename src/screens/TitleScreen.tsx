@@ -31,7 +31,14 @@ export default function TitleScreen({
   const crew = HEROES.filter((h) => save.heroes.includes(h.id));
   return (
     <View style={styles.root}>
-      <CoverImage name="screen_title_bg" />
+      {/* keep the moon whole on wide phones; trimming the bottom drops the boats cleanly instead of leaving slivers of sail */}
+      <CoverImage name="screen_title_bg" focusY={0} />
+      {/* the sea darkens toward the shore in pixel-art steps, so the crew and the buttons stand on solid ground */}
+      <View pointerEvents="none" style={[styles.shore, { height: height * 0.34 }]}>
+        {[0.12, 0.24, 0.38, 0.52, 0.66, 0.8].map((a) => (
+          <View key={a} style={{ flex: 1, backgroundColor: `rgba(14,12,28,${a})` }} />
+        ))}
+      </View>
       <View style={styles.top}>
         <Coins />
         <Pressable onPress={onHelp} hitSlop={10} style={styles.corner}>
@@ -71,6 +78,7 @@ export default function TitleScreen({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: C.bg },
+  shore: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   top: { position: 'absolute', top: 12, right: 20, flexDirection: 'row', alignItems: 'center', gap: 16, zIndex: 2 },
   corner: { padding: 4 },
   logo: { position: 'absolute', left: 32, alignItems: 'flex-start' },

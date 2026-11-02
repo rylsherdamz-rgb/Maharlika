@@ -1,5 +1,5 @@
 import { LandBoss, landBossDefeated, newLandBoss, updateLandBoss } from './bosses';
-import { CHAPTERS, levelById, Run } from './campaign';
+import { approachRooms, CHAPTERS, levelById, Run } from './campaign';
 import {
   BoonId,
   BOONS,
@@ -16,6 +16,7 @@ import {
   LIGHT_MAX,
   Loadout,
   ULT_MAX,
+  VowId,
   WEAPON_LV_BONUS,
   WEAPON_LV_MAX,
   WeaponId,
@@ -99,6 +100,8 @@ export interface Hero {
   gone: boolean; // the player's phone left the game
   weaponLv: number; // hasaan (whetstones) applied this run, 0..WEAPON_LV_MAX
   atkAnim: number; // >0 while the attack pose shows
+  cast: number; // >0 while the casting pose shows (every hero, every skill and ultimate)
+  castUlt: boolean; // whether that cast is the ultimate (each hero moves differently for each)
   dustAt: number; // walk time of the last footstep puff
   lv: number; // antas: level on this run
   xp: number; // toward the next level
@@ -106,6 +109,8 @@ export interface Hero {
   storm: number; // Urduja's blade storm: seconds left
   rise: number; // Lam-ang's rooster: seconds in which a killing blow raises him instead
   dog: { x: number; y: number; t: number; bite: number } | null; // Lam-ang's white dog, while it hunts
+  sakto: boolean; // this roll already slipped a blow (a perfect dodge pays once per roll)
+  buf: { dodge: number; skill: number; ult: number }; // seconds a press waits to fire (pressed a moment too early)
 }
 
 export interface Enemy {
@@ -213,7 +218,7 @@ export interface Stop {
 }
 
 /** A visual flourish from an ultimate or an explosion. */
-export type FxKind = 'bolt' | 'boom' | 'star' | 'ring' | 'dust' | 'hit' | 'poof' | 'sparkle' | 'heal' | 'rally';
+export type FxKind = 'bolt' | 'boom' | 'star' | 'ring' | 'dust' | 'hit' | 'poof' | 'sparkle' | 'heal' | 'rally' | 'cast';
 export interface Fx {
   id: number;
   kind: FxKind;
@@ -221,6 +226,7 @@ export interface Fx {
   y: number;
   t: number;
   max: number;
+  color?: string; // tint, for the hero-colored cast burst
 }
 
 /** Something on the ground that goes off: a cursed jar, a venom pool, a thrown boulder, a falling shell. */
@@ -274,6 +280,7 @@ export interface FloatText {
   text: string;
   color: string;
   t: number;
+  vx: number; // sideways drift, so stacked numbers fan out
 }
 
 export interface Input {
@@ -284,6 +291,18 @@ export interface Input {
   dodge: boolean; // edge-triggered, cleared by engine
   ult?: boolean; // edge-triggered, cleared by engine
 }
+
+export type TravelTo = 'island' | 'home' | 'cave' | 'surface';
+export interface Travel {
+  kind: 'sail' | 'portal';
+  to: TravelTo;
+  t: number; // seconds so far
+  x: number; // where it set off from (the boat, or the cave mouth)
+  y: number;
+}
+/** How long the boat takes to sail off, and the crew to step through a portal. */
+export const TRAVEL_TIME = { sail: 1.8, portal: 1.1 };
+export const ARRIVE_TIME = 0.6;
 
 export interface Game {
   heroes: Hero[];
@@ -327,6 +346,20 @@ export interface Game {
   spawnCd: number;
   hurts: number; // hits the crew has taken (for the campaign's stars)
   npc: { x: number; y: number; talking: boolean; line: string } | null;
+  /** Sunod-sunod: kills chained before the timer runs out; a hit on the crew breaks it. */
+  combo: { n: number; t: number; best: number };
+  hitstop: number; // seconds the world holds still after a heavy blow
+  slowmo: number; // seconds of slowed time after a perfect dodge
+  waveHurts: number; // g.hurts when this wave began: a wave cleared without a hit pays a bonus
+  breather: number; // seconds of calm left before the next wave lands (loot flies to the crew meanwhile)
+  /** Leaving a place: the balangay sailing off, or the crew stepping through a cave's mouth. */
+  travel: Travel | null;
+  arrive: number; // seconds of fade-in left after landing somewhere new
+  home: boolean; // the last island is clear: the boat waiting is the one home
+  vows: VowId[]; // panata sworn for this run
+  /** Lamon ng Buwan: seconds the crew has spent fighting on this island; the serpent eats the moon meanwhile. */
+  lamon: number;
+  galit: number; // the creatures' fury from the waning moon, 0..LAMON_MAX
   result: 'dead' | 'victory' | null;
   nextId: number;
 }
@@ -345,6 +378,33 @@ export function currentStop(g: Game) {
 }
 
 export const REVIVE_TIME = 2;
+
+/**
+ * Lamon ng Buwan: while the crew fights on an island, the Bakunawa eats the moon. Every
+ * LAMON_STEP seconds the creatures grow wilder (faster feet, faster shots), up to LAMON_MAX.
+ * Clearing the island (or, on the watch, a wave) gives the moon back. Kiting forever loses.
+ */
+export const LAMON_STEP = 30;
+export const LAMON_MAX = 3;
+const GALIT_PACE = 0.2; // creature speed per stack of fury
+
+export const sworn = (g: Game, v: VowId) => g.vows.includes(v);
+
+/** Extra damage on every blow the crew takes: Mahirap and the vow of blood. */
+function biteOf(g: Game) {
+  return g.diff.bite + (sworn(g, 'dugo') ? 1 : 0);
+}
+
+/** How fast small creatures live: the island's depth, the moon's fury and the vow of wind. */
+function paceOf(g: Game) {
+  const stop = g.route[g.stage];
+  const depth = stop.kind === 'endless' ? Math.min(0.5, g.wave * 0.025) : 0.05 * (stop.tier - 1) + (g.cave ? 0.05 * g.cave.depth : 0);
+  return (1 + depth) * (1 + GALIT_PACE * g.galit) * (sworn(g, 'hangin') ? 1.25 : 1);
+}
+/** How long each hero's casting move plays, in seconds (looks only; the power lands at once). */
+export const CAST_TIME = { skill: 0.45, ult: 0.7 };
+/** How long an early press of dodge, skill or ultimate is remembered. */
+const INPUT_BUFFER = 0.15;
 const REVIVE_RANGE = 20;
 const NO_INPUT: Input = { mx: 0, my: 0, attack: false, skill: false, dodge: false };
 
@@ -398,6 +458,8 @@ function makeHero(lo: Loadout, slot: number): Hero {
     gone: false,
     weaponLv: 0,
     atkAnim: 0,
+    cast: 0,
+    castUlt: false,
     dustAt: 0,
     lv: 1,
     xp: 0,
@@ -405,6 +467,8 @@ function makeHero(lo: Loadout, slot: number): Hero {
     storm: 0,
     rise: 0,
     dog: null,
+    sakto: false,
+    buf: { dodge: 0, skill: 0, ult: 0 },
   };
 }
 
@@ -442,7 +506,21 @@ export function buildRoute(run: Run): Stop[] {
     case 'campaign': {
       const lv = levelById(run.level) ?? CHAPTERS[0].levels[0];
       const ch = CHAPTERS[lv.chapter - 1];
+      // the islands on the way first (cleared, blessed, sailed from), then the level's own
+      const pool = lv.pool.length ? lv.pool : ch.levels[3].pool;
+      const approach: Stop[] = approachRooms(lv).map((room, i) => ({
+        room,
+        kind: 'waves',
+        label: lv.id,
+        title: `Daan ${i + 1}: ${lv.title}`,
+        baybayin: ch.baybayin,
+        line: i === 0 ? 'The way in. Clear the island and sail on.' : 'Closer now. They know you are coming.',
+        pool,
+        waves: 1 + i,
+        tier: lv.tier,
+      }));
       return [
+        ...approach,
         { room: lv.room, kind: lv.kind, label: lv.id, title: lv.title, baybayin: ch.baybayin, line: lv.line, pool: lv.pool, waves: lv.waves, seconds: lv.seconds, elite: lv.elite, boss: lv.boss, tier: lv.tier },
       ];
     }
@@ -468,7 +546,7 @@ export function buildRoute(run: Run): Stop[] {
 }
 
 /** One loadout per player; slot 0 is the host (or the only player). */
-export function newGame(loadouts: Loadout[], run: Run = { mode: 'voyage' }, difficulty: 0 | 1 | 2 = 1): Game {
+export function newGame(loadouts: Loadout[], run: Run = { mode: 'voyage' }, difficulty: 0 | 1 | 2 = 1, vows: VowId[] = []): Game {
   const route = buildRoute(run);
   // one island on every voyage hides a cave, sometimes two
   const islands = route.map((_, i) => i).filter((i) => route[i].kind === 'waves' && i < route.length - 1);
@@ -512,6 +590,17 @@ export function newGame(loadouts: Loadout[], run: Run = { mode: 'voyage' }, diff
     spawnCd: 0,
     hurts: 0,
     npc: null,
+    combo: { n: 0, t: 0, best: 0 },
+    hitstop: 0,
+    slowmo: 0,
+    waveHurts: 0,
+    breather: 0,
+    travel: null,
+    arrive: 0,
+    home: false,
+    vows: run.mode === 'campaign' ? [] : [...vows],
+    lamon: 0,
+    galit: 0,
     result: null,
     nextId: 1,
   };
@@ -535,6 +624,12 @@ function resetRoom(g: Game) {
   g.hazards = [];
   g.eclipse = 0;
   g.spawnCd = 0;
+  g.hitstop = g.slowmo = g.breather = 0;
+  g.combo.n = g.combo.t = 0;
+  g.lamon = g.galit = 0;
+  g.travel = null;
+  g.home = false;
+  g.arrive = ARRIVE_TIME;
 }
 
 /** Stand the crew side by side at a spot (the landing beach, or a cave's steps). */
@@ -609,6 +704,7 @@ function enterCave(g: Game) {
     // the guardian: a champion grown huge in the dark, with hangers-on
     g.waves = 1;
     g.wave = 1;
+    g.waveHurts = g.hurts;
     spawnEnemy(g, pick(['kapre', 'tikbalang'] as EnemyType[]), 16 * TILE, 7.5 * TILE, true);
     for (let i = 0; i < 2 + g.heroes.length; i++) {
       const p = randomFloor(g, 80);
@@ -633,6 +729,7 @@ function leaveCave(g: Game) {
   g.shrine = s.shrine;
   g.boat = s.boat;
   g.wave = g.waves;
+  g.waveHurts = -1;
   placeCrew(g, s.door.x, s.door.y + 14);
   g.banner = { text: 'BALIK SA ISLA', sub: 'Back on the island. The balangay is waiting.', t: 2 };
 }
@@ -777,6 +874,7 @@ export function radiusOf(e: Enemy) {
 
 function spawnWave(g: Game) {
   g.wave++;
+  g.waveHurts = g.hurts;
   const stop = g.route[g.stage];
   const extra = (g.heroes.length - 1) * 2;
   if (stop.kind === 'endless') {
@@ -788,9 +886,14 @@ function spawnWave(g: Game) {
       return;
     }
     const n = Math.max(2, 3 + Math.floor(g.wave * 1.2) + extra + g.diff.extra);
+    const pool = stop.pool.slice(0, Math.min(stop.pool.length, 2 + Math.floor(g.wave / 2)));
     for (let i = 0; i < n; i++) {
       const p = randomFloor(g, 90);
-      spawnEnemy(g, pick(stop.pool.slice(0, Math.min(stop.pool.length, 2 + Math.floor(g.wave / 2)))), p.x, p.y);
+      spawnEnemy(g, pick(pool), p.x, p.y);
+    }
+    if (sworn(g, 'kampeon') || (g.wave > 3 && Math.random() < 0.08 * g.wave)) {
+      const p = randomFloor(g, 110);
+      spawnEnemy(g, pick(pool), p.x, p.y, true);
     }
     g.banner = { text: `WAVE ${g.wave}`, t: 1.4 };
     return;
@@ -802,6 +905,12 @@ function spawnWave(g: Game) {
     const p = randomFloor(g, 90);
     spawnEnemy(g, pick(pool), p.x, p.y);
   }
+  // past the first wave a champion sometimes leads the pack, and carries something worth taking
+  if (stop.kind !== 'elite' && ((g.wave > 1 && Math.random() < 0.25 + 0.1 * stop.tier) || sworn(g, 'kampeon'))) {
+    const p = randomFloor(g, 110);
+    spawnEnemy(g, pick(pool), p.x, p.y, true);
+  }
+  if (g.waves > 1 && stop.kind !== 'survive') g.banner = { text: `ALON ${g.wave}/${g.waves}`, t: 1.2 };
   if (stop.kind === 'elite' && stop.elite && g.wave === 1) {
     const p = randomFloor(g, 110);
     spawnEnemy(g, stop.elite, p.x, p.y, true);
@@ -810,10 +919,11 @@ function spawnWave(g: Game) {
 }
 
 export function addText(g: Game, x: number, y: number, text: string, color: string) {
-  g.texts.push({ id: g.nextId++, x, y, text, color, t: 0.8 });
+  g.texts.push({ id: g.nextId++, x, y, text, color, t: 0.8, vx: rand(-14, 14) });
 }
 
 function dropPickup(g: Game, kind: PickupKind, x: number, y: number, weapon?: WeaponId) {
+  if (kind === 'potion_health' && sworn(g, 'gutom')) kind = 'energy_orb';
   g.pickups.push({ id: g.nextId++, kind, x: x + rand(-4, 4), y: y + rand(-4, 4), t: 0, weapon, armed: true });
 }
 
@@ -859,6 +969,18 @@ export function shoot(g: Game, x: number, y: number, angle: number, speed: numbe
 }
 
 export function hurtHero(g: Game, h: Hero, dmg: number) {
+  if (h.dash > 0 && !h.sakto && !h.down && !g.result) {
+    // sakto: a blow slipped mid-roll. Time slows, light floods in, and the roll is ready again
+    h.sakto = true;
+    h.dodgeCd = 0;
+    h.light = Math.min(LIGHT_MAX, h.light + LIGHT_MAX * 0.2);
+    h.ult = Math.min(ULT_MAX, h.ult + 5);
+    g.slowmo = 0.7;
+    addText(g, h.x, h.y - 16, 'SAKTO!', '#82eed6');
+    addFx(g, 'sparkle', h.x, h.y - 6, 0.4);
+    sfx(g, 'dodge');
+    return;
+  }
   if (h.down || h.invuln > 0 || h.dash > 0 || h.dagit > 0 || g.result) return;
   if (h.shield > 0) {
     // the kalasag turns the blow aside
@@ -873,7 +995,10 @@ export function hurtHero(g: Game, h: Hero, dmg: number) {
     addText(g, h.x, h.y - 10, 'ASIN', '#fff6e4');
     return;
   }
+  dmg += biteOf(g);
   g.hurts++;
+  if (g.combo.n >= COMBO_TIERS[0].n) addText(g, h.x, h.y - 22, 'PUTOL', '#b2a8c4');
+  g.combo.n = g.combo.t = 0;
   let left = dmg;
   const absorbed = Math.min(h.armor, left);
   h.armor -= absorbed;
@@ -881,7 +1006,8 @@ export function hurtHero(g: Game, h: Hero, dmg: number) {
   h.hp -= left;
   h.invuln = 0.8;
   h.sinceHit = 0;
-  g.shake = 0.25;
+  g.shake = Math.max(g.shake, 0.3);
+  g.hitstop = Math.max(g.hitstop, 0.06); // a beat to feel the blow
   addText(g, h.x, h.y - 10, `-${dmg}`, left > 0 ? '#ff5a5a' : '#82eed6');
   sfx(g, 'hurt');
   if (h.hp <= 0 && h.rise > 0) {
@@ -924,6 +1050,8 @@ export function damageEnemy(g: Game, e: Enemy, dmg: number, by?: Hero) {
   }
   addText(g, e.x, e.y - 10, `${Math.round(d)}`, stunned ? '#ffe882' : '#ffffff');
   sfx(g, 'hit');
+  // every blow from a hero rocks a small creature back a little
+  if (by && !ENEMIES[e.type].boss && e.hp > 0) push(g, e, by.x, by.y + 3, e.elite ? 1.5 : 3);
   if (e.hp <= 0) {
     killEnemy(g, e, by);
     if (e.boss) bossDefeated(g, e);
@@ -932,10 +1060,57 @@ export function damageEnemy(g: Game, e: Enemy, dmg: number, by?: Hero) {
   }
 }
 
+/** Combo tiers: the count where each is reached, its call, and its color. */
+export const COMBO_TIERS = [
+  { n: 5, name: 'SUNOD!', color: '#ffe882' },
+  { n: 12, name: 'LIPOL!', color: '#ffba48' },
+  { n: 25, name: 'BANGIS!', color: '#ff8a64' },
+  { n: 40, name: 'MAHARLIKA!', color: '#ff8ad8' },
+];
+export const COMBO_TIME = 2.5;
+/** The calm between waves, in seconds. */
+export const BREATHER = 1.4;
+
+/** Which tier a chain has reached, 0 for none. */
+export function comboTier(n: number) {
+  let t = 0;
+  COMBO_TIERS.forEach((c, i) => {
+    if (n >= c.n) t = i + 1;
+  });
+  return t;
+}
+
+/** A kill extends the chain; higher tiers pay more barya, light and antas for every kill. */
+function chainKill(g: Game, e: Enemy, by?: Hero) {
+  const c = g.combo;
+  c.n++;
+  c.t = COMBO_TIME;
+  c.best = Math.max(c.best, c.n);
+  const tier = comboTier(c.n);
+  if (tier && c.n === COMBO_TIERS[tier - 1].n) {
+    const call = COMBO_TIERS[tier - 1];
+    const h = by ?? g.heroes[0];
+    addText(g, h.x, h.y - 26, call.name, call.color);
+    addFx(g, 'rally', h.x, h.y, 0.5);
+    sfx(g, 'boon');
+    g.shake = Math.max(g.shake, 0.2);
+  }
+  for (let i = 0; i < tier; i++) dropPickup(g, i % 2 ? 'energy_orb' : 'coin', e.x, e.y);
+  return tier;
+}
+
 function killEnemy(g: Game, e: Enemy, by?: Hero) {
   g.kills++;
   addFx(g, 'poof', e.x, e.y, 0.36);
-  gainXp(g, Math.ceil(e.maxHp / (3 * partyScale(g))));
+  const tier = chainKill(g, e, by);
+  gainXp(g, Math.ceil((e.maxHp / (3 * partyScale(g))) * (1 + 0.15 * tier)));
+  // the world catches its breath on a kill: a heartbeat for a creature, longer for a champion
+  g.hitstop = Math.max(g.hitstop, ENEMIES[e.type].boss ? 0.25 : e.elite ? 0.12 : 0.045);
+  if (e.elite && !g.cave) {
+    // a champion carries a whetstone or herbs
+    dropPickup(g, Math.random() < 0.5 ? 'whetstone' : 'potion_health', e.x, e.y);
+    addText(g, e.x, e.y - 18, 'KAMPEON!', '#ffba48');
+  }
   if (g.cave && e.elite) {
     // the cave's guardian falls; its hoard is behind it
     g.chest = { x: e.x, y: e.y, open: false, big: true };
@@ -1028,9 +1203,27 @@ export function advanceDialog(g: Game) {
 /** Advance the world by `dt`. `inputs[slot]` drives each hero; a missing input stands still. */
 export function update(g: Game, inputs: Input[], dt: number) {
   if (g.result) return;
+  if (g.arrive > 0) g.arrive = Math.max(0, g.arrive - dt);
   if (g.dialog) {
     for (const input of inputs) input.skill = input.dodge = false;
     return;
+  }
+  if (g.travel) {
+    updateTravel(g, dt);
+    return;
+  }
+  if (g.hitstop > 0) {
+    // inputs stay queued through the freeze, so a tap is never lost
+    g.hitstop -= dt;
+    return;
+  }
+  if (g.slowmo > 0) {
+    g.slowmo -= dt;
+    dt *= 0.35;
+  }
+  if (g.combo.t > 0) {
+    g.combo.t -= dt;
+    if (g.combo.t <= 0) g.combo.n = 0;
   }
   g.time += dt;
   g.shake = Math.max(0, g.shake - dt);
@@ -1046,6 +1239,7 @@ export function update(g: Game, inputs: Input[], dt: number) {
   updateShore(g, dt);
   updateHazards(g, dt);
   updateSurvive(g, dt);
+  updateLamon(g, dt);
   if (g.npc) {
     const npc = g.npc;
     npc.talking = g.heroes.some((h) => dist(h.x, h.y, npc.x, npc.y) < 36);
@@ -1054,19 +1248,43 @@ export function update(g: Game, inputs: Input[], dt: number) {
   for (const t of g.texts) {
     t.t -= dt;
     t.y -= 18 * dt;
+    t.x += t.vx * dt;
+    t.vx *= 1 - Math.min(1, 4 * dt);
   }
   g.texts = g.texts.filter((t) => t.t > 0);
 
   // island flow: waves, then the shrine and the boat (or, on the last island, victory)
   const stop = g.route[g.stage];
   if (stop.kind !== 'port' && !g.boat && !g.exit && g.enemies.length === 0 && !(stop.kind === 'survive' && g.timer > 0)) {
+    if (g.wave > 0 && stop.kind !== 'boss' && g.hurts === g.waveHurts) {
+      // malinis: the wave fell without the crew taking a hit
+      const h = standing(g)[0] ?? g.heroes[0];
+      for (let i = 0; i < 4 + g.wave; i++) dropPickup(g, 'coin', h.x, h.y - 10);
+      dropPickup(g, 'energy_orb', h.x, h.y - 10);
+      addText(g, h.x, h.y - 30, 'MALINIS!', '#82eed6');
+      sfx(g, 'coin');
+      g.waveHurts = -1; // paid once
+    }
     if (stop.kind === 'endless' || g.wave < g.waves) {
-      spawnWave(g);
+      // a breath between waves: the loot comes in, then the next wave lands
+      if (g.breather <= 0) {
+        g.breather = BREATHER;
+        if (stop.kind === 'endless') g.lamon = g.galit = 0; // the moon comes back between waves of the watch
+      }
+      else {
+        g.breather -= dt;
+        if (g.breather <= 0) spawnWave(g);
+      }
     } else if (g.cave) {
       g.exit = { ...DOCK };
       if (g.cave.depth < CAVE_DEPTH) g.banner = { text: 'MAY DAAN PABABA', sub: 'A way down. Take the steps to go deeper.', t: 2 };
     } else if (g.stage === g.route.length - 1) {
-      g.result = 'victory';
+      // the night is won: a last kaban, and the balangay home
+      g.home = true;
+      g.boat = { ...DOCK };
+      const spot = randomFloor(g, 40, [g.boat]);
+      g.chest = { x: spot.x, y: spot.y, open: false, big: stop.kind === 'boss' };
+      g.banner = { text: 'TAGUMPAY!', sub: 'Open the kaban, then board the balangay home.', t: 2.6 };
       sfx(g, 'victory');
     } else {
       g.boat = { ...DOCK };
@@ -1085,12 +1303,11 @@ export function update(g: Game, inputs: Input[], dt: number) {
   const touching = (o: { x: number; y: number } | null, r: number) => !!o && standing(g).some((h) => dist(h.x, h.y, o.x, o.y) < r);
   if (g.chest && !g.chest.open && touching(g.chest, 14)) openChest(g, g.chest);
   if (g.caveDoor && touching(g.caveDoor, 10) && !g.heroes.some((h) => h.choice)) {
-    enterCave(g);
+    setOff(g, 'portal', 'cave', g.caveDoor);
     return;
   }
   if (g.exit && touching(g.exit, 10)) {
-    if (g.cave && g.cave.depth < CAVE_DEPTH) enterCave(g);
-    else leaveCave(g);
+    setOff(g, 'portal', g.cave && g.cave.depth < CAVE_DEPTH ? 'cave' : 'surface', g.exit);
     return;
   }
   // every hero gets their own blessing at the dambana
@@ -1105,7 +1322,78 @@ export function update(g: Game, inputs: Input[], dt: number) {
   // anyone can launch the balangay once nobody is still choosing a blessing
   const boat = g.boat;
   if (boat && !g.heroes.some((h) => h.choice) && standing(g).some((h) => dist(h.x, h.y, boat.x, boat.y) < 10)) {
-    enterRoom(g, g.stage + 1);
+    setOff(g, 'sail', g.home ? 'home' : 'island', boat);
+  }
+}
+
+/** Board the balangay or step into a cave mouth: the world holds while the crew goes. */
+function setOff(g: Game, kind: Travel['kind'], to: TravelTo, from: { x: number; y: number }) {
+  g.travel = { kind, to, t: 0, x: from.x, y: from.y };
+  g.bullets = g.bullets.filter((b) => b.fromHero);
+  if (kind === 'sail') {
+    sfx(g, 'sail');
+    g.banner = to === 'home' ? { text: 'PAUWI NA', sub: 'Home across the water, under the moon you saved.', t: TRAVEL_TIME.sail } : { text: 'TULAK NA!', sub: 'Push off. The next island waits.', t: TRAVEL_TIME.sail };
+  } else {
+    sfx(g, 'splash');
+    addFx(g, 'ring', from.x, from.y, 0.6);
+    addFx(g, 'sparkle', from.x, from.y - 6, 0.5);
+  }
+}
+
+/** The crew drawn in toward the boat or the portal, then on to wherever they were going. */
+function updateTravel(g: Game, dt: number) {
+  const tr = g.travel!;
+  tr.t += dt;
+  g.time += dt;
+  for (const f of g.fx) f.t -= dt;
+  g.fx = g.fx.filter((f) => f.t > 0);
+  if (g.banner) {
+    g.banner.t -= dt;
+    if (g.banner.t <= 0) g.banner = null;
+  }
+  // everyone still standing walks to the boat (or is pulled into the portal)
+  const pull = Math.min(1, dt * (tr.kind === 'sail' ? 6 : 4));
+  for (const h of standing(g)) {
+    h.x += (tr.x - h.x) * pull;
+    h.y += (tr.y - h.y) * pull;
+    h.moving = tr.kind === 'sail';
+  }
+  if (tr.kind === 'portal' && Math.random() < dt * 12) addFx(g, 'sparkle', tr.x + rand(-8, 8), tr.y - rand(0, 14), 0.4);
+  if (tr.t < TRAVEL_TIME[tr.kind]) return;
+  g.travel = null;
+  switch (tr.to) {
+    case 'island':
+      enterRoom(g, g.stage + 1);
+      break;
+    case 'home':
+      g.result = 'victory';
+      break;
+    case 'cave':
+      enterCave(g);
+      break;
+    case 'surface':
+      leaveCave(g);
+      break;
+  }
+}
+
+/** Lamon ng Buwan: the moon wanes while creatures stand on the island, and they grow wild. */
+function updateLamon(g: Game, dt: number) {
+  const stop = g.route[g.stage];
+  // the great spirits and the dawn watch keep their own clocks
+  if (stop.kind === 'port' || stop.kind === 'boss' || stop.kind === 'survive') return;
+  if (!g.enemies.some((e) => e.hp > 0 && !ENEMIES[e.type].boss)) return;
+  g.lamon += dt * (sworn(g, 'lamon') ? 2 : 1);
+  const galit = Math.min(LAMON_MAX, Math.floor(g.lamon / LAMON_STEP));
+  if (galit > g.galit) {
+    g.galit = galit;
+    g.shake = Math.max(g.shake, 0.35);
+    sfx(g, 'roar');
+    g.banner = {
+      text: galit === LAMON_MAX ? 'LAMON NA ANG BUWAN' : 'NILALAMON ANG BUWAN',
+      sub: galit === LAMON_MAX ? 'The moon is gone. The creatures run wild.' : 'The serpent feeds. Finish them before the moon is gone.',
+      t: 2,
+    };
   }
 }
 
@@ -1139,7 +1427,8 @@ function updateHazards(g: Game, dt: number) {
   for (const z of g.hazards) {
     z.t -= dt;
     if (z.kind === 'pool') {
-      for (const h of g.heroes) if (dist(h.x, h.y + 4, z.x, z.y) < z.r) hurtHero(g, h, z.dmg);
+      // rolling through venom is no clever dodge: the pool only stings those on foot
+      for (const h of g.heroes) if (h.dash <= 0 && dist(h.x, h.y + 4, z.x, z.y) < z.r) hurtHero(g, h, z.dmg);
       if (z.t > 0) keep.push(z);
       continue;
     }
@@ -1167,8 +1456,8 @@ function updateHazards(g: Game, dt: number) {
   g.hazards = keep;
 }
 
-export function addFx(g: Game, kind: Fx['kind'], x: number, y: number, t: number) {
-  g.fx.push({ id: g.nextId++, kind, x, y, t, max: t });
+export function addFx(g: Game, kind: Fx['kind'], x: number, y: number, t: number, color?: string) {
+  g.fx.push({ id: g.nextId++, kind, x, y, t, max: t, color });
 }
 
 export function addHazard(g: Game, kind: Hazard['kind'], x: number, y: number, r: number, t: number, dmg: number, owner?: number) {
@@ -1240,7 +1529,10 @@ function slash(g: Game, h: Hero, aim: number, reach: number, arc: number, dmg: n
     if (d < reach + radiusOf(e) && (d < radiusOf(e) + 6 || angleDiff(Math.atan2(e.y - cy, e.x - h.x), aim) < arc)) {
       const w = WEAPONS[h.weapon];
       const crit = w.melee && w.crit && Math.random() < w.crit;
-      if (crit) addText(g, e.x, e.y - 16, 'SAPOL!', '#ffba48');
+      if (crit) {
+        addText(g, e.x, e.y - 16, 'SAPOL!', '#ffba48');
+        g.hitstop = Math.max(g.hitstop, 0.03);
+      }
       damageEnemy(g, e, crit ? dmg * 2 : dmg, h);
       if (w.melee && w.poison) {
         e.poison = w.poison;
@@ -1269,7 +1561,8 @@ function updateHero(g: Game, h: Hero, input: Input, dt: number) {
   if (h.down || h.choice) {
     // the fallen wait for help; a player at the dambana is busy choosing
     h.moving = false;
-    input.skill = input.dodge = false;
+    input.skill = input.dodge = input.ult = false;
+    h.buf.dodge = h.buf.skill = h.buf.ult = 0;
     return;
   }
   h.invuln = Math.max(0, h.invuln - dt);
@@ -1277,6 +1570,7 @@ function updateHero(g: Game, h: Hero, input: Input, dt: number) {
   h.dodgeCd = Math.max(0, h.dodgeCd - dt);
   h.swing = Math.max(0, h.swing - dt);
   h.spin = Math.max(0, h.spin - dt);
+  h.cast = Math.max(0, h.cast - dt);
   h.shield = Math.max(0, h.shield - dt);
   h.slow = Math.max(0, h.slow - dt);
   h.atkAnim = Math.max(0, h.atkAnim - dt);
@@ -1298,10 +1592,12 @@ function updateHero(g: Game, h: Hero, input: Input, dt: number) {
   h.sinceHit += dt;
   updatePowers(g, h, dt);
 
-  // amulets recharge after a quiet moment
-  if (h.sinceHit > 3 / m.regen && h.armor < h.maxArmor) {
-    h.armorTick += dt * m.regen;
-    if (h.armorTick >= 1) {
+  // amulets recharge after a quiet moment (under the vow of no fence, only on a cleared island)
+  const regen = m.regen * g.diff.regen;
+  const fenced = !sworn(g, 'bakod') || g.enemies.length === 0;
+  if (fenced && h.sinceHit > 4 / regen && h.armor < h.maxArmor) {
+    h.armorTick += dt * regen;
+    if (h.armorTick >= 1.5) {
       h.armorTick = 0;
       h.armor++;
     }
@@ -1317,14 +1613,23 @@ function updateHero(g: Game, h: Hero, input: Input, dt: number) {
     my /= mag;
   }
 
+  // a press a moment too early is held, and fires the instant it can
+  const b = h.buf;
+  if (input.dodge) b.dodge = INPUT_BUFFER;
+  if (input.skill) b.skill = INPUT_BUFFER;
+  if (input.ult) b.ult = INPUT_BUFFER;
+  input.dodge = input.skill = input.ult = false;
+
   // dodge (iwas): a short roll through danger
-  if (input.dodge) {
-    input.dodge = false;
-    if (h.dodgeCd <= 0) {
+  if (b.dodge > 0) {
+    b.dodge -= dt;
+    if (h.dodgeCd <= 0 && h.dash <= 0) {
+      b.dodge = 0;
       const m2 = Math.hypot(mx, my);
       h.dashDx = m2 > 0.1 ? mx / m2 : h.facing;
       h.dashDy = m2 > 0.1 ? my / m2 : 0;
       h.dash = 0.2;
+      h.sakto = false;
       h.invuln = Math.max(h.invuln, 0.3);
       h.dodgeCd = 0.9 * m.dodgeCd;
       addFx(g, 'dust', h.x, h.y + 7, 0.36);
@@ -1352,13 +1657,19 @@ function updateHero(g: Game, h: Hero, input: Input, dt: number) {
   else if (mag > 0.15) h.aim = Math.atan2(my, mx);
   h.facing = Math.cos(h.aim) < 0 ? -1 : 1;
 
-  if (input.skill) {
-    input.skill = false;
-    if (h.light >= LIGHT_MAX) castSkill(g, h);
+  if (b.skill > 0) {
+    b.skill -= dt;
+    if (h.light >= LIGHT_MAX) {
+      b.skill = 0;
+      castSkill(g, h);
+    }
   }
-  if (input.ult) {
-    input.ult = false;
-    if (h.ult >= ULT_MAX) castUlt(g, h);
+  if (b.ult > 0) {
+    b.ult -= dt;
+    if (h.ult >= ULT_MAX) {
+      b.ult = 0;
+      castUlt(g, h);
+    }
   }
 
   const w = WEAPONS[h.weapon];
@@ -1388,13 +1699,25 @@ function updateHero(g: Game, h: Hero, input: Input, dt: number) {
   }
 }
 
+/**
+ * The moment every cast shares, whoever the hero: the casting pose, a burst in the hero's color,
+ * the power's name called out, and a shake. Each power then adds its own effect.
+ */
+function castFlourish(g: Game, h: Hero, name: string, ult: boolean) {
+  h.cast = ult ? CAST_TIME.ult : CAST_TIME.skill;
+  h.castUlt = ult;
+  addFx(g, 'cast', h.x, h.y + 3, ult ? 0.7 : 0.45, h.def.color);
+  addFx(g, 'sparkle', h.x, h.y - 12, 0.3);
+  addText(g, h.x, h.y - (ult ? 18 : 14), `${name.toUpperCase()}!`, ult ? '#ff8ad8' : '#ffe882');
+  g.shake = Math.max(g.shake, ult ? 0.35 : 0.15);
+}
+
 /** The ultimates: big moments that change a fight, charged slowly by kills and damage. */
 function castUlt(g: Game, h: Hero) {
   h.ult = 0;
   h.skillHits = BOSS_SKILL_HITS;
   sfx(g, 'stun');
-  addText(g, h.x, h.y - 18, `${h.def.ult.name.toUpperCase()}!`, '#ff8ad8');
-  g.shake = 0.35;
+  castFlourish(g, h, h.def.ult.name, true);
   switch (h.def.id) {
     case 'kidlat': // lightning on every creature
       for (const e of [...g.enemies]) {
@@ -1543,13 +1866,13 @@ function castSkill(g: Game, h: Hero) {
   h.light = 0;
   h.skillHits = BOSS_SKILL_HITS;
   sfx(g, 'skill');
+  castFlourish(g, h, h.def.skill.name, false);
   switch (h.def.id) {
     case 'kidlat':
       slash(g, h, 0, 46 * h.mods.reach, Math.PI + 0.01, 14);
       h.spin = 0.35;
       h.invuln = Math.max(h.invuln, 0.4);
       g.shake = 0.2;
-      addText(g, h.x, h.y - 14, 'BAGYO!', '#ffe882');
       break;
     case 'liksi':
       for (let i = 0; i < 24; i++) {
@@ -1572,11 +1895,11 @@ function castSkill(g: Game, h: Hero) {
     case 'amihan':
       h.hp = Math.min(h.maxHp, h.hp + 2);
       h.armor = h.maxArmor;
-      addText(g, h.x, h.y - 14, '+2 TAMBAL', '#62b24a');
+      addFx(g, 'heal', h.x, h.y - 4, 0.6);
+      addText(g, h.x, h.y - 24, '+2', '#62b24a');
       break;
     case 'banog':
       h.shield = 3;
-      addText(g, h.x, h.y - 14, 'KALASAG!', '#82eed6');
       break;
     case 'dalisay': // a gong blast: everything close is stunned
       addFx(g, 'ring', h.x, h.y, 0.5);
@@ -1587,26 +1910,23 @@ function castSkill(g: Game, h: Hero) {
       }
       for (const gong of g.gongs) if (dist(gong.x, gong.y, h.x, h.y) < 80) ringGong(g, gong);
       g.shake = 0.25;
-      addText(g, h.x, h.y - 14, 'TAGUNGGO!', '#ff8ad8');
       break;
     case 'hiraya': { // a fishing net thrown ahead holds what it lands on
       const nx = h.x + Math.cos(h.aim) * 70;
       const ny = h.y + Math.sin(h.aim) * 70;
       addFx(g, 'ring', nx, ny, 0.5);
       for (const e of g.enemies) if (e.hp > 0 && dist(e.x, e.y, nx, ny) < 40 + radiusOf(e)) e.stun = Math.max(e.stun, ENEMIES[e.type].boss ? 1.2 : 2.5);
-      addText(g, h.x, h.y - 14, 'LAMBAT!', '#82eed6');
       break;
     }
     case 'lamang':
       h.dog = { x: h.x + h.facing * 8, y: h.y + 4, t: 6, bite: 0 };
-      addText(g, h.x, h.y - 14, 'ASONG PUTI!', '#fff6e4');
       break;
     case 'urduja': // the war cry: everyone close fights harder
       addFx(g, 'rally', h.x, h.y, 0.5);
       for (const o of standing(g)) {
         if (dist(o.x, o.y, h.x, h.y) > 90) continue;
         o.rally = 5;
-        addText(g, o.x, o.y - 14, 'LABAN!', '#ff8a64');
+        if (o !== h) addText(g, o.x, o.y - 14, 'LABAN!', '#ff8a64');
       }
       g.shake = 0.15;
       break;
@@ -1688,6 +2008,7 @@ function chaseDir(g: Game, e: Enemy, h: Hero, field: number[], ux: number, uy: n
 }
 
 function updateEnemies(g: Game, dt: number) {
+  const pace = paceOf(g);
   // each creature hunts the closest hero still standing
   const fields = new Map<number, number[]>();
   const fieldFor = (h: Hero) => {
@@ -1722,8 +2043,10 @@ function updateEnemies(g: Game, dt: number) {
       continue;
     }
     if (e.hp <= 0) continue;
-    e.t += dt;
-    e.cd -= dt;
+    // creatures live faster on deeper islands, under a waning moon, and under the vow of wind
+    const sdt = dt * pace;
+    e.t += sdt;
+    e.cd -= sdt;
     const def = ENEMIES[e.type];
     const h = nearestHero(g, e.x, e.y);
     const dx = h.x - e.x;
@@ -1734,23 +2057,23 @@ function updateEnemies(g: Game, dt: number) {
     const hw = radiusOf(e) - 1;
     const aim = Math.atan2(dy, dx);
     const ai = e.ai;
-    ai.t -= dt;
+    ai.t -= sdt;
 
     switch (e.type) {
       case 'duwende': {
         const hop = Math.max(0, Math.sin(e.t * 5));
-        moveBody(g, e, ux * def.speed * 1.8 * hop * dt, uy * def.speed * 1.8 * hop * dt, hw);
+        moveBody(g, e, ux * def.speed * 1.8 * hop * sdt, uy * def.speed * 1.8 * hop * sdt, hw);
         break;
       }
       case 'manananggal': {
         const wob = Math.sin(e.t * 6) * 0.9;
-        moveBody(g, e, (ux - uy * wob) * def.speed * dt, (uy + ux * wob) * def.speed * dt, hw);
+        moveBody(g, e, (ux - uy * wob) * def.speed * sdt, (uy + ux * wob) * def.speed * sdt, hw);
         break;
       }
       case 'tikbalang': {
         const want = d > 80 ? 1 : d < 55 ? -1 : 0;
         const side = Math.sin(e.t * 1.3);
-        moveBody(g, e, (ux * want - uy * side * 0.6) * def.speed * dt, (uy * want + ux * side * 0.6) * def.speed * dt, hw);
+        moveBody(g, e, (ux * want - uy * side * 0.6) * def.speed * sdt, (uy * want + ux * side * 0.6) * def.speed * sdt, hw);
         if (e.cd <= 0 && d < 200 && lineOfSight(g, e.x, e.y, h.x, h.y)) {
           shoot(g, e.x, e.y + 2, aim + rand(-0.1, 0.1), 85, 1, false, 'shot_enemy');
           e.cd = rand(1.4, 2.0);
@@ -1759,7 +2082,7 @@ function updateEnemies(g: Game, dt: number) {
       }
       case 'kapre': {
         const want = d > 100 ? 1 : d < 60 ? -1 : 0;
-        moveBody(g, e, ux * want * def.speed * dt, uy * want * def.speed * dt, hw);
+        moveBody(g, e, ux * want * def.speed * sdt, uy * want * def.speed * sdt, hw);
         if (e.cd <= 0 && d < 220 && lineOfSight(g, e.x, e.y, h.x, h.y)) {
           for (const off of [-0.25, 0, 0.25]) shoot(g, e.x, e.y + 2, aim + off, 75, 1, false, 'shot_enemy');
           e.cd = rand(2, 2.6);
@@ -1769,7 +2092,7 @@ function updateEnemies(g: Game, dt: number) {
       case 'sigbin': {
         // stalks, gathers itself (shaking), then charges in a straight line
         if (ai.mode === 'walk') {
-          moveBody(g, e, ux * def.speed * dt, uy * def.speed * dt, hw);
+          moveBody(g, e, ux * def.speed * sdt, uy * def.speed * sdt, hw);
           if (ai.t <= 0 && d < 140) {
             ai.mode = 'aim';
             ai.t = 0.5;
@@ -1785,7 +2108,7 @@ function updateEnemies(g: Game, dt: number) {
         } else {
           const bx = e.x;
           const by = e.y;
-          moveBody(g, e, ai.dx * 200 * dt, ai.dy * 200 * dt, hw);
+          moveBody(g, e, ai.dx * 200 * sdt, ai.dy * 200 * sdt, hw);
           if (ai.t <= 0 || (e.x === bx && e.y === by)) {
             ai.mode = 'walk';
             ai.t = rand(1.5, 2.5);
@@ -1797,8 +2120,8 @@ function updateEnemies(g: Game, dt: number) {
         // drifts over land and water alike, then bursts into a ring of fire
         // it never settles over rocks or trees, where shots could not reach it
         const want = d > 70 ? 1 : -0.4;
-        const nx = Math.max(TILE, Math.min(ROOM_W - TILE, e.x + (ux * want - uy * Math.sin(e.t)) * def.speed * dt));
-        const ny = Math.max(TILE, Math.min(ROOM_H - TILE, e.y + (uy * want + ux * Math.sin(e.t)) * def.speed * dt));
+        const nx = Math.max(TILE, Math.min(ROOM_W - TILE, e.x + (ux * want - uy * Math.sin(e.t)) * def.speed * sdt));
+        const ny = Math.max(TILE, Math.min(ROOM_H - TILE, e.y + (uy * want + ux * Math.sin(e.t)) * def.speed * sdt));
         if (!shotBlocked(g, nx, e.y)) e.x = nx;
         if (!shotBlocked(g, e.x, ny)) e.y = ny;
         if (e.cd <= 0 && d < 200) {
@@ -1810,13 +2133,13 @@ function updateEnemies(g: Game, dt: number) {
       case 'tiyanak': {
         // scurries close, then leaps
         if (ai.mode === 'leap') {
-          moveBody(g, e, ai.dx * 170 * dt, ai.dy * 170 * dt, hw);
+          moveBody(g, e, ai.dx * 170 * sdt, ai.dy * 170 * sdt, hw);
           if (ai.t <= 0) {
             ai.mode = 'walk';
             ai.t = rand(1, 1.8);
           }
         } else {
-          moveBody(g, e, ux * def.speed * dt, uy * def.speed * dt, hw);
+          moveBody(g, e, ux * def.speed * sdt, uy * def.speed * sdt, hw);
           if (ai.t <= 0 && d < 60) {
             ai.mode = 'leap';
             ai.t = 0.3;
@@ -2286,9 +2609,11 @@ function updatePickups(g: Game, dt: number) {
     p.t += dt;
     const h = nearestHero(g, p.x, p.y);
     const d = dist(h.x, h.y, p.x, p.y);
-    if ((p.kind === 'coin' || p.kind === 'energy_orb') && d < 44) {
-      p.x += ((h.x - p.x) / d) * 120 * dt;
-      p.y += ((h.y - p.y) / d) * 120 * dt;
+    // between waves every coin and light flies home
+    const pull = g.breather > 0 ? 260 : d < 44 ? 120 : 0;
+    if ((p.kind === 'coin' || p.kind === 'energy_orb') && pull && d > 1) {
+      p.x += ((h.x - p.x) / d) * pull * dt;
+      p.y += ((h.y - p.y) / d) * pull * dt;
     }
     if (p.kind === 'weapon') {
       if (!p.armed && standing(g).every((o) => dist(o.x, o.y, p.x, p.y) > 14)) p.armed = true;

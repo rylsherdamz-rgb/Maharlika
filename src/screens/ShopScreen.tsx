@@ -135,7 +135,9 @@ export default function ShopScreen({ onBack }: { onBack: () => void }) {
 
   const priceText = (i: Item) => (i.currency === 'store' ? (i.label ?? '') : `${i.price}${i.currency === 'ginto' ? ' G' : ''}`);
   const busy = store.busy !== null;
-  const message = tab === 'premium' ? (note ?? store.message) : note;
+  const short = item && item.price !== null && item.currency !== 'store' ? item.price - purse : 0;
+  // the store's own news (prices loading, a purchase settled) only concerns the real-money items
+  const message = note ?? (item?.currency === 'store' ? store.message : null);
 
   return (
     <Screen
@@ -175,7 +177,16 @@ export default function ShopScreen({ onBack }: { onBack: () => void }) {
       <View style={styles.body}>
         <Scroll style={{ flex: 1 }} contentContainerStyle={styles.grid}>
           {items.map((i) => (
-            <Card key={i.id} selected={i.id === item?.id} onPress={() => setSel(i.id)} style={styles.card}>
+            <Card
+              key={i.id}
+              selected={i.id === item?.id}
+              onPress={() => {
+                // a message about the last purchase belongs to that item, not the next one
+                setSel(i.id);
+                setNote(null);
+              }}
+              style={styles.card}
+            >
               <Sprite name={i.icon} size={36} />
               <PixelText size={7} color={i.id === item?.id ? C.gold : C.text} style={{ marginTop: 4 }}>
                 {i.name.split('  ')[0].toUpperCase()}
@@ -187,7 +198,7 @@ export default function ShopScreen({ onBack }: { onBack: () => void }) {
           ))}
         </Scroll>
         {item && (
-          <View style={styles.detail}>
+          <Scroll style={styles.detail} contentContainerStyle={{ padding: 12 }}>
             <Sprite name={item.icon} size={56} />
             <PixelText size={12} color={C.gold} style={{ marginTop: 6 }}>
               {item.name.toUpperCase()}
@@ -195,10 +206,17 @@ export default function ShopScreen({ onBack }: { onBack: () => void }) {
             <PixelText size={8} shadow={false} style={{ marginTop: 4 }}>
               {item.text}
             </PixelText>
-            {message && (
+            {message ? (
               <PixelText size={8} color={C.teal} style={{ marginTop: 8 }}>
                 {message}
               </PixelText>
+            ) : (
+              short > 0 && (
+                // say why the button is grey
+                <PixelText size={8} color={C.dim} style={{ marginTop: 8 }}>
+                  {`You need ${short.toLocaleString()} more ${item.currency}.`}
+                </PixelText>
+              )
             )}
             {tab === 'premium' && (
               <>
@@ -216,7 +234,7 @@ export default function ShopScreen({ onBack }: { onBack: () => void }) {
                 )}
               </>
             )}
-          </View>
+          </Scroll>
         )}
       </View>
     </Screen>
@@ -227,5 +245,5 @@ const styles = StyleSheet.create({
   body: { flex: 1, flexDirection: 'row', gap: 14 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   card: { width: 96, minHeight: 84 },
-  detail: { width: '36%', padding: 12, backgroundColor: C.surface, borderWidth: 2, borderColor: C.line },
+  detail: { width: '36%', flexGrow: 0, backgroundColor: C.surface, borderWidth: 2, borderColor: C.line },
 });

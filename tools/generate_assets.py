@@ -1065,6 +1065,152 @@ BTN_DODGE = [  # gust of wind
     "...WWWWWW.......",
     ".........W......",
 ]
+# Each hero's skill gets its own mark on the skill button (the frame stays the same for all).
+SKILL_ICONS = {
+    "kidlat": [  # Bagyo: the whirl, with his lightning at its heart
+        "",
+        ".....WWWWWW.....",
+        "...WW......W....",
+        "..W..........C..",
+        ".W.......YY..C..",
+        ".W......YY......",
+        "W......YY.....W.",
+        "W.....YYYYY...W.",
+        "W.......YY....W.",
+        "......YY......W.",
+        "..C..YY......W..",
+        "..C..Y......W...",
+        "....W......WW...",
+        ".....WWWWWW.....",
+    ],
+    "liksi": [  # Ulan ng Pana: arrows in every direction
+        "",
+        ".......G........",
+        "..G....W....G...",
+        "...W...W...W....",
+        "....W..W..W.....",
+        ".....W.W.W......",
+        "......NNN.......",
+        ".GWWWWNYNWWWWG..",
+        "......NNN.......",
+        ".....W.W.W......",
+        "....W..W..W.....",
+        "...W...W...W....",
+        "..G....W....G...",
+        ".......G........",
+    ],
+    "mayumi": [  # Anito Ring: a ring of spirit orbs
+        "",
+        "......CC........",
+        "..CC..VC..CC....",
+        "..VC......VC....",
+        "................",
+        "CC.....T.....CC.",
+        "VC....TCT....VC.",
+        "......CVC.......",
+        ".......T........",
+        "................",
+        "..CC......CC....",
+        "..VC..CC..VC....",
+        "......VC........",
+    ],
+    "amihan": [  # Tambal: a healing leaf and the cross
+        "", "",
+        "........GG......",
+        ".......GGGG.....",
+        "......GGgGGG....",
+        ".....GGgGGGG....",
+        "....GGgGGWGG....",
+        "....GgGGWWWG....",
+        "....gGGGGWGG....",
+        "...g.GGGGGG.....",
+        "..g...GGGG......",
+        ".g..............",
+    ],
+    "banog": [  # Kalasag: the long shield
+        "",
+        "....yyyyyyy.....",
+        "...yRRRRRRRy....",
+        "...yRrRRRrRy....",
+        "...yRRRYRRRy....",
+        "...yRRYAYRRy....",
+        "...yRRRYRRRy....",
+        "...yRrRRRrRy....",
+        "...yRRRRRRRy....",
+        "....yRRRRRy.....",
+        ".....yRRRy......",
+        "......yyy.......",
+    ],
+    "alon": [  # Kanyon: three shells bursting
+        "",
+        "..........O.....",
+        "....Y....OYO....",
+        "...YAY....O.....",
+        "....Y...........",
+        "................",
+        ".......SSSS.....",
+        "......SWSSSs....",
+        "......SSSSSs....",
+        "...O..SSSSss....",
+        "..OYO..ssss.....",
+        "...O............",
+    ],
+    "dalisay": [  # Tagunggo: the gong and its blast
+        "",
+        "..M..........M..",
+        ".M...yyyyyy...M.",
+        "M...yAAAAAAy...M",
+        "M..yAAyyyyAAy..M",
+        "M..yAyYYYYyAy..M",
+        "M..yAyYWYYyAy..M",
+        "M..yAyYYYYyAy..M",
+        "M..yAAyyyyAAy..M",
+        "M...yAAAAAAy...M",
+        ".M...yyyyyy...M.",
+        "..M..........M..",
+    ],
+    "hiraya": [  # Lambat: the thrown net
+        "",
+        "......wwww......",
+        "....w.w..w.w....",
+        "...wwwwwwwwww...",
+        "..w..w.w..w..w..",
+        "..wwwwwwwwwwww..",
+        "..w..w.w..w..w..",
+        "..wwwwwwwwwwww..",
+        "...w.w.w..w.w...",
+        "....wwwwwwww....",
+        "....S.S..S.S....",
+    ],
+    "lamang": [  # Asong Puti: the white dog's paw
+        "", "",
+        "....WW....WW....",
+        "....WW....WW....",
+        "..WW..........WW",
+        "..WW..........WW",
+        ".......WW.......",
+        ".....WWWWWW.....",
+        "....WWWWWWWW....",
+        "....WWWWWWWW....",
+        ".....WWW.WWW....",
+    ],
+    "urduja": [  # Sigaw ng Hukbo: the war banner
+        "",
+        "...y............",
+        "...NRRRRRRR.....",
+        "...NRRRYRRRRR...",
+        "...NRRYAYRRR....",
+        "...NRRRYRRRRR...",
+        "...NRRRRRRR.....",
+        "...N............",
+        "...N............",
+        "...N............",
+        "...N............",
+        "...n............",
+    ],
+}
+
+
 BTN_LIGHT = [  # rising sun of power
     "",
     ".......Y........",
@@ -3356,27 +3502,39 @@ BALUTAN = [
 
 
 def app_icon_art():
-    """The app icon: the last moon as a red crescent, the Bakunawa coiled beneath it, a kampilan across."""
+    """The app icon, a crest: the last moon, the Bakunawa's coil beneath it, a kampilan raised before it."""
     img = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
     px = img.load()
+    cx, cy, r = 15.5, 13.5, 11.3
     for y in range(32):
         for x in range(32):
-            in_moon = (x - 15.5) ** 2 + (y - 12.5) ** 2 < 8.5 ** 2
-            in_bite = (x - 20.5) ** 2 + (y - 9.5) ** 2 < 7.5 ** 2
-            if in_moon and not in_bite:
-                px[x, y] = (226, 104, 72, 255) if x + y < 26 else (176, 64, 50, 255)
+            dd = math.hypot(x - cx, y - cy)
+            if dd < r:
+                shade = math.hypot(x - cx + 4, y - cy + 4) > r + 1.5   # the far side of the moon
+                px[x, y] = ((236, 174, 84) if shade else (255, 226, 140)) + (255,)
     d = ImageDraw.Draw(img)
-    d.arc([3, 6, 29, 30], 10, 175, fill=(54, 164, 160), width=3)      # coil under the moon
-    d.arc([5, 8, 27, 28], 30, 150, fill=(24, 92, 104), width=1)
-    for a in (40, 80, 120, 160):                                          # dorsal fins
-        x = 16 + 14 * math.cos(math.radians(a))
-        y = 18 + 13 * math.sin(math.radians(a))
-        d.point((x, y + 1), fill=PAL["R"])
-    d.ellipse([25, 13, 30, 18], fill=(54, 164, 160))                      # head rising to the moon
-    d.point((27, 14), fill=PAL["X"])
-    d.line([(6, 27), (23, 4)], fill=PAL["S"], width=2)                    # kampilan
-    d.point([(23, 3), (25, 4)], fill=PAL["W"])
-    d.line([(4, 30), (7, 26)], fill=PAL["y"], width=2)
+    for (ox, oy, cr) in ((-6, -4, 1.6), (5, -6, 1.2), (-6, 4, 1.2)):        # craters
+        d.ellipse([cx + ox - cr, cy + oy - cr, cx + ox + cr, cy + oy + cr], fill=(240, 196, 110))
+    # the serpent's coil under the moon, its head rising on the right
+    d.arc([3, 13, 28, 31], 15, 165, fill=(40, 132, 128), width=3)
+    for a in (40, 75, 110, 145):
+        x = 15.5 + 12.5 * math.cos(math.radians(a))
+        y = 22 + 9 * math.sin(math.radians(a))
+        d.point((round(x), round(y) + 2), fill=PAL["R"])
+    d.ellipse([25, 17, 30, 22], fill=(40, 132, 128))
+    d.point((27, 18), fill=PAL["X"])
+    # the kampilan, upright: forked tip, bright blade, brass guard, red grip
+    d.rectangle([14, 3, 17, 22], fill=PAL["K"])                            # the blade's dark edge
+    d.line([(14, 2), (13, 0)], fill=PAL["K"])
+    d.line([(17, 2), (18, 0)], fill=PAL["K"])
+    d.rectangle([15, 4, 16, 22], fill=(214, 224, 222))
+    d.point([(15, 4), (16, 5)], fill=PAL["W"])
+    d.line([(15, 3), (14, 1)], fill=(214, 224, 222))
+    d.line([(16, 3), (17, 1)], fill=(214, 224, 222))
+    d.line([(15, 6), (15, 21)], fill=PAL["W"])
+    d.rectangle([11, 23, 20, 24], fill=PAL["A"])
+    d.rectangle([15, 25, 16, 28], fill=PAL["R"])
+    d.rectangle([14, 29, 17, 30], fill=PAL["A"])
     add_outline(img)
     return img
 
@@ -3493,6 +3651,8 @@ def main():
     save(button(BTN_ATTACK, (120, 40, 30), PAL["A"]), "ui/btn_attack.png", 4)
     save(button(BTN_DODGE, (24, 50, 60), (150, 200, 200), size=22), "ui/btn_dodge.png", 4)
     save(button(BTN_LIGHT, (60, 44, 16), PAL["Y"]), "ui/btn_skill.png", 4)
+    for name, rows in SKILL_ICONS.items():
+        save(button(rows, (60, 44, 16), PAL["Y"]), f"ui/skill_{name}.png", 4)
     save(button(BTN_PAUSE, (30, 26, 40), (160, 150, 170), size=22), "ui/btn_pause.png", 4)
     save(button(BTN_ULT, (44, 20, 56), PAL["M"]), "ui/btn_ult.png", 4)
     save(title_bg(), "screens/title_bg.png", SCREEN_SCALE)

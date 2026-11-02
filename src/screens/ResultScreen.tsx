@@ -23,7 +23,9 @@ export interface RunStats {
   wave: number;
   level: number; // antas reached
   caves: number; // caves cleared
+  combo?: number; // longest kill chain
   difficulty: 0 | 1 | 2;
+  vows: number; // panata sworn
 }
 
 function fmtTime(s: number) {
@@ -50,7 +52,7 @@ export default function ResultScreen({
   const textW = Math.min(width * 0.5, 400);
   const rows: [ImgKey, string, string][] = [
     ['ui_moon', stats.run.mode === 'endless' ? 'WAVE' : 'REACHED', stats.run.mode === 'endless' ? `${stats.wave}` : stats.stage],
-    ['ui_skull', 'BANISHED', `${stats.kills}`],
+    ['ui_skull', 'BANISHED', `${stats.kills}${stats.combo ? `  ·  x${stats.combo} SUNOD` : ''}`],
     ['items_coin', 'BARYA', `+${rewards.coins}`],
     ['ui_gem', 'TIME', fmtTime(stats.time)],
     ['ui_star', 'ANTAS', `${stats.level}${stats.caves ? `  ·  ${stats.caves} YUNGIB` : ''}`],
@@ -96,6 +98,11 @@ export default function ResultScreen({
           {rewards.mahirap && (
             <PixelText size={8} color={COLORS.gold} style={{ marginTop: 4 }}>
               MAHIRAP (HARD) IS OPEN
+            </PixelText>
+          )}
+          {stats.vows > 0 && (
+            <PixelText size={8} color={COLORS.gold} style={{ marginTop: 4 }}>
+              {`PANATA x${stats.vows}${rewards.sworn ? '  ·  NEW RECORD' : ''}`}
             </PixelText>
           )}
           {rewards.best && (

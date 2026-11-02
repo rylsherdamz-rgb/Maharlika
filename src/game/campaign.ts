@@ -25,6 +25,7 @@ export interface LevelDef {
   boss?: BossType;
   tier: number; // creature toughness
   par: number; // seconds for the time star
+  islands: number; // islands sailed in this level; the level's own island is the last
 }
 
 export interface ChapterDef {
@@ -159,6 +160,8 @@ const SPECS: ChapterSpec[] = [
 ];
 
 const KINDS: LevelKind[] = ['waves', 'waves', 'survive', 'elite', 'boss'];
+/** Champions and great spirits wait two islands in; the other levels one. */
+const islands = (kind: LevelKind) => (kind === 'elite' || kind === 'boss' ? 3 : 2);
 
 export const CHAPTERS: ChapterDef[] = SPECS.map((c, i) => {
   const ch = i + 1;
@@ -179,13 +182,20 @@ export const CHAPTERS: ChapterDef[] = SPECS.map((c, i) => {
       elite: kind === 'elite' ? c.elite : undefined,
       boss: kind === 'boss' ? c.boss : undefined,
       tier: ch,
-      par: kind === 'boss' ? 150 : kind === 'survive' ? 999 : 60 + n * 15,
+      par: (kind === 'boss' ? 150 : kind === 'survive' ? 999 : 60 + n * 15) + 50 * (islands(kind) - 1),
+      islands: islands(kind),
     };
   });
   return { n: ch, title: c.title, baybayin: c.baybayin, place: c.place, intro: c.intro, outro: c.outro, art: c.art, boss: c.boss, reward: c.reward, levels };
 });
 
 export const LEVELS: LevelDef[] = CHAPTERS.flatMap((c) => c.levels);
+
+/** The islands crossed on the way to a level's own island: the chapter's other maps, a different pair per level. */
+export function approachRooms(lv: LevelDef): RoomName[] {
+  const others = [1, 2, 3, 4].map((n) => `c${lv.chapter}_${n}` as RoomName).filter((r) => r !== lv.room);
+  return Array.from({ length: lv.islands - 1 }, (_, i) => others[(lv.n + i) % others.length]);
+}
 
 export function levelById(id: string) {
   return LEVELS.find((l) => l.id === id);

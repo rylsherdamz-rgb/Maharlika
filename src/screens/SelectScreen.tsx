@@ -46,14 +46,15 @@ export default function SelectScreen({
   onCoop: (lo: Loadout) => void;
   onStory: (id: HeroId) => void;
 }) {
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const save = useSave();
   const [sel, setSel] = useState<HeroId>(save.heroes[0] ?? 'kidlat');
   const t = useTicker(180);
   const hero = HEROES.find((h) => h.id === sel)!;
   const owned = ownsHero(sel);
   const weapon = WEAPONS[equippedWeapon(sel)];
-  const cardW = Math.min(76, (width * 0.5) / 4 - 8);
+  // two rows of five, sized so the weapon and charm rows still fit under them on a short phone
+  const cardW = Math.max(44, Math.min(76, (width * 0.5) / 5 - 6, (height - 300) / 2));
 
   return (
     <Screen
@@ -76,8 +77,8 @@ export default function SelectScreen({
       }
     >
       <View style={styles.body}>
-        <View style={{ flex: 1 }}>
-          <View style={styles.grid}>
+        <Scroll style={{ flex: 1 }}>
+          <View style={[styles.grid, { maxWidth: 5 * (cardW + 6) }]}>
             {HEROES.map((h) => {
               const mine = save.heroes.includes(h.id);
               return (
@@ -109,7 +110,7 @@ export default function SelectScreen({
               <Chip key={c} icon={`ui_charm_${c}` as ImgKey} label={CHARMS[c].name} on={save.charm === c} onPress={() => wearCharm(c)} />
             ))}
           </Scroll>
-        </View>
+        </Scroll>
 
         <View style={styles.info}>
           <Scroll>
@@ -129,7 +130,10 @@ export default function SelectScreen({
               <Stat icon="ui_shield" value={hero.armor} color={C.teal} />
               <Stat icon="ui_energy" value={hero.speed} color={C.gold} />
             </View>
-            <PixelText size={9} color={C.gold}>{`Skill · ${hero.skill.name}`}</PixelText>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Sprite name={`ui_skill_${hero.id}` as ImgKey} size={22} />
+              <PixelText size={9} color={C.gold}>{`Skill · ${hero.skill.name}`}</PixelText>
+            </View>
             <PixelText size={7} shadow={false} style={styles.line}>
               {hero.skill.desc}
             </PixelText>

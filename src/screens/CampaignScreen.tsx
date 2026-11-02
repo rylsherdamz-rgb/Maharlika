@@ -136,6 +136,7 @@ export default function CampaignScreen({ onPlay, onBack }: { onPlay: (level: str
                   : level.kind === 'elite' && level.elite
                     ? `${KIND.elite}: ${ENEMIES[level.elite].name}`
                     : KIND.waves}
+              {`  ·  ${level.islands} islands`}
             </PixelText>
             <PixelText size={7} color={C.dim} shadow={false} style={{ marginVertical: 4 }}>
               {level.line}

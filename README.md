@@ -19,12 +19,26 @@ it is folklore, history or invented for the game.
 
 | Mode | What it is |
 |---|---|
-| **Kampanya** (campaign) | Five chapters of five islands: 1-1 to 1-5, 2-1 to 2-5 and so on. Islands 1-4 of each chapter are waves, waves, *survive until dawn* and a *champion*; every fifth island holds a great spirit. Earn up to three stars per island. |
+| **Kampanya** (campaign) | Five chapters of five levels: 1-1 to 1-5, 2-1 to 2-5 and so on. Levels 1-4 of each chapter are waves, waves, *survive until dawn* and a *champion*; every fifth holds a great spirit. Each level is a short sail: one or two islands on the way (a blessing at each dambana, sometimes a cave to explore), then the level's own island, then the balangay home. Earn up to three stars per level. |
 | **Paglalakbay** (the voyage) | The roguelike run: Tondo to Albay, a blessing of the gods at every island, the Bakunawa at the end. |
 | **Bantay** (the watch) | Endless waves on one island, a great spirit every fifth wave. Opens after 1-5. |
 | **Halimaw** (boss rush) | All five great spirits in a row, a blessing between each. Opens after 5-5. |
 
 Every mode can be played alone or in **co-op** (up to four players).
+
+### The night fights back
+
+- **Lamon ng Buwan (the moon is eaten).** While creatures stand on an island, the Bakunawa eats the
+  moon. Every 30 seconds the creatures grow wilder (*galit*: +20% speed and attack rate, up to three
+  times). Clearing the island gives the moon back; on the watch, every wave does. Kiting forever loses.
+- **Deeper islands are meaner.** Creatures move and shoot a little faster on every island further
+  from Tondo and in every cave chamber. Amulets wait 4 seconds after a hit and refill one every 1.5s.
+- **Mahirap** adds +1 damage to every blow and slows amulet recharge.
+- **Panata (vows).** Once a voyage is won, swear vows to Haliya before a voyage, the watch or the
+  boss rush: *Dugo* (+1 damage taken), *Gutom* (no herbs), *Hangin* (creatures 25% faster),
+  *Walang Bakod* (amulets only recharge on a cleared island), *Kampeon* (a champion every wave) and
+  *Gutom ng Bakunawa* (the moon is eaten twice as fast). Each vow pays +25% barya, a won voyage or
+  boss rush pays 5 ginto per vow, and the most vows kept on a won voyage is your record.
 
 ### The campaign
 

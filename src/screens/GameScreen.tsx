@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { GestureResponderEvent, Image, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IMG, ImgKey } from '../assets';
 import { initAudio, isMuted, playMusic, playSound, setMuted } from '../audio';
 import { landBossFrame } from '../game/bosses';
@@ -7,9 +8,13 @@ import type { Run } from '../game/campaign';
 import { BoonId, BOONS, ENEMIES, LIGHT_MAX, Loadout, ULT_MAX, WEAPONS } from '../game/data';
 import {
   advanceDialog,
+  ARRIVE_TIME,
   Boss,
   bossSink,
   chooseBoon,
+  COMBO_TIERS,
+  COMBO_TIME,
+  comboTier,
   currentStop,
   Enemy,
   Game,
@@ -17,6 +22,8 @@ import {
   Hero,
   Input,
   isWater,
+  LAMON_MAX,
+  LAMON_STEP,
   LEVEL_MAX,
   Mark,
   newGame,
@@ -27,6 +34,7 @@ import {
   SoundId,
   stageLabel,
   standing,
+  TRAVEL_TIME,
   update,
   xpToNext,
 } from '../game/engine';
@@ -35,6 +43,7 @@ import type { Link } from '../net/link';
 import { TICK_MS } from '../net/protocol';
 import { blendGame, decodeGame, encodeGame } from '../net/snapshot';
 import { BaybayinText, COLORS, Panel, PixelButton, PixelText, Sprite } from '../ui';
+import { castLook, dashTrail, DODGE_STYLE, DODGE_TIME } from '../heroStyle';
 import { RunStats } from './ResultScreen';
 
 type Control = 'stick' | 'attack' | 'skill' | 'dodge' | 'ult' | 'pause';
@@ -43,13 +52,18 @@ const SEA = '#0c2c3e';
 /** Trail positions (newest first) where the Bakunawa's coils break the water; the last is its tail. */
 const BOSS_COILS = [7, 13, 19, 25, 31];
 const dist = (ax: number, ay: number, bx: number, by: number) => Math.hypot(ax - bx, ay - by);
-const DODGE_TIME = 0.2;
-
 /** Which pose a hero is in this frame: roll, hurt, attack, walk or idle. */
 function heroPose(h: Hero, time: number) {
   if (h.down) return 'hurt_0';
-  if (h.dash > 0) return `roll_${Math.min(3, Math.max(0, Math.floor(((DODGE_TIME - h.dash) / DODGE_TIME) * 4)))}`;
+  if (h.dash > 0) {
+    // each hero's own way out: a tumble, a running dash, or a step held still as they blink
+    const style = DODGE_STYLE[h.def.id];
+    if (style === 'dash') return `walk_${Math.floor(h.walk * 16) % 4}`;
+    if (style === 'blink') return 'idle_0';
+    return `roll_${Math.min(3, Math.max(0, Math.floor(((DODGE_TIME - h.dash) / DODGE_TIME) * 4)))}`;
+  }
   if (h.sinceHit < 0.25) return 'hurt_0';
+  if (h.cast > 0) return castLook(h, time).pose; // each hero holds their own casting pose
   if (h.atkAnim > 0) return h.atkAnim > 0.08 ? 'attack_1' : 'attack_0';
   if (h.moving) return `walk_${Math.floor(h.walk * 10) % 4}`;
   return `idle_${Math.floor(time * 2) % 2}`;
@@ -100,8 +114,10 @@ export default function GameScreen({
   onQuit: () => void;
 }) {
   const { width: W, height: H } = useWindowDimensions();
+  // the world fills the screen; controls and HUD stay clear of notches and the on-screen nav buttons
+  const safe = useSafeAreaInsets();
   const gameRef = useRef<Game>(null as unknown as Game);
-  if (!gameRef.current) gameRef.current = newGame(loadouts, run, getSave().hirap);
+  if (!gameRef.current) gameRef.current = newGame(loadouts, run, getSave().hirap, getSave().mahirap ? getSave().vows : []);
   const coop = !!link;
   const [lost, setLost] = useState<string | null>(null);
   // a joiner keeps the previous snapshot to blend toward the newest one
@@ -119,11 +135,13 @@ export default function GameScreen({
   endRef.current.onEnd = onEnd;
 
   // controls layout (screen space)
-  const attackBtn = { x: W - 80, y: H - 80, r: 48 };
-  const dodgeBtn = { x: W - 178, y: H - 50, r: 30 };
-  const skillBtn = { x: W - 66, y: H - 182, r: 34 };
-  const ultBtn = { x: W - 172, y: H - 142, r: 30 };
-  const pauseBtn = { x: W - 28, y: 26, r: 22 };
+  const RX = W - safe.right;
+  const BY = H - safe.bottom;
+  const attackBtn = { x: RX - 80, y: BY - 80, r: 48 };
+  const dodgeBtn = { x: RX - 178, y: BY - 50, r: 30 };
+  const skillBtn = { x: RX - 66, y: BY - 182, r: 34 };
+  const ultBtn = { x: RX - 172, y: BY - 142, r: 30 };
+  const pauseBtn = { x: RX - 28, y: safe.top + 26, r: 22 };
 
   const setPause = (p: boolean) => {
     pausedRef.current = p;
@@ -219,7 +237,9 @@ export default function GameScreen({
               wave: g.wave,
               level: me.lv,
               caves: g.caves,
+              combo: g.combo.best,
               difficulty: g.diff.id,
+              vows: g.vows.length,
             }),
           g.result === 'victory' ? 1200 : 900,
         );
@@ -356,9 +376,13 @@ export default function GameScreen({
   const g = link?.role === 'client' ? blendGame(prevRef.current, gameRef.current, (Date.now() - recvAt.current) / TICK_MS) : gameRef.current;
   const h = g.heroes[slot] ?? g.heroes[0];
   const s = Math.min(W / ROOM_W, H / ROOM_H);
-  const shake = g.shake > 0 ? (Math.random() - 0.5) * 6 * g.shake * s : 0;
-  const ox = (W - ROOM_W * s) / 2 + shake;
-  const oy = (H - ROOM_H * s) / 2 + shake;
+  // trauma shake: squared so small knocks barely move and big ones punch, swayed by smooth sines
+  // (not a fresh random each frame, which buzzes), on the wall clock so it carries through hit-stop
+  const trauma = Math.min(1, g.shake / 0.6);
+  const shakeAmt = trauma * trauma * 10 * s * getSave().shake;
+  const st = Date.now() / 1000;
+  const ox = (W - ROOM_W * s) / 2 + shakeAmt * (0.6 * Math.sin(st * 47) + 0.4 * Math.sin(st * 83));
+  const oy = (H - ROOM_H * s) / 2 + shakeAmt * (0.6 * Math.sin(st * 59 + 1) + 0.4 * Math.sin(st * 97 + 2));
   const anim = Math.floor(g.time * 5) % 2;
 
   const img = (key: string, x: number, y: number, w: number, hgt: number, extra?: object, k?: string | number) => (
@@ -380,8 +404,12 @@ export default function GameScreen({
 
   const layers: { y: number; node: React.ReactNode[] }[] = [];
   // heroes, their weapons and blade effects; teammates wear their player number
+  const tr = g.travel;
+  const trK = tr ? Math.min(1, tr.t / TRAVEL_TIME[tr.kind]) : 0;
   for (const p of g.heroes) {
     if (p.gone) continue;
+    // aboard the balangay, or through the portal
+    if (tr && !p.down && trK > (tr.kind === 'sail' ? 0.2 : 0.45)) continue;
     const k = `h${p.slot}`;
     const weapon = WEAPONS[p.weapon];
     const pose = heroPose(p, g.time);
@@ -408,13 +436,42 @@ export default function GameScreen({
         const a = g.time * 3;
         nodes.push(sprite('projectiles_shot_spirit', p.x + Math.cos(a) * 14, p.y + Math.sin(a) * 14, 10, undefined, `${k}sp`));
       }
+      const look = p.cast > 0 ? castLook(p, g.time) : null;
+      const dodge = p.dash > 0 ? DODGE_STYLE[p.def.id] : null;
+      if (dodge === 'dash') {
+        // afterimages in the hero's wake
+        dashTrail(p).forEach((t, i) => nodes.push(sprite(t.key, t.x, t.y, t.size, { transform: [{ scaleX: p.facing }], opacity: t.opacity, tintColor: p.def.color }, `${k}tr${i}`)));
+      }
+      if (dodge === 'blink') {
+        // gone in a glint of light, back a step further on
+        nodes.push(sprite(`fx_sparkle_${Math.floor(g.time * 20) % 2}`, p.x, p.y - 2, 14, { opacity: 0.9 }, `${k}bl`));
+      }
+      if (look) {
+        // the casting glow: the hero's own color, swelling then fading
+        const k2 = Math.min(1, p.cast / 0.35);
+        const r = 10 + (1 - k2) * 6;
+        nodes.push(
+          <View key={`${k}cg`} style={{ position: 'absolute', left: (p.x - r) * s, top: (p.y + 6 - r * 0.5) * s, width: r * 2 * s, height: r * s, borderRadius: r * s, backgroundColor: p.def.color, opacity: 0.35 * k2 + 0.15 }} />,
+        );
+      }
       if (p.slow > 0) nodes.push(sprite('projectiles_shot_star', p.x, p.y - 14 + Math.sin(g.time * 8), 7, undefined, `${k}ch`));
       if (p.rally > 0) nodes.push(sprite('fx_ring_rally', p.x, p.y + 3, 22 + Math.sin(g.time * 10) * 2, { opacity: Math.min(1, p.rally) * 0.8 }, `${k}ra`));
       if (p.rise > 0) nodes.push(sprite(`fx_sparkle_${Math.floor(g.time * 6) % 2}`, p.x, p.y - 15, 8, undefined, `${k}ri`));
+      const bx = p.x + (look?.dx ?? 0);
+      const by = p.y + (look?.dy ?? 0);
+      const bodyAlpha = blink ? 0.35 : dodge === 'blink' ? 0.15 : p.dash > 0 || p.dagit > 0 ? 0.55 : 1;
       nodes.push(
-        sprite(`heroes_${p.def.id}_${pose}`, p.x, p.y, 16, { transform: [{ scaleX: p.facing }], opacity: blink ? 0.35 : p.dash > 0 || p.dagit > 0 ? 0.55 : 1, tintColor: p.slow > 0 && Math.floor(g.time * 6) % 2 === 0 ? '#ff8ad8' : undefined }, `${k}b`),
-        sprite(`weapons_${weapon.id}`, p.x + Math.cos(p.aim) * reach, p.y + 3 + Math.sin(p.aim) * reach, 14, { transform: [{ rotate: `${deg}deg` }, { scaleY: p.facing }] }, `${k}w`),
+        sprite(`heroes_${p.def.id}_${pose}`, bx, by, 16, {
+          transform: [{ rotate: `${look?.rotate ?? 0}deg` }, { scaleX: p.facing * (look?.sx ?? 1) }, { scaleY: look?.sy ?? 1 }],
+          opacity: bodyAlpha,
+          tintColor: p.slow > 0 && Math.floor(g.time * 6) % 2 === 0 ? '#ff8ad8' : undefined,
+        }, `${k}b`),
       );
+      // the weapon is put away for a moment while a hero casts with both hands
+      if (!look || look.rotate !== 0 || look.pose.startsWith('attack')) {
+        nodes.push(sprite(`weapons_${weapon.id}`, bx + Math.cos(p.aim) * reach, by + 3 + Math.sin(p.aim) * reach, 14, { transform: [{ rotate: `${deg}deg` }, { scaleY: p.facing }], opacity: dodge === 'blink' ? 0.15 : 1 }, `${k}w`));
+      }
+      look?.ghosts.forEach((gh, i) => nodes.push(sprite(gh.key, gh.x, gh.y, gh.size, { opacity: gh.opacity ?? 1, transform: [{ rotate: `${gh.rotate ?? 0}deg` }] }, `${k}gh${i}`)));
       if (p.swing > 0 && weapon.id === 'agung') {
         // the gong rings out all around
         const r = weapon.radius * (1.2 - p.swing * 2);
@@ -466,6 +523,32 @@ export default function GameScreen({
         </PixelText>,
       ],
     });
+  }
+
+  if (tr?.kind === 'portal') {
+    // the cave mouth opens into a turning ring of light that swallows the crew
+    const nodes: React.ReactNode[] = [];
+    for (let i = 0; i < 3; i++) {
+      const r = (6 + 10 * trK) * (1 - i * 0.25);
+      nodes.push(
+        <View
+          key={`portal${i}`}
+          style={{
+            position: 'absolute',
+            left: (tr.x - r) * s,
+            top: (tr.y - 4 - r * 0.8) * s,
+            width: r * 2 * s,
+            height: r * 1.6 * s,
+            borderRadius: r * s,
+            borderWidth: 2 * s,
+            borderColor: i === 1 ? COLORS.gold : COLORS.armor,
+            opacity: 0.9 - i * 0.2,
+            transform: [{ rotate: `${(g.time * 240 * (i % 2 ? -1 : 1)) % 360}deg` }],
+          }}
+        />,
+      );
+    }
+    layers.push({ y: tr.y + 20, node: nodes });
   }
 
   if (g.chest) {
@@ -581,7 +664,8 @@ export default function GameScreen({
     }
     nodes.push(
       sprite(name, e.x, e.y, size, {
-        transform: [{ scaleX: flip }, { scale: spawning ? 1 - e.spawn * 0.6 : 1 }],
+        // squash on a hit (wide and low), springing back as the flash fades
+        transform: [{ scaleX: flip * (1 + 0.25 * Math.min(1, e.flash / 0.1)) }, { scaleY: 1 - 0.2 * Math.min(1, e.flash / 0.1) }, { scale: spawning ? 1 - e.spawn * 0.6 : 1 }],
         opacity: spawning ? 0.4 + 0.4 * Math.sin(g.time * 30) : e.lb?.mode === 'tele' && (e.lb.move === 'shift' || e.lb.move === 'blink') ? 0.5 : 1,
         tintColor: tint,
       }, `e${e.id}`),
@@ -677,8 +761,32 @@ export default function GameScreen({
       <View pointerEvents="none" style={{ position: 'absolute', left: ox, top: oy, width: ROOM_W * s, height: ROOM_H * s, overflow: 'hidden' }}>
         <Image source={IMG[`rooms_${g.room}` as ImgKey]} style={{ width: ROOM_W * s, height: ROOM_H * s }} resizeMode="stretch" fadeDuration={0} />
         {g.eclipse > 0.01 && <View style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(24,4,18,${g.eclipse * 0.7})` }]} />}
+        {h.sinceHit < 0.3 && !h.down && <View style={[StyleSheet.absoluteFill, { borderWidth: 10 * s, borderColor: `rgba(220,40,40,${0.5 * (1 - h.sinceHit / 0.3)})` }]} />}
+        {g.slowmo > 0 && <View style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(40,120,140,${Math.min(0.22, g.slowmo * 0.4)})` }]} />}
         {g.marks.map((m) => markView(m))}
-        {g.boat && img(`deco_balangay_${Math.floor(g.time * 2) % 2}`, g.boat.x + 14, g.boat.y - 2, 32, 20, undefined, 'boat')}
+        {g.boat && (() => {
+          // the balangay: waits at the dock with its label, then sails off with the crew aboard
+          const boat = g.boat;
+          const sail = tr?.kind === 'sail' ? trK : 0;
+          const bx = boat.x + 14 + sail * sail * 170;
+          const by = boat.y - 2 + Math.sin(g.time * 3) * (sail ? 1.5 : 0.6);
+          const crew = sail > 0.2 ? standing(g) : [];
+          return (
+            <>
+              {sail > 0.25 &&
+                [0, 1, 2, 3].map((i) => (
+                  <View key={`wake${i}`} style={{ position: 'absolute', left: (bx - 18 - i * 8) * s, top: (by + 7 + (i % 2) * 2) * s, width: (6 - i) * s, height: 1.5 * s, backgroundColor: `rgba(255,255,255,${0.6 - i * 0.13})` }} />
+                ))}
+              {crew.map((p, i) => sprite(`heroes_${p.def.id}_idle_${Math.floor(g.time * 2) % 2}`, bx - 8 + i * 6, by - 9, 12, undefined, `aboard${p.slot}`))}
+              {img(`deco_balangay_${Math.floor(g.time * 2) % 2}`, bx, by, 32, 20, undefined, 'boat')}
+              {!tr && (
+                <PixelText size={Math.max(6, 2.6 * s)} color={g.home ? COLORS.gold : COLORS.light} style={{ position: 'absolute', left: bx * s - 50, width: 100, textAlign: 'center', top: (by - 20) * s }}>
+                  {g.home ? 'PAUWI' : 'SUNOD NA ISLA'}
+                </PixelText>
+              )}
+            </>
+          );
+        })()}
         {layers.map((l) => l.node)}
         {/* shots and numbers stay readable above the cave darkness */}
         {darkness}
@@ -702,21 +810,44 @@ export default function GameScreen({
             const r = 12 + k * 80;
             return img('fx_ring_rally', f.x, f.y, r * 2, r * 1.4, { opacity: 1 - k }, `fx${f.id}`);
           }
+          if (f.kind === 'cast') {
+            // a hero's cast: two rings in their color racing out, with a bright core
+            const big = f.max > 0.5;
+            const r = 8 + k * (big ? 60 : 40);
+            const r2 = 4 + k * (big ? 36 : 24);
+            const c = f.color ?? '#ffe882';
+            return (
+              <View key={`fx${f.id}`} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0 }}>
+                <View style={{ position: 'absolute', left: (f.x - r) * s, top: (f.y - r * 0.6) * s, width: r * 2 * s, height: r * 1.2 * s, borderRadius: r * s, borderWidth: 2.5 * s, borderColor: c, opacity: 1 - k }} />
+                <View style={{ position: 'absolute', left: (f.x - r2) * s, top: (f.y - r2 * 0.6) * s, width: r2 * 2 * s, height: r2 * 1.2 * s, borderRadius: r2 * s, borderWidth: 1.5 * s, borderColor: '#fff6e4', opacity: (1 - k) * 0.9 }} />
+                {k < 0.4 && <View style={{ position: 'absolute', left: (f.x - 6) * s, top: (f.y - 18) * s, width: 12 * s, height: 22 * s, borderRadius: 6 * s, backgroundColor: c, opacity: 0.5 * (1 - k / 0.4) }} />}
+              </View>
+            );
+          }
           if (f.kind === 'star') return sprite('projectiles_shot_star', f.x, f.y - k * 10, 10, { opacity: 1 - k }, `fx${f.id}`);
           const n = FX_FRAMES[f.kind];
           const size = f.kind === 'poof' ? 18 : f.kind === 'heal' ? 10 : 8;
           return sprite(`fx_${f.kind}_${Math.min(n - 1, Math.floor(k * n))}`, f.x, f.y - (f.kind === 'heal' ? k * 8 : 0), size, undefined, `fx${f.id}`);
         })}
-        {g.texts.map((t) => (
-          <PixelText
-            key={`t${t.id}`}
-            size={Math.max(7, 4 * s)}
-            color={t.color}
-            style={{ position: 'absolute', left: t.x * s - 50, width: 100, textAlign: 'center', top: t.y * s - 6, opacity: Math.min(1, t.t * 2) }}
-          >
-            {t.text}
-          </PixelText>
-        ))}
+        {g.texts.map((t) => {
+          // pop in big, overshoot, settle (ease-out-back over the first 0.15 s)
+          const age = Math.min(1, (0.8 - t.t) / 0.15);
+          const pop = 1 + 0.6 * (1 - age) * (1 - age) - 0.12 * Math.sin(age * Math.PI);
+          return (
+            <PixelText
+              key={`t${t.id}`}
+              size={Math.max(7, 4 * s)}
+              color={t.color}
+              style={{ position: 'absolute', left: t.x * s - 50, width: 100, textAlign: 'center', top: t.y * s - 6, opacity: Math.min(1, t.t * 2), transform: [{ scale: pop }] }}
+            >
+              {t.text}
+            </PixelText>
+          );
+        })}
+        {(() => {
+          const dark = tr ? Math.max(0, (trK - 0.6) / 0.4) : g.arrive / ARRIVE_TIME;
+          return dark > 0.01 ? <View style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(4,2,10,${dark})` }]} /> : null;
+        })()}
       </View>
 
       {g.banner && (
@@ -745,7 +876,7 @@ export default function GameScreen({
       )}
 
       {/* HUD: portrait medallion with bead rows */}
-      <View pointerEvents="none" style={styles.hud}>
+      <View pointerEvents="none" style={[styles.hud, { left: 8 + safe.left, top: 8 + safe.top }]}>
         <View style={styles.medal}>
           <Image source={IMG.ui_medallion} fadeDuration={0} style={styles.medalFrame} />
           <Image source={IMG[`portraits_${h.def.id}` as ImgKey]} fadeDuration={0} style={styles.medalPortrait} />
@@ -791,16 +922,41 @@ export default function GameScreen({
           ))}
         </View>
       </View>
-      <View style={styles.topRight} pointerEvents="none">
+      <View style={[styles.topRight, { right: 8 + safe.right, top: 16 + safe.top }]} pointerEvents="none">
         <Sprite name="items_coin" size={20} />
         <PixelText size={10} color={COLORS.gold} style={{ marginRight: 14 }}>
           {g.coins}
         </PixelText>
+        {g.lamon > 0 && (
+          // lamon ng buwan: how much moon is left before the creatures grow wilder
+          <PixelText size={9} color={g.galit ? COLORS.red : COLORS.light} style={{ marginRight: 14 }}>
+            {`BUWAN ${Math.max(0, Math.round(100 - (g.lamon / (LAMON_STEP * LAMON_MAX)) * 100))}%${g.galit ? ` GALIT ${g.galit}` : ''}`}
+          </PixelText>
+        )}
         <PixelText size={9} style={{ marginRight: 52 }}>
-          {g.route.length > 1 ? `${stageLabel(g)}  ${g.stage}/${g.route.length - 1}` : stageLabel(g)}
+          {g.run.mode === 'voyage' ? `${stageLabel(g)}  ${g.stage}/${g.route.length - 1}` : g.route.length > 1 ? `${stageLabel(g)}  PULO ${g.stage + 1}/${g.route.length}` : stageLabel(g)}
         </PixelText>
       </View>
       {button('ui_btn_pause', pauseBtn)}
+      {g.combo.n >= 2 && (() => {
+        // sunod-sunod: the chain, its tier's call, and the time left to keep it going
+        const tier = comboTier(g.combo.n);
+        const color = tier ? COMBO_TIERS[tier - 1].color : COLORS.text;
+        const fresh = Math.max(0, g.combo.t - (COMBO_TIME - 0.15)) / 0.15; // pops on each new kill
+        return (
+          <View pointerEvents="none" style={[styles.combo, { right: 12 + safe.right, top: 52 + safe.top }]}>
+            <PixelText size={18 + tier * 2} color={color} style={{ transform: [{ scale: 1 + fresh * 0.35 }] }}>
+              {`x${g.combo.n}`}
+            </PixelText>
+            <PixelText size={7} color={color}>
+              {tier ? COMBO_TIERS[tier - 1].name : 'SUNOD'}
+            </PixelText>
+            <View style={[styles.lampTrack, { width: 56, height: 4, marginTop: 3 }]}>
+              <View style={[styles.lampFill, { width: `${(g.combo.t / COMBO_TIME) * 100}%`, backgroundColor: color }]} />
+            </View>
+          </View>
+        );
+      })()}
 
       {stop.kind === 'survive' && g.timer > 0 && (
         <View pointerEvents="none" style={[styles.bossBar, { left: W * 0.3, width: W * 0.4 }]}>
@@ -845,14 +1001,28 @@ export default function GameScreen({
           <Image source={IMG.ui_joystick_knob} fadeDuration={0} style={[styles.abs, { left: stick.kx - 26, top: stick.ky - 26, width: 52, height: 52 }]} />
         </>
       ) : (
-        <View pointerEvents="none" style={[styles.abs, { left: 40, bottom: 30, opacity: 0.3 }]}>
+        <View pointerEvents="none" style={[styles.abs, { left: 40 + safe.left, bottom: 30 + safe.bottom, opacity: 0.3 }]}>
           <Image source={IMG.ui_joystick_base} fadeDuration={0} style={{ width: 120, height: 120 }} />
         </View>
       )}
       {button('ui_btn_attack', attackBtn, input.attack ? 0.75 : 1)}
       {button('ui_btn_dodge', dodgeBtn, h.dodgeCd > 0 ? 0.45 : 1)}
-      {button('ui_btn_skill', skillBtn, ready ? 1 : 0.4, ready ? 1 + 0.06 * Math.sin(g.time * 8) : 1)}
+      {chargeFill(skillBtn, lightFrac, h.def.color, 'sk')}
+      {chargeFill(ultBtn, h.ult / ULT_MAX, h.def.color, 'ul')}
+      {ready && (
+        // a ready skill glows in its hero's color
+        <View
+          pointerEvents="none"
+          style={[styles.abs, { left: skillBtn.x - skillBtn.r, top: skillBtn.y - skillBtn.r, width: skillBtn.r * 2, height: skillBtn.r * 2, borderRadius: skillBtn.r, backgroundColor: h.def.color, opacity: 0.25 + 0.2 * Math.sin(g.time * 8), transform: [{ scale: 1.15 + 0.08 * Math.sin(g.time * 8) }] }]}
+        />
+      )}
+      {button(`ui_skill_${h.def.id}` as ImgKey, skillBtn, ready ? 1 : 0.4, ready ? 1 + 0.06 * Math.sin(g.time * 8) : 1)}
       {button('ui_btn_ult', ultBtn, ultReady ? 1 : 0.35, ultReady ? 1 + 0.08 * Math.sin(g.time * 10) : 1)}
+      <View pointerEvents="none" style={[styles.abs, { left: skillBtn.x - 50, top: skillBtn.y - skillBtn.r - 12, width: 100, alignItems: 'center' }]}>
+        <PixelText size={6} color={ready ? h.def.color : COLORS.dim}>
+          {h.def.skill.name.toUpperCase()}
+        </PixelText>
+      </View>
       <View pointerEvents="none" style={[styles.abs, { left: ultBtn.x - 50, top: ultBtn.y + ultBtn.r, width: 100, alignItems: 'center' }]}>
         <PixelText size={6} color={ultReady ? '#ff8ad8' : COLORS.dim}>
           {ultReady ? h.def.ult.name.toUpperCase() : `${Math.floor((h.ult / ULT_MAX) * 100)}%`}
@@ -871,7 +1041,7 @@ export default function GameScreen({
 
       {/* the dambana: choose a blessing */}
       {h.choice && (
-        <View style={styles.overlay}>
+        <View style={[styles.overlay, { paddingTop: 16 + safe.top, paddingBottom: 16 + safe.bottom, paddingLeft: 16 + safe.left, paddingRight: 16 + safe.right }]}>
           <BaybayinText size={20} color={COLORS.light}>ᜇᜋ᜔ᜊᜈ</BaybayinText>
           <PixelText size={14} color={COLORS.gold}>
             DAMBANA
@@ -931,7 +1101,7 @@ export default function GameScreen({
       )}
 
       {lost && (
-        <View style={styles.overlay}>
+        <View style={[styles.overlay, { paddingTop: 16 + safe.top, paddingBottom: 16 + safe.bottom, paddingLeft: 16 + safe.left, paddingRight: 16 + safe.right }]}>
           <Panel style={{ alignItems: 'center', padding: 24, maxWidth: 420 }}>
             <PixelText size={14} color={COLORS.gold} style={{ marginBottom: 8 }}>
               THE TIDE PARTED US
@@ -949,7 +1119,7 @@ export default function GameScreen({
         const left = line.side === 'left';
         const enemy = line.speaker === 'BAKUNAWA';
         return (
-          <View pointerEvents="none" style={styles.dialogWrap}>
+          <View pointerEvents="none" style={[styles.dialogWrap, { paddingTop: 16 + safe.top, paddingBottom: 16 + safe.bottom, paddingLeft: 16 + safe.left, paddingRight: 16 + safe.right }]}>
             <View style={[styles.dialog, { flexDirection: left ? 'row' : 'row-reverse' }]}>
               <Image source={IMG[line.portrait]} fadeDuration={0} resizeMode="stretch" style={styles.dialogPortrait} />
               <View style={{ flex: 1, marginHorizontal: 12 }}>
@@ -969,7 +1139,7 @@ export default function GameScreen({
       })()}
 
       {paused && (
-        <View style={styles.overlay}>
+        <View style={[styles.overlay, { paddingTop: 16 + safe.top, paddingBottom: 16 + safe.bottom, paddingLeft: 16 + safe.left, paddingRight: 16 + safe.right }]}>
           <Panel style={{ alignItems: 'center', padding: 24 }}>
             <PixelText size={16} color={COLORS.gold} style={{ marginBottom: 18 }}>
               PAUSED
@@ -1052,6 +1222,16 @@ export default function GameScreen({
     );
   }
 
+  /** A power button filling from the bottom in its hero's color as the power charges. */
+  function chargeFill(b: { x: number; y: number; r: number }, frac: number, color: string, key: string) {
+    const f = Math.max(0, Math.min(1, frac));
+    return (
+      <View key={key} pointerEvents="none" style={[styles.abs, { left: b.x - b.r, top: b.y - b.r, width: b.r * 2, height: b.r * 2, borderRadius: b.r, overflow: 'hidden', borderWidth: 2, borderColor: f >= 1 ? color : 'rgba(8,18,24,0.6)' }]}>
+        <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: `${f * 100}%`, backgroundColor: color, opacity: 0.45 }} />
+      </View>
+    );
+  }
+
   function button(key: ImgKey, b: { x: number; y: number; r: number }, opacity = 1, scale = 1) {
     return (
       <Image
@@ -1079,6 +1259,7 @@ const styles = StyleSheet.create({
   lampTrack: { width: 84, height: 8, backgroundColor: 'rgba(8,18,24,0.8)', borderWidth: 1, borderColor: '#7a5a2a' },
   lampFill: { position: 'absolute', left: 0, top: 0, bottom: 0 },
   topRight: { position: 'absolute', right: 8, top: 16, flexDirection: 'row', alignItems: 'center' },
+  combo: { position: 'absolute', alignItems: 'flex-end' },
   bossBar: { position: 'absolute', top: 10, alignItems: 'center' },
   bossNotch: { position: 'absolute', top: 0, bottom: 0, width: 2, backgroundColor: '#0c161c' },
   bossTrack: { height: 10, alignSelf: 'stretch', backgroundColor: '#0c161c', borderWidth: 2, borderColor: '#7e1e22', marginTop: 2 },

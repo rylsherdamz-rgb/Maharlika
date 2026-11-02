@@ -267,12 +267,34 @@ export interface Difficulty {
   shot: number; // creature shot speed multiplier
   extra: number; // extra creatures per wave
   coins: number; // barya multiplier at the end of a run
+  bite: number; // extra damage on every blow the crew takes
+  regen: number; // multiplier on how fast amulets recharge
 }
 export const DIFFICULTIES: Difficulty[] = [
-  { id: 0, name: 'Madali', en: 'Easy', hp: 0.75, shot: 0.85, extra: -1, coins: 0.75 },
-  { id: 1, name: 'Katamtaman', en: 'Normal', hp: 1, shot: 1, extra: 0, coins: 1 },
-  { id: 2, name: 'Mahirap', en: 'Hard', hp: 1.4, shot: 1.2, extra: 2, coins: 1.5 },
+  { id: 0, name: 'Madali', en: 'Easy', hp: 0.75, shot: 0.85, extra: -1, coins: 0.75, bite: 0, regen: 1.3 },
+  { id: 1, name: 'Katamtaman', en: 'Normal', hp: 1, shot: 1, extra: 0, coins: 1, bite: 0, regen: 1 },
+  { id: 2, name: 'Mahirap', en: 'Hard', hp: 1.4, shot: 1.2, extra: 2, coins: 1.5, bite: 1, regen: 0.6 },
 ];
+
+/**
+ * Panata: vows sworn to Haliya before a voyage, the watch or the boss rush. Each one makes the
+ * night harder and the reward richer (+25% barya per vow; a won voyage pays ginto per vow).
+ * They open with Mahirap, once a voyage is won.
+ */
+export type VowId = 'dugo' | 'gutom' | 'hangin' | 'bakod' | 'kampeon' | 'lamon';
+export const VOWS: Record<VowId, { name: string; en: string; desc: string }> = {
+  dugo: { name: 'Panata ng Dugo', en: 'Blood', desc: 'Every blow on the crew hits 1 harder' },
+  gutom: { name: 'Panata ng Gutom', en: 'Hunger', desc: 'No herbs: health never drops' },
+  hangin: { name: 'Panata ng Hangin', en: 'Wind', desc: 'Creatures move and shoot 25% faster' },
+  bakod: { name: 'Walang Bakod', en: 'No fence', desc: 'Amulets only recharge once an island is clear' },
+  kampeon: { name: 'Panata ng Kampeon', en: 'Champions', desc: 'A champion leads every wave' },
+  lamon: { name: 'Gutom ng Bakunawa', en: 'The hungry serpent', desc: 'The moon is eaten twice as fast' },
+};
+export const VOW_IDS = Object.keys(VOWS) as VowId[];
+/** Barya bonus per vow sworn. */
+export const VOW_COINS = 0.25;
+/** Ginto per vow for a won voyage or boss rush. */
+export const VOW_GINTO = 5;
 
 /** Permanent upgrades bought at the tindahan, three ranks each. */
 export type PerkId = 'buhay' | 'lakas' | 'liwanag';

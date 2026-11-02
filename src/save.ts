@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 import { CHAPTERS, levelById, ModeId, MODES, Reward, Run } from './game/campaign';
-import { CharmId, CHARMS, DIFFICULTIES, HEROES, HeroId, Loadout, NO_PERKS, PerkId, PERKS, Perks, WeaponId, WEAPONS } from './game/data';
+import { CharmId, CHARMS, DIFFICULTIES, HEROES, HeroId, Loadout, NO_PERKS, PerkId, PERKS, Perks, VOW_COINS, VOW_GINTO, VOW_IDS, VowId, WeaponId, WEAPONS } from './game/data';
 import { DEFAULT_RELAY } from './net/relay';
 
 /** Everything the game remembers between sessions, on this phone only. */
@@ -21,9 +21,12 @@ export interface SaveData {
   charm: CharmId | null; // the one worn
   seen: string[]; // chapter cutscenes already shown ("intro:2", "outro:2")
   music: number; // 0..1
+  shake: number; // screen shake strength, 0 (off) .. 1 (full)
   ginto: number; // the premium coin: from the store, and a little from great victories
   hirap: 0 | 1 | 2; // voyage and endless difficulty (Madali, Katamtaman, Mahirap)
   mahirap: boolean; // Mahirap opens once a voyage is won
+  vows: VowId[]; // panata sworn for the next voyage, watch or boss rush (open with Mahirap)
+  sworn: number; // the most vows ever sworn on a won voyage
   receipts: string[]; // store transactions already granted, so none is granted twice
   packs: string[]; // one-time store packs owned (restorable)
 }
@@ -48,9 +51,12 @@ function fresh(): SaveData {
     charm: null,
     seen: [],
     music: 0.4,
+    shake: 1,
     ginto: 0,
     hirap: 1,
     mahirap: false,
+    vows: [],
+    sworn: 0,
     receipts: [],
     packs: [],
   };
@@ -127,13 +133,23 @@ export function setDifficulty(hirap: 0 | 1 | 2) {
   commit({ ...data, hirap });
 }
 
+export function toggleVow(id: VowId) {
+  if (!data.mahirap) return;
+  const vows = data.vows.includes(id) ? data.vows.filter((v) => v !== id) : VOW_IDS.filter((v) => v === id || data.vows.includes(v));
+  commit({ ...data, vows });
+}
+
 export function setMusicVolume(music: number) {
   commit({ ...data, music });
 }
 
+export function setShake(shake: number) {
+  commit({ ...data, shake });
+}
+
 /** Start over: everything back to a fresh save (settings are kept). */
 export function resetProgress() {
-  commit({ ...fresh(), muted: data.muted, relay: data.relay, music: data.music });
+  commit({ ...fresh(), muted: data.muted, relay: data.relay, music: data.music, shake: data.shake });
 }
 
 export function equip(hero: HeroId, weapon: WeaponId) {
@@ -247,6 +263,7 @@ export interface RunOutcome {
   players: number;
   wave: number; // endless: wave reached
   difficulty: 0 | 1 | 2;
+  vows: number; // panata sworn for this run
 }
 
 export interface RunRewards {
@@ -257,6 +274,7 @@ export interface RunRewards {
   best?: boolean; // a new endless record
   ginto: number; // premium coin earned by this run
   mahirap?: boolean; // Mahirap just opened
+  sworn?: boolean; // a new record of vows kept on a won voyage
 }
 
 /** Bank what a run earned and give out any first-clear rewards. */
@@ -268,11 +286,12 @@ export function recordRun(run: Run, out: RunOutcome): RunRewards {
   let best = false;
   let ginto = 0;
   let mahirap = false;
+  let sworn = false;
   const unlocked: Reward[] = [];
   if (run.mode === 'campaign') {
     const level = levelById(run.level);
     if (level && out.victory) {
-      stars = 1 + (out.hurts <= 2 * out.players ? 1 : 0) + (out.time <= level.par ? 1 : 0);
+      stars = 1 + (out.hurts <= 2 * out.players * level.islands ? 1 : 0) + (out.time <= level.par ? 1 : 0);
       const prev = d.levels[run.level];
       firstClear = !prev;
       coins += 15 * level.chapter + (firstClear ? 40 : 0) + (level.kind === 'boss' ? 60 : 0);
@@ -296,6 +315,11 @@ export function recordRun(run: Run, out: RunOutcome): RunRewards {
       mahirap = true;
     }
     if (out.victory && out.difficulty === 2) ginto += 20;
+    if (out.victory) ginto += VOW_GINTO * out.vows;
+    if (out.victory && out.vows > d.sworn) {
+      d.sworn = out.vows;
+      sworn = true;
+    }
   } else if (run.mode === 'endless') {
     coins += out.wave * 6;
     if (out.wave > d.endless) {
@@ -304,13 +328,15 @@ export function recordRun(run: Run, out: RunOutcome): RunRewards {
     }
   } else if (run.mode === 'bossrush') {
     coins += out.victory ? 400 : 0;
-    if (out.victory) ginto += 15;
+    if (out.victory) ginto += 15 + VOW_GINTO * out.vows;
   }
+  // a vow kept is paid for, win or lose
+  if (run.mode !== 'campaign') coins = Math.round(coins * (1 + VOW_COINS * out.vows));
   if (run.mode === 'voyage' || run.mode === 'endless') coins = Math.round(coins * DIFFICULTIES[out.difficulty].coins);
   // the mutya brings luck
   if (d.charm === 'mutya') coins = Math.round(coins * 1.3);
   d.coins += coins;
   d.ginto += ginto;
   commit(d);
-  return { coins, stars, firstClear, unlocked, best, ginto, mahirap };
+  return { coins, stars, firstClear, unlocked, best, ginto, mahirap, sworn };
 }

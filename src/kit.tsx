@@ -1,4 +1,5 @@
-import { Pressable, ScrollView, ScrollViewProps, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Animated, Easing, Pressable, ScrollView, ScrollViewProps, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { ImgKey } from './assets';
 import { useSave } from './save';
 import { CoverImage, PixelText, Sprite } from './ui';
@@ -42,13 +43,39 @@ export function Coins() {
 }
 
 export function PrimaryButton({ label, onPress, disabled, style, size = 12 }: { label: string; onPress: () => void; disabled?: boolean; style?: StyleProp<ViewStyle>; size?: number }) {
+  // the one gold button breathes, so the eye finds it first
+  const [pulse] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    if (disabled) return;
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: 1, duration: 900, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 0, duration: 900, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [disabled, pulse]);
+  const scale = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.035] });
   return (
-    <Pressable disabled={disabled} onPress={onPress} style={({ pressed }) => [k.primary, disabled && k.disabled, pressed && k.pressed, style]}>
-      <PixelText size={size} color={disabled ? C.dim : C.ink} shadow={false}>
-        {label}
-      </PixelText>
-    </Pressable>
+    <Animated.View style={{ transform: [{ scale }] }}>
+      <Pressable disabled={disabled} onPress={onPress} style={({ pressed }) => [k.primary, disabled && k.disabled, pressed && k.pressed, style]}>
+        <PixelText size={size} color={disabled ? C.dim : C.ink} shadow={false}>
+          {label}
+        </PixelText>
+      </Pressable>
+    </Animated.View>
   );
+}
+
+/** Fades and lifts a screen in when it opens. */
+export function Enter({ children }: { children: React.ReactNode }) {
+  const [t] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    Animated.timing(t, { toValue: 1, duration: 220, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+  }, [t]);
+  const translateY = t.interpolate({ inputRange: [0, 1], outputRange: [10, 0] });
+  return <Animated.View style={{ flex: 1, opacity: t, transform: [{ translateY }] }}>{children}</Animated.View>;
 }
 
 export function SecondaryButton({ label, onPress, tone, style, size = 10, disabled }: { label: string; onPress: () => void; tone?: 'teal'; style?: StyleProp<ViewStyle>; size?: number; disabled?: boolean }) {
@@ -115,8 +142,10 @@ export function Screen({
   primary,
   children,
   shade = 0.55,
+  bgFocusY,
 }: {
   bg: ImgKey;
+  bgFocusY?: number; // see CoverImage
   title: string;
   onBack?: () => void;
   right?: React.ReactNode; // extra controls in the top bar, before the coins
@@ -127,7 +156,7 @@ export function Screen({
 }) {
   return (
     <View style={k.root}>
-      <CoverImage name={bg} />
+      <CoverImage name={bg} focusY={bgFocusY} />
       <View style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(14,12,28,${shade})` }]} />
       <View style={k.top}>
         {onBack ? (
@@ -182,7 +211,7 @@ const k = StyleSheet.create({
     borderColor: C.line,
   },
   disabled: { backgroundColor: C.raised, borderTopColor: C.line, borderBottomColor: C.line, opacity: 0.7 },
-  pressed: { transform: [{ translateY: 2 }] },
+  pressed: { transform: [{ translateY: 2 }, { scale: 0.97 }] },
   iconLink: { alignItems: 'center', minWidth: 64, paddingVertical: 4 },
   tabs: { flexDirection: 'row', gap: 4 },
   tab: { paddingHorizontal: 12, paddingVertical: 6, backgroundColor: C.surface, borderWidth: 2, borderColor: C.line },

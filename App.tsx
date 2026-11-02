@@ -3,6 +3,7 @@ import { PixelifySans_500Medium, PixelifySans_700Bold, useFonts } from '@expo-go
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { initialWindowMetrics, SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { setMuted } from './src/audio';
 import { CHAPTERS, levelById, ModeId, nextLevel, Run } from './src/game/campaign';
 import { Loadout } from './src/game/data';
@@ -10,6 +11,7 @@ import { ENDING, EPILOGUE, INTRO } from './src/game/story';
 import type { Link } from './src/net/link';
 import { setMusicLevel } from './src/audio';
 import { initStore } from './src/iap';
+import { Enter } from './src/kit';
 import { getSave, levelOpen, loadSave, loadoutFor, markSeen, recordRun, RunRewards } from './src/save';
 import CampaignScreen from './src/screens/CampaignScreen';
 import CodexScreen from './src/screens/CodexScreen';
@@ -78,7 +80,7 @@ export default function App() {
   };
 
   const finish = (stats: RunStats, loadout: Loadout) => {
-    const rewards = recordRun(stats.run, { victory: stats.victory, coins: stats.coins, time: stats.time, hurts: stats.hurts, players: stats.players, wave: stats.wave, difficulty: stats.difficulty });
+    const rewards = recordRun(stats.run, { victory: stats.victory, coins: stats.coins, time: stats.time, hurts: stats.hurts, players: stats.players, wave: stats.wave, difficulty: stats.difficulty, vows: stats.vows });
     // the story's ending plays after the Bakunawa falls: the voyage, or the last campaign island
     const finale = stats.victory && (stats.run.mode === 'voyage' || (stats.run.mode === 'campaign' && stats.run.level === '5-5'));
     const result: Screen = finale ? { name: 'ending', stats, rewards, loadout } : { name: 'result', stats, rewards, loadout };
@@ -219,9 +221,28 @@ export default function App() {
   }
 
   return (
-    <View style={styles.root}>
-      <StatusBar hidden />
-      {content}
+    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+      <View style={styles.root}>
+        <StatusBar hidden />
+        {/* the game draws its world edge to edge and keeps its own controls clear of the system bars */}
+        {screen.name === 'game' && ready && fontsLoaded ? (
+          content
+        ) : (
+          <Inset>
+            <Enter key={ready && fontsLoaded ? screen.name : 'loading'}>{content}</Enter>
+          </Inset>
+        )}
+      </View>
+    </SafeAreaProvider>
+  );
+}
+
+/** Keeps menus clear of notches and the on-screen back / home / recents buttons. */
+function Inset({ children }: { children: React.ReactNode }) {
+  const i = useSafeAreaInsets();
+  return (
+    <View style={[styles.root, { paddingTop: i.top, paddingRight: i.right, paddingBottom: i.bottom, paddingLeft: i.left }]}>
+      <View style={{ flex: 1 }}>{children}</View>
     </View>
   );
 }
