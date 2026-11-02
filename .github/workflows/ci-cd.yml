@@ -1,0 +1,74 @@
+# Checks every push and pull request, then ships JavaScript over the air with EAS Update:
+#   pull request -> a preview update, with a QR code commented on the PR
+#   push to main -> an update on the production channel (reaches installed store builds)
+# Needs the EXPO_TOKEN repository secret (expo.dev > Settings > Access tokens).
+name: CI/CD
+
+on:
+  push:
+    branches: [main, boss-redesign]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Lint, typecheck, engine tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx expo lint
+      - run: npx tsc --noEmit
+      - run: npm run test:engine
+      - name: Web bundle builds
+        run: npx expo export --platform web --output-dir dist
+
+  preview:
+    name: EAS Update (PR preview)
+    needs: check
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - run: npm ci
+      - uses: expo/expo-github-action/preview@v8
+        with:
+          command: eas update --auto --environment preview --non-interactive
+
+  update:
+    name: EAS Update (production)
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - run: npm ci
+      - name: Publish update
+        run: eas update --channel production --environment production --message "${{ github.event.head_commit.message }}" --non-interactive

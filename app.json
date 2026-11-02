@@ -38,6 +38,18 @@
       ],
       "expo-asset",
       "expo-iap"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "9505e12c-e600-49de-9529-cc2838d0a94b"
+      }
+    },
+    "owner": "3x656",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/9505e12c-e600-49de-9529-cc2838d0a94b"
+    }
   }
 }
