@@ -15,6 +15,9 @@ import {
   HeroDef,
   LIGHT_MAX,
   Loadout,
+  RELIC_OF,
+  RelicId,
+  RELICS,
   ULT_MAX,
   VowId,
   WEAPON_LV_BONUS,
@@ -24,6 +27,7 @@ import {
 } from './data';
 import roomData from './rooms.json';
 import { bossDialogue, CAVE, DialogueLine, HALIYA_LINES, PORT, SHORE, STAGE_ALTS, STAGES } from './story';
+import { arrivalScene, BOSS_CARDS, LOCALS, shopScene, TINDERA } from './tales';
 
 export const TILE = roomData.tile;
 export const ROOM_W = roomData.width * TILE;
@@ -178,7 +182,7 @@ export interface Gong {
 export type SoundId =
   | 'slash' | 'bow' | 'orb' | 'dart' | 'hit' | 'kill' | 'hurt' | 'dodge' | 'skill' | 'coin' | 'light' | 'heal'
   | 'boon' | 'sail' | 'roar' | 'splash' | 'burst' | 'shot' | 'bite' | 'slam' | 'wave' | 'summon' | 'gong'
-  | 'stun' | 'defeat' | 'victory' | 'lose';
+  | 'stun' | 'defeat' | 'victory' | 'lose' | 'click' | 'relic' | 'chest' | 'levelup' | 'crit';
 
 export interface Bullet {
   id: number;
@@ -281,6 +285,7 @@ export interface FloatText {
   color: string;
   t: number;
   vx: number; // sideways drift, so stacked numbers fan out
+  big?: boolean; // critical hits and great moments: drawn larger
 }
 
 export interface Input {
@@ -303,6 +308,27 @@ export interface Travel {
 /** How long the boat takes to sail off, and the crew to step through a portal. */
 export const TRAVEL_TIME = { sail: 1.8, portal: 1.1 };
 export const ARRIVE_TIME = 0.6;
+
+/** Something on Aling Nena's mat: walk onto it to buy it with the run's barya. */
+export interface ShopItem {
+  kind: 'herb' | 'whetstone' | 'amulet' | 'light' | 'weapon';
+  price: number;
+  x: number;
+  y: number;
+  sold: boolean;
+  weapon?: WeaponId;
+  nag: number; // seconds before "kulang ang barya" can be said again
+}
+
+/** Critical hits: how often a hero's blow lands true, and how much harder. */
+export const CRIT_CHANCE = 0.1;
+export const CRIT_MULT = 2;
+
+/** The story a run carries: Haliya's greeting at the docks, and whether island scenes play. */
+export interface Tale {
+  greeting?: DialogueLine[];
+  scenes?: boolean;
+}
 
 export interface Game {
   heroes: Hero[];
@@ -345,7 +371,18 @@ export interface Game {
   timer: number; // survive: seconds still to hold out
   spawnCd: number;
   hurts: number; // hits the crew has taken (for the campaign's stars)
-  npc: { x: number; y: number; talking: boolean; line: string } | null;
+  /** Someone standing on the island: Haliya at the docks, or the island's local once it is safe. */
+  npc: { x: number; y: number; talking: boolean; line: string; sprite: string; name: string } | null;
+  /** Aling Nena's stall on some cleared islands. */
+  shop: { x: number; y: number; items: ShopItem[] } | null;
+  /** A great creature's name card, between letterbox bars. */
+  titleCard: { name: string; sub: string; t: number } | null;
+  /** Mutya the crew carries this run (from the great creatures). */
+  relics: RelicId[];
+  /** One-time story beats already played this run (island locals, the stall). */
+  heard: string[];
+  /** Whether island arrivals play their scenes (off in the rule tests). */
+  scenes: boolean;
   /** Sunod-sunod: kills chained before the timer runs out; a hit on the crew breaks it. */
   combo: { n: number; t: number; best: number };
   hitstop: number; // seconds the world holds still after a heavy blow
@@ -527,8 +564,9 @@ export function buildRoute(run: Run): Stop[] {
     case 'voyage': {
       const route: Stop[] = [{ room: 'port', kind: 'port', label: 'TONDO', title: PORT.title, baybayin: PORT.baybayin, line: PORT.line, pool: [], waves: 0, tier: 1 }];
       STAGES.forEach((base, i) => {
-        // Siquijor or the Sulu Sea, Banahaw or the Ifugao terraces
-        const st = STAGE_ALTS[i] && Math.random() < 0.5 ? STAGE_ALTS[i] : base;
+        // each leg has its usual island and one or two others it can be instead (Bohol, Sulu, Ifugao, Taal, Palawan)
+        const alts = STAGE_ALTS[i] ?? [];
+        const st = alts.length && Math.random() < 0.55 ? pick(alts) : base;
         const theme = st.theme ?? `pulo${i + 1}`;
         route.push({ room: `${theme}_${pick(['a', 'b'])}` as RoomName, kind: 'waves', label: st.title, title: st.title, baybayin: st.baybayin, line: st.line, pool: st.pool, waves: 2, tier: i + 1 });
       });
@@ -546,7 +584,7 @@ export function buildRoute(run: Run): Stop[] {
 }
 
 /** One loadout per player; slot 0 is the host (or the only player). */
-export function newGame(loadouts: Loadout[], run: Run = { mode: 'voyage' }, difficulty: 0 | 1 | 2 = 1, vows: VowId[] = []): Game {
+export function newGame(loadouts: Loadout[], run: Run = { mode: 'voyage' }, difficulty: 0 | 1 | 2 = 1, vows: VowId[] = [], tale: Tale = {}): Game {
   const route = buildRoute(run);
   // one island on every voyage hides a cave, sometimes two
   const islands = route.map((_, i) => i).filter((i) => route[i].kind === 'waves' && i < route.length - 1);
@@ -590,6 +628,11 @@ export function newGame(loadouts: Loadout[], run: Run = { mode: 'voyage' }, diff
     spawnCd: 0,
     hurts: 0,
     npc: null,
+    shop: null,
+    titleCard: null,
+    relics: [],
+    heard: [],
+    scenes: tale.scenes ?? false,
     combo: { n: 0, t: 0, best: 0 },
     hitstop: 0,
     slowmo: 0,
@@ -605,6 +648,7 @@ export function newGame(loadouts: Loadout[], run: Run = { mode: 'voyage' }, diff
     nextId: 1,
   };
   enterRoom(g, 0);
+  if (tale.greeting?.length && g.route[0].kind === 'port') g.dialog = { lines: tale.greeting, i: 0 };
   return g;
 }
 
@@ -618,6 +662,8 @@ function resetRoom(g: Game) {
   g.caveDoor = null;
   g.exit = null;
   g.npc = null;
+  g.shop = null;
+  g.titleCard = null;
   g.marks = [];
   g.gongs = [];
   g.fx = [];
@@ -662,6 +708,10 @@ function enterRoom(g: Game, stage: number) {
       h.revive = 0;
       h.hp = Math.min(h.maxHp, 2);
     }
+    if (g.relics.includes('mutya_kapre') && stage > 0 && !h.down) {
+      h.hp = Math.min(h.maxHp, h.hp + 1);
+      addFx(g, 'heal', h.x, h.y - 4, 0.5);
+    }
     if (h.mods.harvest && stage > 0) {
       h.hp = Math.min(h.maxHp, h.hp + 1);
       addText(g, h.x, h.y - 12, '+1 LAKAPATI', '#62b24a');
@@ -672,16 +722,157 @@ function enterRoom(g: Game, stage: number) {
   g.banner = { text: stop.title.toUpperCase(), baybayin: stop.baybayin, sub: stop.line, t: 3 };
   if (stop.kind === 'port') {
     g.boat = { ...DOCK };
-    g.npc = { x: 5.5 * TILE, y: 6.2 * TILE, talking: false, line: HALIYA_LINES[0] };
+    g.npc = { x: 5.5 * TILE, y: 6.2 * TILE, talking: false, line: HALIYA_LINES[0], sprite: 'npc_haliya', name: 'HALIYA' };
   } else if (stop.kind === 'boss' && stop.boss) {
     spawnBoss(g, stop.boss);
     g.dialog = { lines: bossDialogue(stop.boss, g.heroes[0].def.id), i: 0 };
+    g.titleCard = { ...bossCard(stop.boss), t: 2.6 };
     g.wave = g.waves = 1;
   } else if (stop.kind === 'survive') {
     g.waves = 1;
     spawnWave(g);
   } else {
     spawnWave(g);
+    // the island's local meets the crew on the beach, once per island a run
+    const theme = themeOf(g.room);
+    if (g.scenes && g.run.mode === 'voyage' && LOCALS[theme] && !g.heard.includes(theme)) {
+      g.heard.push(theme);
+      g.dialog = { lines: arrivalScene(theme, g.heroes.map((h) => h.def.id), stage), i: 0 };
+    }
+  }
+}
+
+/** The island theme of a room: 'pulo2_a' -> 'pulo2', 'taal_b' -> 'taal'. */
+export function themeOf(room: RoomName) {
+  return room.replace(/_[ab]$/, '');
+}
+
+/** A great creature's title card: its name, and what the old stories call it. */
+export function bossCard(type: EnemyType): { name: string; sub: string } {
+  const card = BOSS_CARDS[type];
+  if (card) return card;
+  const def = ENEMIES[type];
+  return { name: def.name.toUpperCase(), sub: def.boss?.title ?? '' };
+}
+
+/** Bless the whole crew with a great creature's mutya. One already carried turns into barya. */
+export function applyRelic(g: Game, id: RelicId, x: number, y: number) {
+  if (g.relics.includes(id)) {
+    for (let i = 0; i < 10; i++) dropPickup(g, 'coin', x, y);
+    return;
+  }
+  g.relics.push(id);
+  sfx(g, 'relic');
+  for (const h of g.heroes) {
+    const m = h.mods;
+    switch (id) {
+      case 'pangil_bungisngis':
+        m.dmg *= 1.25;
+        break;
+      case 'buhok_tikbalang':
+        m.speed *= 1.2;
+        m.dodgeCd *= 0.6;
+        break;
+      case 'mutya_kapre':
+        h.maxHp += 2;
+        if (!h.down) h.hp = Math.min(h.maxHp, h.hp + 2);
+        break;
+      case 'kaliskis_bakunawa':
+        h.maxArmor += 3;
+        h.armor = h.maxArmor;
+        m.regen *= 2;
+        break;
+    }
+    addFx(g, 'sparkle', h.x, h.y - 8, 0.6);
+  }
+  const r = RELICS[id];
+  addText(g, x, y - 22, r.name.toUpperCase(), '#82eed6', true);
+  g.banner = { text: 'MUTYA!', sub: `${r.name}: ${r.desc}.`, t: 2.6 };
+}
+
+/** The closest open floor to a point, at least a tile from everything in `avoid`. */
+function floorNear(g: Game, x: number, y: number, avoid: { x: number; y: number }[]) {
+  let best = { x: CENTER.x, y: CENTER.y };
+  let bd = Infinity;
+  for (let ty = 1; ty < g.grid.length - 1; ty++) {
+    for (let tx = 1; tx < g.grid[0].length - 1; tx++) {
+      if (g.grid[ty][tx] !== FLOOR || g.grid[ty + 1][tx] !== FLOOR) continue;
+      const px = (tx + 0.5) * TILE;
+      const py = (ty + 0.5) * TILE;
+      if (avoid.some((a) => dist(px, py, a.x, a.y) < 1.5 * TILE)) continue;
+      const d = dist(px, py, x, y);
+      if (d < bd) {
+        bd = d;
+        best = { x: px, y: py };
+      }
+    }
+  }
+  return best;
+}
+
+export const SHOP_PRICES: Record<ShopItem['kind'], number> = { herb: 12, light: 15, whetstone: 28, amulet: 35, weapon: 40 };
+
+/** Aling Nena lays out three things on her mat: always herbs, and two more. */
+function openShop(g: Game, avoid: { x: number; y: number }[]) {
+  const kinds: ShopItem['kind'][] = ['whetstone', 'amulet', 'weapon', 'light'];
+  const chosen: ShopItem['kind'][] = ['herb'];
+  while (chosen.length < 3) {
+    const k = pick(kinds);
+    if (!chosen.includes(k)) chosen.push(k);
+  }
+  const base = floorNear(g, CENTER.x - 3 * TILE, CENTER.y + 2.5 * TILE, avoid);
+  const taken = [...avoid, base];
+  const held = g.heroes.map((h) => h.weapon);
+  const loot = (Object.keys(WEAPONS) as WeaponId[]).filter((w) => !held.includes(w));
+  const items: ShopItem[] = chosen.map((kind, i) => {
+    const at = floorNear(g, base.x + (i + 1) * 1.8 * TILE, base.y, taken);
+    taken.push(at);
+    return { kind, price: SHOP_PRICES[kind] + Math.max(0, g.stage - 1) * 3, x: at.x, y: at.y, sold: false, weapon: kind === 'weapon' ? pick(loot) : undefined, nag: 0 };
+  });
+  g.shop = { x: base.x, y: base.y, items };
+  if (g.scenes && !g.heard.includes('shop')) {
+    g.heard.push('shop');
+    g.dialog = { lines: shopScene(g.heroes[0].def.id), i: 0 };
+  }
+}
+
+function buy(g: Game, h: Hero, it: ShopItem) {
+  if (g.coins < it.price) {
+    if (it.nag <= 0) {
+      addText(g, it.x, it.y - 14, 'KULANG ANG BARYA', '#ff8a7a');
+      g.banner = { text: TINDERA.name, sub: TINDERA.short, t: 1.6 };
+      it.nag = 1.5;
+    }
+    return;
+  }
+  g.coins -= it.price;
+  it.sold = true;
+  sfx(g, 'coin');
+  addFx(g, 'sparkle', it.x, it.y - 6, 0.5);
+  switch (it.kind) {
+    case 'herb':
+      h.hp = Math.min(h.maxHp, h.hp + 3);
+      addFx(g, 'heal', h.x, h.y - 4, 0.5);
+      sfx(g, 'heal');
+      addText(g, h.x, h.y - 14, '+3', '#62b24a');
+      break;
+    case 'whetstone':
+      h.weaponLv = Math.min(WEAPON_LV_MAX, h.weaponLv + 1);
+      sfx(g, 'levelup');
+      addText(g, h.x, h.y - 14, `HASA +${h.weaponLv}`, '#ffe882');
+      break;
+    case 'amulet':
+      h.maxArmor += 1;
+      h.armor = h.maxArmor;
+      addText(g, h.x, h.y - 14, '+1 ANTING-ANTING', '#82eed6');
+      break;
+    case 'light':
+      h.light = LIGHT_MAX;
+      addText(g, h.x, h.y - 14, 'ALITAPTAP', '#ffe882');
+      break;
+    case 'weapon':
+      dropPickup(g, 'weapon', it.x, it.y + 10, it.weapon);
+      break;
   }
 }
 
@@ -705,7 +896,9 @@ function enterCave(g: Game) {
     g.waves = 1;
     g.wave = 1;
     g.waveHurts = g.hurts;
-    spawnEnemy(g, pick(['kapre', 'tikbalang'] as EnemyType[]), 16 * TILE, 7.5 * TILE, true);
+    const guardian = pick(['kapre', 'tikbalang'] as EnemyType[]);
+    spawnEnemy(g, guardian, 16 * TILE, 7.5 * TILE, true);
+    g.titleCard = { ...bossCard(guardian), t: 2.4 };
     for (let i = 0; i < 2 + g.heroes.length; i++) {
       const p = randomFloor(g, 80);
       spawnEnemy(g, pick(g.route[g.stage].pool), p.x, p.y);
@@ -918,8 +1111,8 @@ function spawnWave(g: Game) {
   }
 }
 
-export function addText(g: Game, x: number, y: number, text: string, color: string) {
-  g.texts.push({ id: g.nextId++, x, y, text, color, t: 0.8, vx: rand(-14, 14) });
+export function addText(g: Game, x: number, y: number, text: string, color: string, big = false) {
+  g.texts.push({ id: g.nextId++, x, y, text, color, t: big ? 1.1 : 0.8, vx: rand(-14, 14), big: big || undefined });
 }
 
 function dropPickup(g: Game, kind: PickupKind, x: number, y: number, weapon?: WeaponId) {
@@ -1040,7 +1233,9 @@ export function damageEnemy(g: Game, e: Enemy, dmg: number, by?: Hero) {
   const stunned = e.boss?.mode === 'stun' || e.lb?.mode === 'stun';
   const garlic = by?.charm === 'bawang' && (e.type === 'aswang' || e.type === 'manananggal' || e.type === 'tiyanak') ? 1.4 : 1;
   const edge = by ? (1 + by.weaponLv * WEAPON_LV_BONUS) * (by.rally > 0 ? 1.4 : 1) : 1;
-  const d = Math.round(dmg * (by?.mods.dmg ?? 1) * edge * (stunned ? 2 : 1) * garlic * 10) / 10;
+  // a true blow: only heroes land them, and they ring
+  const crit = !!by && Math.random() < CRIT_CHANCE;
+  const d = Math.round(dmg * (by?.mods.dmg ?? 1) * edge * (stunned ? 2 : 1) * garlic * (crit ? CRIT_MULT : 1) * 10) / 10;
   e.hp -= d;
   e.flash = 0.1;
   if (by && g.fx.length < 40) addFx(g, 'hit', e.x + rand(-3, 3), e.y + rand(-3, 3), 0.18);
@@ -1048,8 +1243,14 @@ export function damageEnemy(g: Game, e: Enemy, dmg: number, by?: Hero) {
     by.light = Math.min(LIGHT_MAX, by.light + d * 1.3 * by.charge);
     by.ult = Math.min(ULT_MAX, by.ult + d * 0.25 * by.charge);
   }
-  addText(g, e.x, e.y - 10, `${Math.round(d)}`, stunned ? '#ffe882' : '#ffffff');
-  sfx(g, 'hit');
+  if (crit) {
+    addText(g, e.x, e.y - 12, `${Math.round(d)}!`, '#ffba48', true);
+    g.hitstop = Math.max(g.hitstop, 0.05);
+    sfx(g, 'crit');
+  } else {
+    addText(g, e.x, e.y - 10, `${Math.round(d)}`, stunned ? '#ffe882' : '#ffffff');
+    sfx(g, 'hit');
+  }
   // every blow from a hero rocks a small creature back a little
   if (by && !ENEMIES[e.type].boss && e.hp > 0) push(g, e, by.x, by.y + 3, e.elite ? 1.5 : 3);
   if (e.hp <= 0) {
@@ -1111,6 +1312,9 @@ function killEnemy(g: Game, e: Enemy, by?: Hero) {
     dropPickup(g, Math.random() < 0.5 ? 'whetstone' : 'potion_health', e.x, e.y);
     addText(g, e.x, e.y - 18, 'KAMPEON!', '#ffba48');
   }
+  // the great creatures carry a mutya
+  const relic = RELIC_OF[e.type];
+  if (relic && (ENEMIES[e.type].boss || (g.cave && e.elite))) applyRelic(g, relic, e.x, e.y);
   if (g.cave && e.elite) {
     // the cave's guardian falls; its hoard is behind it
     g.chest = { x: e.x, y: e.y, open: false, big: true };
@@ -1227,6 +1431,10 @@ export function update(g: Game, inputs: Input[], dt: number) {
   }
   g.time += dt;
   g.shake = Math.max(0, g.shake - dt);
+  if (g.titleCard) {
+    g.titleCard.t -= dt;
+    if (g.titleCard.t <= 0) g.titleCard = null;
+  }
   if (g.banner) {
     g.banner.t -= dt;
     if (g.banner.t <= 0) g.banner = null;
@@ -1243,7 +1451,15 @@ export function update(g: Game, inputs: Input[], dt: number) {
   if (g.npc) {
     const npc = g.npc;
     npc.talking = g.heroes.some((h) => dist(h.x, h.y, npc.x, npc.y) < 36);
-    if (g.npc.talking) g.npc.line = HALIYA_LINES[Math.floor(g.time / 4) % HALIYA_LINES.length];
+    if (npc.talking && npc.name === 'HALIYA') npc.line = HALIYA_LINES[Math.floor(g.time / 4) % HALIYA_LINES.length];
+  }
+  if (g.shop) {
+    for (const it of g.shop.items) {
+      it.nag = Math.max(0, it.nag - dt);
+      if (it.sold) continue;
+      const buyer = standing(g).find((h) => dist(h.x, h.y, it.x, it.y) < 10);
+      if (buyer) buy(g, buyer, it);
+    }
   }
   for (const t of g.texts) {
     t.t -= dt;
@@ -1293,6 +1509,16 @@ export function update(g: Game, inputs: Input[], dt: number) {
       g.chest = { x: spot.x, y: spot.y, open: false };
       const cave = g.caveStages.includes(g.stage);
       if (cave) g.caveDoor = randomFloor(g, 40, [g.shrine, g.boat, g.chest]);
+      // the island's local comes out to thank the crew
+      const local = g.run.mode === 'voyage' ? LOCALS[themeOf(g.room)] : undefined;
+      const placed = [g.shrine, g.boat, g.chest, ...(g.caveDoor ? [g.caveDoor] : [])];
+      if (local) {
+        const at = floorNear(g, CENTER.x + 3 * TILE, CENTER.y - 2 * TILE, placed);
+        g.npc = { x: at.x, y: at.y, talking: false, line: local.after, sprite: `npc_${local.id}`, name: local.name };
+        placed.push(at);
+      }
+      // Aling Nena sails wherever the fighting is: her stall opens on every other island
+      if (g.run.mode === 'voyage' && g.stage % 2 === 0) openShop(g, placed);
       g.banner = {
         text: 'THE ISLAND IS SAFE',
         sub: cave ? 'Open the kaban, visit the dambana. A cave opens below the island.' : 'Open the kaban, visit the dambana, then sail on.',

@@ -20,7 +20,7 @@ it is folklore, history or invented for the game.
 | Mode | What it is |
 |---|---|
 | **Kampanya** (campaign) | Five chapters of five levels: 1-1 to 1-5, 2-1 to 2-5 and so on. Levels 1-4 of each chapter are waves, waves, *survive until dawn* and a *champion*; every fifth holds a great spirit. Each level is a short sail: one or two islands on the way (a blessing at each dambana, sometimes a cave to explore), then the level's own island, then the balangay home. Earn up to three stars per level. |
-| **Paglalakbay** (the voyage) | The roguelike run: Tondo to Albay, a blessing of the gods at every island, the Bakunawa at the end. |
+| **Paglalakbay** (the voyage) | The roguelike run: Tondo to Albay, a blessing of the gods at every island, the Bakunawa at the end. Each leg picks one of its islands: Punso Fields or the **Chocolate Hills of Bohol**, Siquijor or the Sulu Sea, Banahaw, the Ifugao Terraces or **Taal Volcano**, Ibalong or **Palawan**. |
 | **Bantay** (the watch) | Endless waves on one island, a great spirit every fifth wave. Opens after 1-5. |
 | **Halimaw** (boss rush) | All five great spirits in a row, a blessing between each. Opens after 5-5. |
 
@@ -39,6 +39,25 @@ Every mode can be played alone or in **co-op** (up to four players).
   *Walang Bakod* (amulets only recharge on a cleared island), *Kampeon* (a champion every wave) and
   *Gutom ng Bakunawa* (the moon is eaten twice as fast). Each vow pays +25% barya, a won voyage or
   boss rush pays 5 ginto per vow, and the most vows kept on a won voyage is your record.
+
+### A story told while you sail
+
+- **Haliya remembers you.** Her greeting at the docks changes with your voyages: your first run,
+  where you last fell, your first win, a hero she has not met, co-op, your first cave or mutya.
+  Each one-time remark is spoken once.
+- **Every voyage island has a local** who meets you as you land (Mang Tonyo of the punso fields,
+  Aling Pilar of Bohol, Lola Sela of Siquijor, Datu Amil of Sulu, Ka Berto on Banahaw, Apo
+  Dulnuan of the terraces, Mang Celso of Taal, Tala of Palawan, Lakay Esteban of Ibalong). Your
+  hero answers in their own voice, and the local comes out to thank you once the island is safe.
+- **Great creatures arrive with a title card** between letterbox bars.
+- **Aling Nena's stall:** on every other cleared voyage island she lays out three wares (always
+  herbs, plus a whetstone, an anting-anting, a jar of fireflies or a weapon). Walk onto one to buy
+  it with the run's barya; every coin spent is one you do not bank. Prices rise island by island.
+- **Mutya:** great creatures drop a charm that blesses the whole crew for the rest of the run:
+  *Pangil ng Bungisngis* (+25% damage), *Gintong Buhok ng Tikbalang* (cave guardian; faster, quicker
+  dodge), *Mutya ng Kapre* (cave guardian; +2 health, heal on each island) and *Kaliskis ng
+  Bakunawa* (+3 amulets that recharge twice as fast). A second copy turns into barya.
+- **Critical hits:** one blow in ten lands true for double damage, a big number and a brief freeze.
 
 ### The campaign
 
@@ -200,7 +219,11 @@ small procedural routines (Baybayin is rendered from Noto Sans Tagalog). Run
 
 Sound is generated the same way by [`tools/generate_sounds.py`](tools/generate_sounds.py)
 (standard library only): `python3 tools/generate_sounds.py` writes `assets/sounds/*.wav` and
-`src/sounds.ts`.
+`src/sounds.ts`. The menu, cave and boss music, plus the click, chest, mutya and level-up effects,
+come from [`tools/generate_audio.py`](tools/generate_audio.py) (numpy + ffmpeg), synthesized from
+approximations of the kulintang, agung, dabakan, kubing and suling into `assets/audio/*.mp3`. The
+game switches music by itself: menus, islands, caves, great spirits and the Bakunawa each have
+their own. On the web, audio starts after the first tap or key press.
 
 ## Project layout
 

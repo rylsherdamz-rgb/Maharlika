@@ -377,3 +377,59 @@ export const BOONS: Record<BoonId, BoonDef> = {
   aman_sinaya: { id: 'aman_sinaya', deity: 'Aman Sinaya', domain: 'Goddess of the sea', name: 'Alon', desc: 'Attack 20% faster' },
   lakan_bakod: { id: 'lakan_bakod', deity: 'Lakan Bakod', domain: 'Protector of fences and harvests', name: 'Bakod', desc: 'Amulets recharge twice as fast' },
 };
+
+// ---------------------------------------------------------------- mutya (boss charms, for one run)
+export type RelicId = 'pangil_bungisngis' | 'buhok_tikbalang' | 'mutya_kapre' | 'kaliskis_bakunawa';
+
+export interface RelicDef {
+  id: RelicId;
+  name: string; // Filipino
+  en: string;
+  from: string; // who guards it
+  desc: string; // what it does
+  lore: string;
+}
+
+/** Charms that the great creatures drop. Each lasts the rest of the run and blesses the whole crew. */
+export const RELICS: Record<RelicId, RelicDef> = {
+  pangil_bungisngis: {
+    id: 'pangil_bungisngis',
+    name: 'Pangil ng Bungisngis',
+    en: "Bungisngis's Tusk",
+    from: 'The Bungisngis',
+    desc: '+25% damage',
+    lore: 'A tusk from the laughing giant. It still seems to grin.',
+  },
+  buhok_tikbalang: {
+    id: 'buhok_tikbalang',
+    name: 'Gintong Buhok ng Tikbalang',
+    en: "Tikbalang's Golden Hair",
+    from: 'Punong Tikbalang, a cave guardian',
+    desc: 'Move 20% faster; dodge recovers 40% sooner',
+    lore: "In the old stories, whoever pulls the golden hairs from a tikbalang's mane can tame it, and gains a swift and loyal servant.",
+  },
+  mutya_kapre: {
+    id: 'mutya_kapre',
+    name: 'Mutya ng Kapre',
+    en: "Kapre's White Stone",
+    from: 'Haring Kapre, a cave guardian',
+    desc: '+2 max health; heal 1 on every new island',
+    lore: 'A kapre is said to keep a small white stone. Whoever holds it can ask the kapre for favors.',
+  },
+  kaliskis_bakunawa: {
+    id: 'kaliskis_bakunawa',
+    name: 'Kaliskis ng Bakunawa',
+    en: "Bakunawa's Scale",
+    from: 'The Bakunawa',
+    desc: '+3 amulets; amulets recharge twice as fast',
+    lore: 'A scale shed by the moon-eater, cold as the sea at night and shining like the moon it swallowed.',
+  },
+};
+
+/** Which great creature carries which mutya. */
+export const RELIC_OF: Partial<Record<EnemyType, RelicId>> = {
+  bungisngis: 'pangil_bungisngis',
+  tikbalang: 'buhok_tikbalang',
+  kapre: 'mutya_kapre',
+  bakunawa: 'kaliskis_bakunawa',
+};

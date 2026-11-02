@@ -568,6 +568,30 @@ export const PLACE_BIOS: Bio[] = [
     story: ['The Ifugao carved terraced rice fields into the mountains of the Cordillera, fed by forest water through channels and walls built by hand. They are a UNESCO World Heritage Site. The bulul, carved wooden figures, guard the harvest.'],
   },
   {
+    id: 'place_taal',
+    name: 'Taal Volcano',
+    epithet: 'A volcano in a lake',
+    sprite: 'tiles_lavarock',
+    facts: [['Where', 'Batangas, Luzon'], ['Known for', 'A volcano island in a lake, with a lake in its crater']],
+    story: ['Taal is one of the most active volcanoes in the Philippines: a volcano island sitting in Taal Lake, with its own crater lake. Its eruptions have reshaped the land around it many times. On the voyage it sometimes takes the place of Banahaw.'],
+  },
+  {
+    id: 'place_bohol',
+    name: 'The Chocolate Hills',
+    epithet: 'Bohol',
+    sprite: 'tiles_burol',
+    facts: [['Where', 'Bohol, Visayas'], ['Count', 'More than 1,200 hills']],
+    story: ['More than a thousand rounded limestone hills covered in grass, which turns brown in the dry season. A Boholano legend tells of two giants who fought for days, throwing rocks and sand, and left the hills behind. Bohol is also where the sigbin is most talked about. On the voyage it sometimes takes the place of the punso fields.'],
+  },
+  {
+    id: 'place_palawan',
+    name: 'Palawan',
+    epithet: 'Karst and lagoons',
+    sprite: 'tiles_karst',
+    facts: [['Where', 'Between the Sulu and South China Seas'], ['Known for', 'Limestone karst, lagoons, an underground river']],
+    story: ['Sheer limestone cliffs and towers rise straight out of clear lagoons around El Nido and Coron. Puerto Princesa has an underground river that runs for kilometers under a karst mountain, a UNESCO World Heritage Site. On the voyage it sometimes takes the place of Ibalong.'],
+  },
+  {
     id: 'place_yungib',
     name: 'Yungib',
     epithet: 'The caves under the islands',
@@ -610,13 +634,18 @@ export interface StageInfo {
   line: string;
   pool: EnemyType[];
   /** The island art; the default is `pulo<n>` for the n-th leg. */
-  theme?: 'sulu' | 'ifugao';
+  theme?: 'sulu' | 'ifugao' | 'bohol' | 'taal' | 'palawan';
 }
 
 /** Islands that can take a leg's place on a voyage: Sulu for Siquijor, Ifugao for Banahaw. */
-export const STAGE_ALTS: Record<number, StageInfo> = {
-  1: { title: 'SULU SEA', baybayin: 'ᜐᜓᜎᜓ', line: 'Stilt houses over the reef. Fires drift on the water, and nobody is fishing.', pool: ['santelmo', 'santelmo', 'manananggal', 'sigbin', 'duwende'], theme: 'sulu' },
-  2: { title: 'IFUGAO TERRACES', baybayin: 'ᜁᜉᜓᜄᜏ᜔', line: 'The bulul guard the rice. Tonight something walks the terrace walls.', pool: ['tikbalang', 'tiyanak', 'duwende', 'duwende', 'sigbin'], theme: 'ifugao' },
+export const STAGE_ALTS: Record<number, StageInfo[]> = {
+  0: [{ title: 'CHOCOLATE HILLS', baybayin: 'ᜊᜓᜑᜓᜎ᜔', line: 'Bohol. Hundreds of round hills, and something walking backward between them.', pool: ['sigbin', 'sigbin', 'duwende', 'duwende', 'santelmo'], theme: 'bohol' }],
+  1: [{ title: 'SULU SEA', baybayin: 'ᜐᜓᜎᜓ', line: 'Stilt houses over the reef. Fires drift on the water, and nobody is fishing.', pool: ['santelmo', 'santelmo', 'manananggal', 'sigbin', 'duwende'], theme: 'sulu' }],
+  2: [
+    { title: 'IFUGAO TERRACES', baybayin: 'ᜁᜉᜓᜄᜏ᜔', line: 'The bulul guard the rice. Tonight something walks the terrace walls.', pool: ['tikbalang', 'tiyanak', 'duwende', 'duwende', 'sigbin'], theme: 'ifugao' },
+    { title: 'BULKANG TAAL', baybayin: 'ᜆᜀᜎ᜔', line: 'A volcano inside a lake. Ash falls, the vents hiss, and fires drift over the water.', pool: ['santelmo', 'santelmo', 'tikbalang', 'tikbalang', 'duwende'], theme: 'taal' },
+  ],
+  3: [{ title: 'PALAWAN', baybayin: 'ᜉᜎᜏᜈ᜔', line: 'Limestone towers over an emerald lagoon. The forest here is very old.', pool: ['kapre', 'manananggal', 'tiyanak', 'tiyanak', 'duwende'], theme: 'palawan' }],
 };
 
 export const CAVE = { title: 'YUNGIB', baybayin: 'ᜌᜓᜅᜒᜊ᜔', line: 'A cave under the island. Something laughs in the dark below.' };

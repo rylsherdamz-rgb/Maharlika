@@ -445,4 +445,105 @@ test('campaign levels cross islands on the way; the last one ends in a boat home
   assert.equal(g.result, 'victory');
 });
 
+test('every voyage island theme comes up, Bohol, Taal and Palawan among them', () => {
+  const themes = new Set();
+  for (let i = 0; i < 400; i++) E.newGame([defaultLoadout('kidlat')]).route.forEach((r) => themes.add(E.themeOf(r.room)));
+  for (const t of ['pulo1', 'bohol', 'pulo2', 'sulu', 'pulo3', 'ifugao', 'taal', 'pulo4', 'palawan']) assert.ok(themes.has(t), `missing ${t}`);
+});
+
+test('critical hits land about one blow in ten, at double damage, with a big number', () => {
+  const g = island();
+  let crits = 0;
+  const N = 3000;
+  for (let i = 0; i < N; i++) {
+    g.enemies = [];
+    E.spawnEnemy(g, 'kapre', g.heroes[0].x + 30, g.heroes[0].y);
+    const e = g.enemies[0];
+    e.hp = e.maxHp = 1e6;
+    g.texts = [];
+    E.damageEnemy(g, e, 4, g.heroes[0]);
+    if (g.texts.some((t) => t.big)) crits++;
+  }
+  assert.ok(crits > N * 0.06 && crits < N * 0.14, `crit share ${crits / N}`);
+});
+
+test('a cave guardian drops its mutya, and a second copy turns into barya', () => {
+  const g = island();
+  const before = g.heroes[0].mods.speed;
+  E.spawnEnemy(g, 'tikbalang', g.heroes[0].x + 30, g.heroes[0].y, true);
+  g.cave = { depth: 3, surface: { room: g.room, grid: g.grid, chest: null, shrine: null, boat: null, door: { x: 0, y: 0 } } };
+  const e = g.enemies.at(-1);
+  E.damageEnemy(g, e, 1e6, g.heroes[0]);
+  assert.deepEqual(g.relics, ['buhok_tikbalang']);
+  assert.ok(g.heroes[0].mods.speed > before * 1.15, 'the golden hair makes the crew faster');
+  const coins = g.pickups.filter((p) => p.kind === 'coin').length;
+  E.applyRelic(g, 'buhok_tikbalang', 100, 100);
+  assert.equal(g.relics.length, 1);
+  assert.ok(g.pickups.filter((p) => p.kind === 'coin').length >= coins + 10);
+});
+
+test("the kapre's stone heals the crew on every new island", () => {
+  const g = island();
+  E.applyRelic(g, 'mutya_kapre', 0, 0);
+  g.heroes[0].hp = 1;
+  clear(g);
+  g.heroes[0].x = g.boat.x;
+  g.heroes[0].y = g.boat.y;
+  go(g);
+  assert.ok(g.heroes[0].hp >= 2);
+});
+
+test('great creatures arrive with a title card', () => {
+  const g = E.newGame([defaultLoadout('kidlat')], { mode: 'bossrush' });
+  assert.ok(g.titleCard && g.titleCard.name, 'a card for the first great spirit');
+});
+
+test('a local greets the crew on a voyage island and thanks them after', () => {
+  const g = E.newGame([defaultLoadout('liksi')], { mode: 'voyage' }, 1, [], { scenes: true });
+  g.dialog = null;
+  g.heroes[0].x = g.boat.x;
+  g.heroes[0].y = g.boat.y;
+  go(g);
+  assert.ok(g.dialog && g.dialog.lines.length >= 3, 'the landing scene plays');
+  assert.equal(g.dialog.lines.at(-1).speaker, 'LIKSI', 'the hero answers');
+  g.dialog = null;
+  clear(g);
+  assert.ok(g.npc && g.npc.name !== 'HALIYA' && g.npc.sprite.startsWith('npc_'), 'the local comes out once it is safe');
+});
+
+test("Aling Nena's stall: buying spends barya, and being short says so", () => {
+  const g = island();
+  clear(g); // stage 1: no stall
+  assert.equal(g.shop, null);
+  g.heroes[0].x = g.boat.x;
+  g.heroes[0].y = g.boat.y;
+  go(g);
+  g.dialog = null;
+  clear(g); // stage 2: her stall is open
+  assert.ok(g.shop && g.shop.items.length === 3, 'three things on the mat');
+  assert.equal(g.shop.items[0].kind, 'herb');
+  const spots = [g.boat, g.shrine, g.chest, ...g.shop.items];
+  for (const a of g.shop.items) for (const b of spots) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= 16, 'nothing overlaps on the mat');
+  const herb = g.shop.items[0];
+  g.coins = 0;
+  g.heroes[0].x = herb.x;
+  g.heroes[0].y = herb.y;
+  E.update(g, [idle()], 1 / 60);
+  assert.ok(!herb.sold && g.texts.some((t) => t.text === 'KULANG ANG BARYA'));
+  g.coins = 500;
+  g.heroes[0].hp = 1;
+  E.update(g, [idle()], 1 / 60);
+  assert.ok(herb.sold && g.coins === 500 - herb.price && g.heroes[0].hp === 4);
+});
+
+test("Haliya's greeting opens the voyage at the docks", () => {
+  const T = require('../../.sim/game/tales.js');
+  const first = T.haliyaGreeting(T.NEW_MEMORY, ['kidlat']);
+  assert.equal(first.remark, 'first');
+  const later = T.haliyaGreeting({ ...T.NEW_MEMORY, runs: 3, deaths: 1, lastReached: 'SIQUIJOR', seen: ['first'] }, ['kidlat']);
+  assert.match(later.lines[0].text, /SIQUIJOR/);
+  const g = E.newGame([defaultLoadout('kidlat')], { mode: 'voyage' }, 1, [], { greeting: first.lines });
+  assert.equal(g.dialog.lines[0].speaker, 'HALIYA');
+});
+
 console.log(`${passed} passed`);

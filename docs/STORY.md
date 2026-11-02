@@ -46,6 +46,10 @@ noise.
 | The four heroes, their backstories, Haliya calling them | **Invented** | Built on real roles (maharlika, navigator, babaylan, mananambal). |
 | The route and which creatures appear on which island | **Invented** | Placed where each creature's lore points (kapre in balete forests, tikbalang on a mountain, etc.). |
 | The dialogue and epilogues | **Invented** | |
+| Tikbalang's golden hairs tame it | **Folklore** | Tagalog. The mutya *Gintong Buhok ng Tikbalang*. |
+| The kapre's white stone (mutya) that wins its favors | **Folklore** | Tagalog. The mutya *Mutya ng Kapre*. |
+| The bungisngis tusk and the Bakunawa scale as charms | **Invented** | |
+| Taal Volcano; the Chocolate Hills of Bohol (and the legend of two feuding giants); Palawan karst and lagoons | **Real places / legend** | |
 | Aswang: villager by day, beast (dog, boar) by night; the long tongue | **Folklore** | Visayan, especially Capiz and Panay. |
 | Mambabarang and barang: curses sent with insects kept in bamboo tubes | **Folk belief** | Siquijor and Bohol. |
 | Bungisngis: one-eyed giggling giant with tusks, beaten by trickery | **Folk tales** | Tagalog and Visayan. |
@@ -63,6 +67,26 @@ noise.
 
 Myths vary by region and teller. Where versions differ, the game uses the common version and says so.
 
+## People of the islands (invented characters)
+
+Each voyage island has a local who meets the crew as it lands, warns it about that island's
+creatures in line with the folklore above, and thanks it once the island is safe:
+
+| Island | Local | Who |
+|---|---|---|
+| Punso Fields | Mang Tonyo | A farmer; someone kicked a punso without saying "tabi-tabi po" |
+| Chocolate Hills | Aling Pilar | A vendor of Carmen, Bohol, who has seen the sigbin |
+| Siquijor | Lola Sela | An old mananambal: keep salt in your pocket |
+| Sulu Sea | Datu Amil | Elder of a stilt village; santelmo on the reef |
+| Mount Banahaw | Ka Berto | A guide: turn your shirt inside out |
+| Ifugao Terraces | Apo Dulnuan | An elder; even the bulul are afraid |
+| Bulkang Taal | Mang Celso | A fisherman of Taal Lake |
+| Palawan | Tala | A Tagbanua girl of the lagoon |
+| Ibalong Forests | Lakay Esteban | An old woodcutter at the edge of Albay |
+
+**Aling Nena**, a tindera, follows the fighting with her stall. **Haliya** speaks first at the
+docks, and what she says depends on the player's earlier voyages (see `src/game/tales.ts`).
+
 ## The route of a run
 
 | # | Island | Lore line | Creatures |
@@ -71,6 +95,9 @@ Myths vary by region and teller. Where versions differ, the game uses the common
 | 1 | **Punso Fields** (ᜉᜓᜈ᜔ᜐᜓ) | "Tabi-tabi po." The duwende are disturbed | duwende, manananggal |
 | 2 | **Siquijor** (ᜐᜒᜃᜒᜑᜓᜇ᜔) | Salt and ash in every pocket | manananggal, duwende |
 | 3 | **Mount Banahaw** (ᜊᜈᜑᜏ᜔) | Shirts inside out; the tikbalang lead travelers astray | tikbalang, duwende, manananggal |
+| 1 (alt) | **Chocolate Hills** (ᜊᜓᜑᜓᜎ᜔) | Bohol; something walks backward between the hills | sigbin, duwende, santelmo |
+| 3 (alt) | **Bulkang Taal** (ᜆᜀᜎ᜔) | A volcano in a lake; ash and drifting fires | santelmo, tikbalang, duwende |
+| 4 (alt) | **Palawan** (ᜉᜎᜏᜈ᜔) | Karst towers over an emerald lagoon | kapre, manananggal, tiyanak, duwende |
 | 4 | **Ibalong Forests** (ᜁᜊᜎᜓᜅ᜔) | Cigar smoke from the old balete | kapre, tikbalang, manananggal, duwende |
 | 5 | **Shore of Albay** (ᜀᜎ᜔ᜊᜌ᜔) | Beneath Mayon, the sea is red | the Bakunawa (summons manananggal) |
 

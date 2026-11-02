@@ -1,8 +1,18 @@
 import { AudioPlayer, createAudioPlayer, setAudioModeAsync } from 'expo-audio';
+import { Platform } from 'react-native';
 import type { SoundId } from './game/engine';
 import { SOUNDS } from './sounds';
 
-export type Track = 'islands' | 'bakunawa';
+export type Track = 'title' | 'islands' | 'cave' | 'boss' | 'bakunawa';
+
+/** Loops for each track: the islands and the serpent from generate_sounds.py, the rest from generate_audio.py. */
+const TRACKS: Record<Track, number> = {
+  title: require('../assets/audio/music_title.mp3'),
+  islands: SOUNDS.music_islands,
+  cave: require('../assets/audio/music_cave.mp3'),
+  boss: require('../assets/audio/music_boss.mp3'),
+  bakunawa: SOUNDS.music_bakunawa,
+};
 
 /** Mix levels: rapid-fire sounds sit lower so they don't bury the boss. */
 const VOLUME: Partial<Record<SoundId, number>> = {
@@ -19,6 +29,14 @@ const VOLUME: Partial<Record<SoundId, number>> = {
 /** Sounds that can fire many times a second get a few players so they overlap instead of cutting off. */
 const POOLED: SoundId[] = ['hit', 'shot', 'bow', 'dart', 'orb', 'slash', 'coin', 'light'];
 const MIN_GAP_MS = 45;
+/** Effects from generate_audio.py that the older set lacks. */
+const EXTRA: Partial<Record<SoundId, number>> = {
+  click: require('../assets/audio/sfx_click.mp3'),
+  relic: require('../assets/audio/sfx_relic.mp3'),
+  chest: require('../assets/audio/sfx_chest.mp3'),
+  levelup: require('../assets/audio/sfx_levelup.mp3'),
+  crit: require('../assets/audio/sfx_cannon.mp3'),
+};
 let musicVolume = 0.4;
 
 const pools = new Map<SoundId, { players: AudioPlayer[]; next: number; last: number }>();
@@ -26,11 +44,24 @@ const music = new Map<Track, AudioPlayer>();
 let current: Track | null = null;
 let muted = false;
 let ready = false;
+// Browsers refuse to start audio before the player has touched the page.
+let unlocked = Platform.OS !== 'web';
 
 /** Create every player once. Audio must never take the game down, so a failure just leaves it silent. */
 export function initAudio() {
   if (ready) return;
   ready = true;
+  if (!unlocked && typeof window !== 'undefined') {
+    const unlock = () => {
+      unlocked = true;
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+      const p = current ? music.get(current) : undefined;
+      if (p && !muted) restart(p);
+    };
+    window.addEventListener('pointerdown', unlock);
+    window.addEventListener('keydown', unlock);
+  }
   try {
     setAudioModeAsync({ playsInSilentMode: true, interruptionMode: 'mixWithOthers' }).catch(() => {});
     for (const key of Object.keys(SOUNDS) as (keyof typeof SOUNDS)[]) {
@@ -45,8 +76,13 @@ export function initAudio() {
       });
       pools.set(id, { players, next: 0, last: 0 });
     }
-    for (const t of ['islands', 'bakunawa'] as Track[]) {
-      const p = createAudioPlayer(SOUNDS[`music_${t}`]);
+    for (const id of Object.keys(EXTRA) as SoundId[]) {
+      const p = createAudioPlayer(EXTRA[id]!);
+      p.volume = id === 'click' ? 0.4 : id === 'crit' ? 0.35 : 0.7;
+      pools.set(id, { players: [p], next: 0, last: 0 });
+    }
+    for (const t of Object.keys(TRACKS) as Track[]) {
+      const p = createAudioPlayer(TRACKS[t]);
       p.loop = true;
       p.volume = musicVolume;
       music.set(t, p);
@@ -88,7 +124,7 @@ export function playMusic(track: Track | null) {
     if (current) music.get(current)?.pause();
     current = track;
     const p = track ? music.get(track) : undefined;
-    if (p && !muted) restart(p);
+    if (p && !muted && unlocked) restart(p);
   } catch {
     // the game goes on without music
   }

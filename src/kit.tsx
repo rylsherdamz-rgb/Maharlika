@@ -3,6 +3,7 @@ import { Animated, Easing, Pressable, ScrollView, ScrollViewProps, StyleProp, St
 import { ImgKey } from './assets';
 import { useSave } from './save';
 import { CoverImage, PixelText, Sprite } from './ui';
+import { playSound } from './audio';
 
 /**
  * The menu kit from docs/DESIGN.md: one frame (top bar, content, bottom bar), one gold primary
@@ -59,7 +60,7 @@ export function PrimaryButton({ label, onPress, disabled, style, size = 12 }: { 
   const scale = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.035] });
   return (
     <Animated.View style={{ transform: [{ scale }] }}>
-      <Pressable disabled={disabled} onPress={onPress} style={({ pressed }) => [k.primary, disabled && k.disabled, pressed && k.pressed, style]}>
+      <Pressable disabled={disabled} onPress={() => { playSound('click'); onPress(); }} style={({ pressed }) => [k.primary, disabled && k.disabled, pressed && k.pressed, style]}>
         <PixelText size={size} color={disabled ? C.dim : C.ink} shadow={false}>
           {label}
         </PixelText>
@@ -80,7 +81,7 @@ export function Enter({ children }: { children: React.ReactNode }) {
 
 export function SecondaryButton({ label, onPress, tone, style, size = 10, disabled }: { label: string; onPress: () => void; tone?: 'teal'; style?: StyleProp<ViewStyle>; size?: number; disabled?: boolean }) {
   return (
-    <Pressable disabled={disabled} onPress={onPress} style={({ pressed }) => [k.secondary, tone === 'teal' && { borderColor: C.teal }, disabled && k.disabled, pressed && k.pressed, style]}>
+    <Pressable disabled={disabled} onPress={() => { playSound('click'); onPress(); }} style={({ pressed }) => [k.secondary, tone === 'teal' && { borderColor: C.teal }, disabled && k.disabled, pressed && k.pressed, style]}>
       <PixelText size={size} color={tone === 'teal' ? C.teal : C.text} shadow={false}>
         {label}
       </PixelText>

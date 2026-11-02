@@ -638,6 +638,39 @@ def tile_planks():
 
 
 DECO = {
+    # sulfur vent on Taal: yellow crust and a wisp of steam
+    "vent": [
+        "",
+        ".......w........",
+        "......w.w.......",
+        ".......w..w.....",
+        "......w.........",
+        "...........w....",
+        "....YYYYYYY.....",
+        "...YyYkkkYyY....",
+        "...YYkKKKkYY....",
+        "....yYYYYYy.....",
+    ],
+    # a small brown hillock, like a Chocolate Hill in miniature
+    "mound": [
+        "", "", "", "", "",
+        "......NNN.......",
+        ".....NNNNN......",
+        "....NNNNNNn.....",
+        "...NNNNNNNnn....",
+        "..nNNNNNNnnnn...",
+    ],
+    # a broken shard of limestone
+    "shard": [
+        "", "", "",
+        "......W.........",
+        ".....WS.........",
+        ".....WS....S....",
+        "....WSSs..WSs...",
+        "....WSSs..WSs...",
+        "...WSSSss.WSSs..",
+        "...ssssssssssss.",
+    ],
     # punso: anthill mound, home of the duwende ("tabi-tabi po")
     "punso": [
         "", "", "", "", "",
@@ -704,6 +737,43 @@ DECO = {
 }
 
 BIG = {
+    # cooled lava rock with a seam that still glows
+    "lavarock": [
+        "",
+        "....kkkkkk......",
+        "..kkKkkkkkkk....",
+        ".kkkkkOkkkkKk...",
+        ".kKkkkOOkkkkk...",
+        "kkkkkkkOkkkkkk..",
+        "kkkkkkkOOkkkKk..",
+        "kkKkkkkkOkkkkk..",
+        ".kkkkkkkkkkkk...",
+    ],
+    # burol: a Chocolate Hill, a near-perfect cone of grass
+    "burol": [
+        "",
+        "......NNNN......",
+        "....NNNGNNNn....",
+        "...NNNNNNNNnn...",
+        "..NNGNNNNNNnnn..",
+        ".NNNNNNNGNNnnnn.",
+        ".NGNNNNNNNNnnnn.",
+        "NNNNNNNNNnnnnnn.",
+        "nnnnnnnnnnnnnn..",
+    ],
+    # a limestone karst tower with greenery clinging to its top
+    "karst": [
+        "....GGgGG.......",
+        "...GgGSSGg......",
+        "...SSSSSSSG.....",
+        "..WSSSSSSSs.....",
+        "..WSSSsSSSs.....",
+        "..WSSSSSSss.....",
+        "..WSSsSSSss.....",
+        ".WWSSSSSSsss....",
+        ".WSSSSsSSSss....",
+        "WSSSSSSSSSsss...",
+    ],
     # coconut palm seen from above
     "palm": [
         "..G.........G...",
@@ -1565,6 +1635,10 @@ def render_island(g, seed, theme):
     img = Image.new("RGBA", (ROOM_W * 16, ROOM_H * 16), (0, 0, 0, 255))
     deco = rows_to_img(DECO[ISLANDS[theme]["deco"]])
     big = rows_to_img(BIG[ISLANDS[theme]["big"]])
+    # landmark islands draw their big obstacles at double size, rising above the tile they block
+    tall = theme in ("bohol", "palawan", "taal")
+    big2 = up(big, 2) if tall else None
+    talls = []
 
     def land(x, y):
         return 0 <= x < ROOM_W and 0 <= y < ROOM_H and g[y][x] != WATER
@@ -1599,7 +1673,12 @@ def render_island(g, seed, theme):
             if g[y][x] == CRATE:
                 img.alpha_composite(deco, pos)
             elif g[y][x] == PILLAR:
-                img.alpha_composite(big, pos)
+                if tall:
+                    talls.append(pos)
+                else:
+                    img.alpha_composite(big, pos)
+    for pos in sorted(talls, key=lambda p: p[1]):  # back to front
+        img.alpha_composite(big2, (pos[0] - 8, max(0, pos[1] - 16)))
     # surf: a light line wherever land meets water
     px = img.load()
     for y in range(ROOM_H):
@@ -1686,6 +1765,49 @@ HALIYA = [
     "...hhhhhhhhhh...",
     "....hh....hh....",
 ]
+
+# ---------------------------------------------------------------- villagers (island locals, the tindera)
+# One body, swappable heads. Letters: h hair/hat, s skin, e eyes, t top, p bottom, a accent.
+VILLAGER_HEADS = {
+    "short": ["", ".....hhhhhh.....", "....hhhhhhhh....", "....hssssssh....", "....sesssess....", "....ssssssss....", ".....ssaass....."],
+    "long": ["", ".....hhhhhh.....", "....hhhhhhhh....", "...hhssssssh....", "...hsesssesh....", "...hssssssshh...", "...hh.ssss.hh..."],
+    "salakot": ["......aaa.......", "....aaaaaaa.....", "..aaaaaaaaaaa...", "....ssssssss....", "....sesssess....", "....ssssssss....", ".....ssaass....."],
+    "wrap": ["", ".....aaaaaa.....", "....aaaaaaaa....", "....aasssssa....", "....sesssess....", "....ssssssss....", ".....ssaass....."],
+    "elder": ["", ".....hhhhhh.....", "....hhsssshh....", "....hssssssh....", "....sesssess....", "....ssssssss....", ".....shhhhs....."],
+}
+VILLAGER_BODY = [
+    "......ssss......",
+    "....tttttttt....",
+    "...tttttttttt...",
+    "..sttttttttts...",
+    "...tttttttttt...",
+    "....pppppppp....",
+    "....pppppppp....",
+    "....ss....ss....",
+]
+
+
+def villager(head, hair, top, bottom, accent, frame=0):
+    rows = VILLAGER_HEADS[head] + VILLAGER_BODY
+    if frame:  # a small idle bob: shift the head down one row
+        rows = [rows[0]] + rows[:6] + rows[7:]
+    colors = {"h": hair, "s": "F", "e": "E", "t": top, "p": bottom, "a": accent}
+    return rows_to_img(["".join(colors.get(c, c) for c in r) for r in rows])
+
+
+# who stands on each island, and the tindera who sells along the shore
+VILLAGERS = {
+    "tonyo": ("salakot", "D", "w", "n", "Q"),      # Punso farmer
+    "pilar": ("long", "D", "M", "r", "R"),         # Bohol vendor
+    "sela": ("elder", "H", "w", "t", "A"),         # Siquijor mananambal
+    "amil": ("wrap", "D", "B", "b", "Y"),          # Sulu elder
+    "berto": ("short", "D", "G", "n", "A"),        # Banahaw guide
+    "dulnuan": ("elder", "H", "R", "D", "A"),      # Ifugao elder
+    "celso": ("short", "D", "T", "n", "A"),        # Taal fisher
+    "tala": ("long", "D", "Q", "g", "M"),          # Palawan Tagbanua girl
+    "esteban": ("elder", "H", "N", "n", "A"),      # Ibalong woodcutter
+    "nena": ("wrap", "D", "O", "R", "R"),          # the tindera
+}
 
 AGUNG = [
     "",
@@ -3171,6 +3293,65 @@ def poof_fx(f):
     return img
 
 
+# mutya: charms dropped by bosses (16x16)
+RELICS = {
+    # Pangil ng Bungisngis: the laughing giant's tusk
+    "pangil_bungisngis": [
+        "", "",
+        "........HW......",
+        ".......HWW......",
+        "......HHW.......",
+        ".....HHW........",
+        "....HHW.........",
+        "...HHH..........",
+        "..hHH...........",
+        "..hh............",
+        "..yy............",
+        ".yAAy...........",
+        "..yy............",
+    ],
+    # Gintong Buhok ng Tikbalang: three golden hairs from its mane
+    "buhok_tikbalang": [
+        "", "",
+        "...Y.....Y......",
+        "....Y...Y...Y...",
+        "....Y..Y...Y....",
+        ".....Y.Y..Y.....",
+        ".....Y.Y.Y......",
+        "......YYY.......",
+        "......YAY.......",
+        ".......A........",
+        "......yAy.......",
+        "......yyy.......",
+    ],
+    # Mutya ng Kapre: the kapre's white stone, said to grant wishes
+    "mutya_kapre": [
+        "", "", "",
+        ".....wwwww......",
+        "....wWWWWWw.....",
+        "...wWWHWWWWw....",
+        "...wWHWWWWWw....",
+        "...wWWWWWWHw....",
+        "...wWWWWWHHw....",
+        "....wWWWHHw.....",
+        ".....wwwww......",
+    ],
+    # Kaliskis ng Bakunawa: a scale from the moon-eater, cold and shining
+    "kaliskis_bakunawa": [
+        "", "",
+        "......TTTT......",
+        ".....TCCCCT.....",
+        "....TCVVCCCT....",
+        "....TCVCCCCT....",
+        "....TCCCCCtT....",
+        ".....TCCCtT.....",
+        ".....TtCttT.....",
+        "......TttT......",
+        ".......TT.......",
+    ],
+}
+
+
 def ring_fx(color, width=2):
     """A thin ring, scaled in game: Banog's kalasag and Urduja's rally (32x32)."""
     img = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
@@ -3225,6 +3406,14 @@ ISLANDS.update({
     "sulu":   {"ground": (176, 160, 118), "grass": (120, 150, 96), "sand": (226, 214, 176), "deco": "coral", "big": "stilt"},
     # Ifugao: the rice terraces of the Cordillera, guarded by carved bulul
     "ifugao": {"ground": (70, 98, 52), "grass": (130, 160, 70), "sand": (120, 104, 72), "deco": "palay", "big": "bulul"},
+    # Taal: ash and black sand around a volcano in a lake, sulfur vents, glowing lava rock
+    "taal":   {"ground": (86, 78, 76), "grass": (104, 104, 74), "sand": (62, 56, 58), "deco": "vent", "big": "lavarock",
+               "shallows": (130, 160, 70, 80)},
+    # Bohol: the Chocolate Hills, grass that browns in the dry season
+    "bohol":  {"ground": (96, 112, 52), "grass": (150, 120, 60), "sand": (176, 156, 104), "deco": "mound", "big": "burol"},
+    # Palawan: limestone karst towers rising from an emerald lagoon
+    "palawan": {"ground": (80, 120, 74), "grass": (110, 160, 90), "sand": (232, 226, 200), "deco": "shard", "big": "karst",
+                "shallows": (40, 190, 140, 90)},
 })
 DECO.update({
     "coral": [
@@ -3290,7 +3479,8 @@ def island_theme_fx(img, g, theme):
                 if g[y][x] == FLOOR and land(x, y - 1):
                     d.line([(x * 16, y * 16), (x * 16 + 15, y * 16)], fill=(96, 84, 64, 255))
                     d.line([(x * 16, y * 16 + 1), (x * 16 + 15, y * 16 + 1)], fill=(60, 52, 40, 255))
-    if theme == "sulu":  # clear turquoise shallows
+    shallows = (60, 200, 190, 90) if theme == "sulu" else ISLANDS[theme].get("shallows")
+    if shallows:  # coloured water near the shore: Sulu turquoise, Taal's green lake, Palawan emerald
         fx = Image.new("RGBA", img.size, (0, 0, 0, 0))
         fp = fx.load()
         for y in range(ROOM_H):
@@ -3298,8 +3488,14 @@ def island_theme_fx(img, g, theme):
                 if g[y][x] == WATER and any(land(x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1)):
                     for yy in range(16):
                         for xx in range(16):
-                            fp[x * 16 + xx, y * 16 + yy] = (60, 200, 190, 90)
+                            fp[x * 16 + xx, y * 16 + yy] = shallows
         img.alpha_composite(fx)
+    if theme == "taal":  # drifting ash specks over everything
+        rnd = random.Random(31)
+        px2 = img.load()
+        for _ in range(500):
+            x, y = rnd.randrange(img.width), rnd.randrange(img.height)
+            px2[x, y] = (150, 144, 140, 255)
     return img
 
 
@@ -3614,6 +3810,8 @@ def main():
     save(ring_fx((236, 200, 120), 3), "sprites/fx/ring_shield.png", 4)
     save(ring_fx((255, 140, 100)), "sprites/fx/ring_rally.png", 4)
     save(darkness(), "sprites/fx/darkness.png", 4)
+    for name, rows in RELICS.items():
+        save(rows_to_img(rows), f"sprites/relics/{name}.png")
     save(rows_to_img(YUNGIB), "sprites/deco/yungib.png")
     save(rows_to_img(HAGDAN), "sprites/deco/hagdan.png")
     save(rows_to_img(CHEST), "sprites/deco/chest_0.png")
@@ -3671,6 +3869,19 @@ def main():
     save(portrait(PAL["F"], PAL["f"], PAL["D"], PAL["T"], "long", ("flower", "beads")), "portraits/mayumi.png")
     save(portrait(PAL["F"], PAL["f"], (58, 48, 50), PAL["w"], "bun", ("tapis", "wrinkles", "streak", "earrings")), "portraits/amihan.png")
     save(portrait(PAL["F"], PAL["f"], PAL["D"], PAL["H"], "long", ("mask", "beads")), "portraits/haliya.png")
+    for name, (head, hair, top, bottom, accent) in VILLAGERS.items():
+        for f in range(2):
+            save(villager(head, hair, top, bottom, accent, f), f"sprites/npc/{name}_{f}.png")
+    save(portrait(PAL["F"], PAL["f"], PAL["D"], PAL["w"], "short", ("salakot",)), "portraits/tonyo.png")
+    save(portrait(PAL["F"], PAL["f"], PAL["D"], PAL["M"], "long", ("earrings", "blush")), "portraits/pilar.png")
+    save(portrait(PAL["F"], PAL["f"], PAL["h"], PAL["w"], "elder", ("wrinkles", "beads")), "portraits/sela.png")
+    save(portrait(PAL["F"], PAL["f"], PAL["D"], PAL["B"], "short", ("kumbong", "beard")), "portraits/amil.png")
+    save(portrait(PAL["F"], PAL["f"], PAL["D"], PAL["G"], "short", ("putong_faded",)), "portraits/berto.png")
+    save(portrait((176, 112, 72), (134, 80, 52), PAL["h"], PAL["R"], "elder", ("wrinkles", "beads", "earrings")), "portraits/dulnuan.png")
+    save(portrait(PAL["F"], PAL["f"], PAL["D"], PAL["T"], "short", ("vest",)), "portraits/celso.png")
+    save(portrait((176, 112, 72), (134, 80, 52), PAL["D"], PAL["Q"], "long", ("flower", "beads")), "portraits/tala.png")
+    save(portrait(PAL["F"], PAL["f"], PAL["h"], PAL["N"], "elder", ("wrinkles", "beard", "cane")), "portraits/esteban.png")
+    save(portrait(PAL["F"], PAL["f"], PAL["D"], PAL["O"], "bun", ("earrings", "tapis", "blush")), "portraits/nena.png")
     save(bakunawa_portrait(), "portraits/bakunawa.png")
     save(portrait(PAL["f"], PAL["n"], PAL["D"], PAL["k"], "short", ("putong", "beads")), "portraits/banog.png")
     save(portrait(PAL["F"], PAL["f"], PAL["D"], PAL["w"], "short", ("earrings",)), "portraits/alon.png")
@@ -3698,7 +3909,7 @@ def main():
     for i in range(1, 5):
         for v, sfx in enumerate("ab"):
             plan.append((f"pulo{i}_{sfx}", "combat", f"pulo{i}", 200 + i * 10 + v))
-    for i, theme in enumerate(("sulu", "ifugao")):
+    for i, theme in enumerate(("sulu", "ifugao", "taal", "bohol", "palawan")):
         for v, sfx in enumerate("ab"):
             plan.append((f"{theme}_{sfx}", "combat", theme, 400 + i * 10 + v))
     for i, sfx in enumerate("abc"):

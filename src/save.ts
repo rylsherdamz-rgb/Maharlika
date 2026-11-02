@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { CHAPTERS, levelById, ModeId, MODES, Reward, Run } from './game/campaign';
 import { CharmId, CHARMS, DIFFICULTIES, HEROES, HeroId, Loadout, NO_PERKS, PerkId, PERKS, Perks, VOW_COINS, VOW_GINTO, VOW_IDS, VowId, WeaponId, WEAPONS } from './game/data';
 import { DEFAULT_RELAY } from './net/relay';
+import { haliyaGreeting, Memory, NEW_MEMORY } from './game/tales';
 
 /** Everything the game remembers between sessions, on this phone only. */
 export interface SaveData {
@@ -29,6 +30,7 @@ export interface SaveData {
   sworn: number; // the most vows ever sworn on a won voyage
   receipts: string[]; // store transactions already granted, so none is granted twice
   packs: string[]; // one-time store packs owned (restorable)
+  memory: Memory; // what Haliya remembers of earlier voyages
 }
 
 const KEY = 'maharlika.save.v1';
@@ -59,6 +61,7 @@ function fresh(): SaveData {
     sworn: 0,
     receipts: [],
     packs: [],
+    memory: { ...NEW_MEMORY },
   };
 }
 
@@ -79,7 +82,7 @@ export async function loadSave() {
     const raw = await AsyncStorage.getItem(KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<SaveData>;
-      data = { ...fresh(), ...parsed, perks: { ...NO_PERKS, ...parsed.perks } };
+      data = { ...fresh(), ...parsed, perks: { ...NO_PERKS, ...parsed.perks }, memory: { ...NEW_MEMORY, ...parsed.memory } };
       for (const l of listeners) l();
     }
   } catch {
@@ -339,4 +342,34 @@ export function recordRun(run: Run, out: RunOutcome): RunRewards {
   d.ginto += ginto;
   commit(d);
   return { coins, stars, firstClear, unlocked, best, ginto, mahirap, sworn };
+}
+
+
+/** Haliya's words at the docks for this crew, from what she remembers. */
+export function greetingFor(heroes: HeroId[]) {
+  return haliyaGreeting(data.memory, heroes);
+}
+
+/** A one-time remark, once heard, is not said again. */
+export function markRemark(id: string) {
+  if (!data.memory.seen.includes(id)) commit({ ...data, memory: { ...data.memory, seen: [...data.memory.seen, id] } });
+}
+
+/** After a voyage: where it ended, who sailed, and what they found, for Haliya to remember. */
+export function rememberVoyage(out: { victory: boolean; reached: string; heroes: HeroId[]; relics: number; caves: number }) {
+  const m = data.memory;
+  commit({
+    ...data,
+    memory: {
+      ...m,
+      runs: m.runs + 1,
+      deaths: m.deaths + (out.victory ? 0 : 1),
+      wins: m.wins + (out.victory ? 1 : 0),
+      lastReached: out.reached,
+      lastVictory: out.victory,
+      heroesPlayed: [...new Set([...m.heroesPlayed, ...out.heroes])],
+      relicsFound: m.relicsFound + out.relics,
+      cavesCleared: m.cavesCleared + out.caves,
+    },
+  });
 }

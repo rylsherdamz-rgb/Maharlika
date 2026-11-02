@@ -38,7 +38,7 @@ import {
   update,
   xpToNext,
 } from '../game/engine';
-import { getSave, setMutedSave } from '../save';
+import { getSave, greetingFor, markRemark, setMutedSave } from '../save';
 import type { Link } from '../net/link';
 import { TICK_MS } from '../net/protocol';
 import { blendGame, decodeGame, encodeGame } from '../net/snapshot';
@@ -117,7 +117,17 @@ export default function GameScreen({
   // the world fills the screen; controls and HUD stay clear of notches and the on-screen nav buttons
   const safe = useSafeAreaInsets();
   const gameRef = useRef<Game>(null as unknown as Game);
-  if (!gameRef.current) gameRef.current = newGame(loadouts, run, getSave().hirap, getSave().mahirap ? getSave().vows : []);
+  const remarkRef = useRef<string | null>(null);
+  if (!gameRef.current) {
+    // a voyage carries its story: Haliya's greeting from earlier runs, and the islands' people
+    const voyage = run.mode === 'voyage' && link?.role !== 'client';
+    const hello = voyage ? greetingFor(loadouts.map((l) => l.hero)) : null;
+    remarkRef.current = hello?.remark ?? null;
+    gameRef.current = newGame(loadouts, run, getSave().hirap, getSave().mahirap ? getSave().vows : [], hello ? { greeting: hello.lines, scenes: true } : {});
+  }
+  useEffect(() => {
+    if (remarkRef.current) markRemark(remarkRef.current);
+  }, []);
   const coop = !!link;
   const [lost, setLost] = useState<string | null>(null);
   // a joiner keeps the previous snapshot to blend toward the newest one
@@ -214,9 +224,9 @@ export default function GameScreen({
         }
         g.sounds.length = 0;
       }
-      // the islands' tune, the war drums while the Bakunawa is up, silence once the run is decided
-      const serpent = g.enemies.some((e) => e.boss && e.hp > 0);
-      playMusic(g.result ? null : g.room === 'shore' ? (serpent ? 'bakunawa' : null) : 'islands');
+      // the islands' tune, the cave's in the dark, war drums for a great spirit, silence once the run is decided
+      const boss = g.enemies.find((e) => (e.boss || e.lb) && e.hp > 0);
+      playMusic(g.result ? null : boss ? (boss.type === 'bakunawa' ? 'bakunawa' : 'boss') : g.room === 'shore' ? null : g.cave ? 'cave' : 'islands');
       if (g.result && !endRef.current.done) {
         endRef.current.done = true;
         const me = g.heroes[slot] ?? g.heroes[0];
@@ -240,6 +250,8 @@ export default function GameScreen({
               combo: g.combo.best,
               difficulty: g.diff.id,
               vows: g.vows.length,
+              relics: g.relics.length,
+              crew: g.heroes.map((p) => p.def.id),
             }),
           g.result === 'victory' ? 1200 : 900,
         );
@@ -695,8 +707,35 @@ export default function GameScreen({
       y: g.npc.y,
       node: [
         shadow(g.npc.x, g.npc.y + 8, 10, 'npcs'),
-        sprite(`npc_haliya_${Math.floor(g.time * 1.5) % 2}`, g.npc.x, g.npc.y, 16, { transform: [{ scaleX: h.x < g.npc.x ? -1 : 1 }] }, 'npc'),
+        sprite(`${g.npc.sprite}_${Math.floor(g.time * 1.5) % 2}`, g.npc.x, g.npc.y, 16, { transform: [{ scaleX: h.x < g.npc.x ? -1 : 1 }] }, 'npc'),
       ],
+    });
+  }
+
+  if (g.shop) {
+    // Aling Nena behind her mat; each ware glows until it is sold, its price beneath it
+    const shop = g.shop;
+    layers.push({
+      y: shop.y,
+      node: [
+        shadow(shop.x, shop.y + 8, 10, 'nenaS'),
+        sprite(`npc_nena_${Math.floor(g.time * 1.5) % 2}`, shop.x, shop.y, 16, undefined, 'nena'),
+      ],
+    });
+    shop.items.forEach((it, i) => {
+      if (it.sold) return;
+      const key = it.kind === 'weapon' ? `weapons_${it.weapon}` : it.kind === 'herb' ? 'items_potion_health' : it.kind === 'whetstone' ? 'items_whetstone' : it.kind === 'light' ? 'items_energy_orb' : 'ui_pip_armor';
+      const afford = g.coins >= it.price;
+      layers.push({
+        y: it.y - 4,
+        node: [
+          <View key={`mat${i}`} style={{ position: 'absolute', left: (it.x - 9) * s, top: (it.y + 3) * s, width: 18 * s, height: 6 * s, borderRadius: 3 * s, backgroundColor: `rgba(186,120,62,${0.55 + 0.15 * Math.sin(g.time * 3 + i)})` }} />,
+          sprite(key, it.x, it.y - 2 + Math.sin(g.time * 3 + i), 14, undefined, `ware${i}`),
+          <PixelText key={`price${i}`} size={Math.max(6, 3 * s)} color={afford ? COLORS.gold : '#ff8a7a'} style={{ position: 'absolute', left: it.x * s - 30, width: 60, textAlign: 'center', top: (it.y + 9) * s }}>
+            {`${it.price}`}
+          </PixelText>,
+        ],
+      });
     });
   }
 
@@ -836,7 +875,7 @@ export default function GameScreen({
           return (
             <PixelText
               key={`t${t.id}`}
-              size={Math.max(7, 4 * s)}
+              size={t.big ? Math.max(11, 6.5 * s) : Math.max(7, 4 * s)}
               color={t.color}
               style={{ position: 'absolute', left: t.x * s - 50, width: 100, textAlign: 'center', top: t.y * s - 6, opacity: Math.min(1, t.t * 2), transform: [{ scale: pop }] }}
             >
@@ -864,10 +903,34 @@ export default function GameScreen({
         </View>
       )}
 
+      {g.titleCard && !g.dialog && (
+        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+          {/* letterbox bars slide in, the name rises between them */}
+          {(() => {
+            const age = 2.6 - g.titleCard.t;
+            const k = Math.min(1, age / 0.3) * Math.min(1, g.titleCard.t / 0.4);
+            return (
+              <>
+                <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: H * 0.14 * k, backgroundColor: '#000' }} />
+                <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: H * 0.14 * k, backgroundColor: '#000' }} />
+                <View style={[styles.banner, { top: H * 0.4, opacity: k }]}>
+                  <PixelText size={22} color={COLORS.gold}>
+                    {g.titleCard.name}
+                  </PixelText>
+                  <PixelText size={9} color={COLORS.text} style={{ marginTop: 6 }}>
+                    {g.titleCard.sub}
+                  </PixelText>
+                </View>
+              </>
+            );
+          })()}
+        </View>
+      )}
+
       {g.npc?.talking && !g.dialog && (
         <View pointerEvents="none" style={[styles.bubble, { left: ox + g.npc.x * s - 100, top: oy + (g.npc.y - 12) * s - 56, width: 210 }]}>
           <PixelText size={7} color={COLORS.light} shadow={false}>
-            HALIYA
+            {g.npc.name}
           </PixelText>
           <PixelText size={7} shadow={false}>
             {g.npc.line}
@@ -914,6 +977,13 @@ export default function GameScreen({
             <View style={styles.pips}>
               {h.boons.map((b) => (
                 <Sprite key={b} name={`ui_boon_${b}` as ImgKey} size={16} />
+              ))}
+            </View>
+          )}
+          {g.relics.length > 0 && (
+            <View style={styles.pips}>
+              {g.relics.map((r) => (
+                <Sprite key={r} name={`relics_${r}` as ImgKey} size={16} />
               ))}
             </View>
           )}

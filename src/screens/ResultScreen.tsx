@@ -26,6 +26,8 @@ export interface RunStats {
   combo?: number; // longest kill chain
   difficulty: 0 | 1 | 2;
   vows: number; // panata sworn
+  relics?: number; // mutya found this run
+  crew?: HeroId[]; // every hero who sailed
 }
 
 function fmtTime(s: number) {
@@ -57,6 +59,7 @@ export default function ResultScreen({
     ['ui_gem', 'TIME', fmtTime(stats.time)],
     ['ui_star', 'ANTAS', `${stats.level}${stats.caves ? `  ·  ${stats.caves} YUNGIB` : ''}`],
   ];
+  if (stats.relics) rows.push(['relics_kaliskis_bakunawa', 'MUTYA', `${stats.relics} found`]);
   if (rewards.ginto > 0) rows.push(['ui_ginto', 'GINTO', `+${rewards.ginto}`]);
   return (
     <View style={styles.root}>

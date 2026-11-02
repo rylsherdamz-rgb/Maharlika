@@ -4,15 +4,14 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { initialWindowMetrics, SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { setMuted } from './src/audio';
 import { CHAPTERS, levelById, ModeId, nextLevel, Run } from './src/game/campaign';
 import { Loadout } from './src/game/data';
 import { ENDING, EPILOGUE, INTRO } from './src/game/story';
 import type { Link } from './src/net/link';
-import { setMusicLevel } from './src/audio';
+import { initAudio, playMusic, setMusicLevel, setMuted } from './src/audio';
 import { initStore } from './src/iap';
 import { Enter } from './src/kit';
-import { getSave, levelOpen, loadSave, loadoutFor, markSeen, recordRun, RunRewards } from './src/save';
+import { getSave, levelOpen, loadSave, loadoutFor, markSeen, recordRun, rememberVoyage, RunRewards } from './src/save';
 import CampaignScreen from './src/screens/CampaignScreen';
 import CodexScreen from './src/screens/CodexScreen';
 import CoopScreen, { CoopStart } from './src/screens/CoopScreen';
@@ -53,6 +52,7 @@ export default function App() {
 
   useEffect(() => {
     loadSave().then(() => {
+      initAudio();
       setMuted(getSave().muted);
       setMusicLevel(getSave().music);
       setReady(true);
@@ -60,6 +60,11 @@ export default function App() {
       void initStore();
     });
   }, []);
+
+  // the menus have their own tune; the game screen picks its music itself
+  useEffect(() => {
+    if (ready && screen.name !== 'game') playMusic('title');
+  }, [ready, screen.name]);
 
   const play = (loadouts: Loadout[], run: Run, slot = 0, link?: Link) => {
     setRuns((r) => r + 1);
@@ -80,6 +85,7 @@ export default function App() {
   };
 
   const finish = (stats: RunStats, loadout: Loadout) => {
+    if (stats.run.mode === 'voyage') rememberVoyage({ victory: stats.victory, reached: stats.stage, heroes: stats.crew ?? [stats.hero], relics: stats.relics ?? 0, caves: stats.caves });
     const rewards = recordRun(stats.run, { victory: stats.victory, coins: stats.coins, time: stats.time, hurts: stats.hurts, players: stats.players, wave: stats.wave, difficulty: stats.difficulty, vows: stats.vows });
     // the story's ending plays after the Bakunawa falls: the voyage, or the last campaign island
     const finale = stats.victory && (stats.run.mode === 'voyage' || (stats.run.mode === 'campaign' && stats.run.level === '5-5'));
