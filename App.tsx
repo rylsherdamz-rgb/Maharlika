@@ -11,7 +11,7 @@ import type { Link } from './src/net/link';
 import { initAudio, playMusic, setMusicLevel, setMuted } from './src/audio';
 import { initStore } from './src/iap';
 import { Enter } from './src/kit';
-import { getSave, levelOpen, loadSave, loadoutFor, markSeen, recordRun, rememberVoyage, RunRewards } from './src/save';
+import { getSave, levelOpen, loadSave, loadoutFor, markSeen, recordMutya, recordRun, rememberVoyage, RunRewards } from './src/save';
 import CampaignScreen from './src/screens/CampaignScreen';
 import CodexScreen from './src/screens/CodexScreen';
 import CoopScreen, { CoopStart } from './src/screens/CoopScreen';
@@ -85,6 +85,7 @@ export default function App() {
   };
 
   const finish = (stats: RunStats, loadout: Loadout) => {
+    recordMutya(stats.mutya ?? []);
     if (stats.run.mode === 'voyage') rememberVoyage({ victory: stats.victory, reached: stats.stage, heroes: stats.crew ?? [stats.hero], relics: stats.relics ?? 0, caves: stats.caves });
     const rewards = recordRun(stats.run, { victory: stats.victory, coins: stats.coins, time: stats.time, hurts: stats.hurts, players: stats.players, wave: stats.wave, difficulty: stats.difficulty, vows: stats.vows });
     // the story's ending plays after the Bakunawa falls: the voyage, or the last campaign island
