@@ -359,7 +359,7 @@ export const CREATURE_BIOS: Record<EnemyType, Bio> = {
     epithet: 'Eater of moons',
     sprite: 'enemies_bakunawa_0',
     portrait: 'portraits_bakunawa',
-    facts: [['Found', 'The sea off Albay'], ['Moons eaten', 'Six of seven'], ['Weakness', 'Noise: gongs, pots, voices']],
+    facts: [['Found', 'The sea off Albay'], ['Moons eaten', 'Six of seven'], ['Weakness', 'Noise: gongs, pots, voices'], ['Beaten by', 'Noise. Ring all three agung together when it rises for the moon, then strike it.']],
     story: [
       'A gigantic sea serpent believed to cause eclipses by swallowing the moon. In the Visayan telling, Bathala made seven moons and the Bakunawa swallowed six. People banged pots, pans and gongs to make it spit the moon back out.',
       'In Bicol, its great enemy is Haliya. Some versions say the serpent fell in love with the moons.',
@@ -406,7 +406,7 @@ export const CREATURE_BIOS: Record<EnemyType, Bio> = {
     epithet: 'The neighbor at night',
     sprite: 'enemies_aswang_0',
     portrait: 'portraits_aswang',
-    facts: [['Found', 'Punso Fields (chapter 1)'], ['Forms', 'Villager by day, beast by night'], ['Tell', 'A long, thin tongue']],
+    facts: [['Found', 'Punso Fields (chapter 1)'], ['Forms', 'Villager by day, beast by night'], ['Tell', 'A long, thin tongue'], ['Beaten by', 'Salt. Break a sack of asin and let her cross the spilled salt: it burns her and she reels.']],
     story: [
       'The best known creature of Philippine folklore, especially in Capiz and Panay: an ordinary-seeming villager by day who becomes a beast by night, often a great black dog or boar. Stories warn of the long tongue and of eyes that show your reflection upside down.',
       'In the game she shifts between the two: cursing as the villager, lunging as the hound, and calling tiyanak to her side.',
@@ -420,7 +420,7 @@ export const CREATURE_BIOS: Record<EnemyType, Bio> = {
     epithet: 'Keeper of the beetles',
     sprite: 'enemies_mambabarang_0',
     portrait: 'portraits_mambabarang',
-    facts: [['Found', 'Siquijor (chapter 2)'], ['Craft', 'Barang: curses carried by insects']],
+    facts: [['Found', 'Siquijor (chapter 2)'], ['Craft', 'Barang: curses carried by insects'], ['Beaten by', 'His bamboo tubes. While one stands, his beetles take most of every blow; crack all three.']],
     story: [
       'In the folk belief of Siquijor and Bohol, a mambabarang is a sorcerer who keeps beetles, centipedes and other insects in bamboo tubes and sends them into a victim to cause illness. The craft is called barang.',
       'Siquijor is also the island of healers. The mambabarang and the mananambal like Amihan are two sides of the same old knowledge.',
@@ -434,7 +434,7 @@ export const CREATURE_BIOS: Record<EnemyType, Bio> = {
     epithet: 'The giant who laughs',
     sprite: 'enemies_bungisngis_0',
     portrait: 'portraits_bungisngis',
-    facts: [['Found', 'Mount Banahaw (chapter 3)'], ['Weak spot', 'When it stumbles, its eye is open']],
+    facts: [['Found', 'Mount Banahaw (chapter 3)'], ['Weak spot', 'When it stumbles, its eye is open'], ['Beaten by', 'Trickery. Stand before a rock as he charges; he trips and reels, his eye wide open.']],
     story: [
       'A one-eyed giant of Tagalog and Visayan folk tales, named for its endless giggling (bungisngis). It is enormously strong, with tusks and a club, and in the stories it is beaten not by force but by being tricked.',
     ],
@@ -447,7 +447,7 @@ export const CREATURE_BIOS: Record<EnemyType, Bio> = {
     epithet: 'The serpent with the sweet voice',
     sprite: 'enemies_oryol_0',
     portrait: 'portraits_oryol',
-    facts: [['Found', 'Ibalong (chapter 4)'], ['Epic', 'Ibalong, of Bicol']],
+    facts: [['Found', 'Ibalong (chapter 4)'], ['Epic', 'Ibalong, of Bicol'], ['Beaten by', 'Breaking her song. Strike her twice as she draws breath (the notes rise) and it stops.']],
     story: [
       'In the Bicolano epic Ibalong, Oryol is a cunning serpent who could take a beautiful form and whose voice charmed all who heard it. The hero Handyong could not defeat her in battle; in the end she helped him clear the land of monsters.',
       'Here the eclipse has turned her song against the islands. Beat her, and she may remember the side she chose in the epic.',

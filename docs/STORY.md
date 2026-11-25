@@ -125,14 +125,22 @@ Every great spirit fights in two phases (the second at half health) and marks ea
 ground before it lands.
 
 - **Aswang:** as the *neighbor* she throws curses and blinks behind you; as the *hound* she lunges
-  three times, howls up tiyanak and pounces.
+  three times, howls up tiyanak and pounces. **Salt burns her:** three sacks of *asin* stand in her
+  field; strike one and it spills a circle of salt. When she crosses it (her lunge or pounce through
+  it is the surest way) she is burned (*napaso*) and reels.
 - **Mambabarang:** hovers between four places, sends homing beetles, sets jars that burst, spins
-  spirals of insects, and in the second phase opens every tube and calls manananggal.
+  spirals of insects, and in the second phase opens every tube and calls manananggal. **His power is
+  in his bamboo tubes (*bumbong*):** while any of the three stands, his beetles take most of every
+  blow (the numbers show green) and his swarms pour from the tubes. Crack all three (four blows each)
+  and he reels unguarded; they grow back after a while.
 - **Bungisngis:** stomps, throws boulders and charges. Make him charge into a rock and he trips
   (*natisod*): stunned, his eye wide open, taking double damage. The stories say he is beaten by
   trickery, not strength.
 - **Oryol:** circles the island, sings (anyone close is charmed and slowed), sweeps her tail, leaves
-  pools of venom, and in the second phase calls santelmo and dashes.
+  pools of venom, and in the second phase calls santelmo and dashes. **Her song can be broken:**
+  strike her twice while she draws breath (the wide ring) and it stops (*naputol*); she reels.
+
+A reeling great spirit takes double damage from every blow. Each fight opens by naming its counter.
 
 ### The Bakunawa fight
 

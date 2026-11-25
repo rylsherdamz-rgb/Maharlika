@@ -59,7 +59,14 @@ Use `wss://` (TLS) for a deployed relay; `ws://` works on a local network for te
   `HostLink` and `ClientLink` are unchanged; the room code takes the place of the address.
 - Finding Wi-Fi games: the joiner knocks on the game's port at every address on its subnet (32 at a time,
   0.9 s timeout) and sends `probe`; a host answers `here` with its hero, crew size and whether it is open.
-- `src/net/protocol.ts`: message types, newline-delimited JSON, `PROTOCOL_VERSION` (3).
+- `src/net/protocol.ts`: message types, newline-delimited JSON, `PROTOCOL_VERSION` (4). Version 4 sends
+  the `state` world inline as JSON (`HostLink.sendState`) rather than as an escaped string, and slims
+  shots to what joiners draw: a busy four-player frame went from up to 82 KB to about 60 KB through
+  the relay, and the average from 16 KB to 11 KB.
+- The relay accepts messages up to 256 KB, pings every connection every 15 s (`HEARTBEAT_MS`) and closes
+  ones that stop answering, so a phone that drops off the network frees its room code. On shutdown it
+  closes every connection, so phones hear at once. A host that loses the relay is told ("Lost the online
+  server"), once.
 - `src/net/snapshot.ts`: encodes the `Game` for the wire; joiners blend between the last two snapshots
   (`blendGame`) so 30 updates a second draw smoothly at 60 fps.
 - `src/screens/CoopScreen.tsx`: the lobby.
@@ -79,4 +86,7 @@ Use `wss://` (TLS) for a deployed relay; `ws://` works on a local network for te
   native-module interop. If Wi-Fi co-op fails on a device, online co-op (which uses only built-in
   WebSockets) still works, including over a relay on the same home network.
 - Verified so far: simulations, a localhost test of the real Wi-Fi link code (Node `net` in place of the
-  native module), and an end-to-end online test through a local relay.
+  native module), and `tests/integration/coop.test.js`, which runs on every push: the real relay and the
+  app's links end to end.
+- **Redeploy the relay** after updating to protocol 4: an older relay refuses frames over 64 KB, which
+  busy fights can still reach.

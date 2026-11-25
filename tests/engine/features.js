@@ -234,6 +234,9 @@ test("Urduja's war cry strengthens the crew; her blade storm cuts all around", (
   const a = creature(g, 'duwende', 20, 500);
   const b = creature(g, 'duwende', -20, 500);
   h.ult = 100;
+  // a critical blow above freezes the world for a moment, and a one-frame press would be lost
+  // in the freeze (the game screen holds a press until the engine takes it; this test does not)
+  g.hitstop = 0;
   E.update(g, [{ ...idle(), ult: true }], 1 / 60);
   for (let t = 0; t < 1; t += 1 / 60) E.update(g, [idle()], 1 / 60);
   assert.ok(a.hp < 500 && b.hp < 500, 'the storm did not reach both sides');
@@ -383,13 +386,19 @@ test('creatures under fury cover more ground', () => {
     g.wave = g.waves = 99;
     g.heroes[0].hp = 999;
     const e = creature(g, 'manananggal', 150, 999);
-    const x0 = e.x;
     g.galit = galit;
     g.lamon = galit * E.LAMON_STEP;
-    for (let i = 0; i < 30; i++) E.update(g, [idle()], 1 / 60);
-    return Math.abs(e.x - x0);
+    // the ground walked, step by step: a rock in the way on one random island must not decide it
+    let walked = 0;
+    for (let i = 0; i < 30; i++) {
+      const [x, y] = [e.x, e.y];
+      E.update(g, [idle()], 1 / 60);
+      walked += Math.hypot(e.x - x, e.y - y);
+    }
+    return walked;
   };
-  assert.ok(run(3) > run(0) * 1.3, 'fury should speed the creature');
+  const over = (galit) => Array.from({ length: 8 }, () => run(galit)).reduce((a, b) => a + b, 0);
+  assert.ok(over(3) > over(0) * 1.3, 'fury should speed the creature');
 });
 
 test('the vow of hunger turns herbs into fireflies; the vow of no fence holds the amulets', () => {
@@ -555,6 +564,169 @@ test('the objective line says what to do next', () => {
   assert.match(E.objective(g), /balangay/);
   E.skipDialog(g);
   assert.equal(g.dialog, null);
+});
+
+test('a fast shot at point-blank lands even in a slow frame (no passing through)', () => {
+  for (const w of Object.keys(WEAPONS).filter((k) => !WEAPONS[k].melee)) {
+    const g = island();
+    const h = g.heroes[0];
+    h.weapon = w;
+    h.atkCd = 0;
+    const e = creature(g, 'manananggal', 2, 50);
+    E.update(g, [{ ...idle(), attack: true }], 0.05); // 20 fps, the slowest frame the game steps
+    E.update(g, [idle()], 0.05);
+    assert.ok(e.hp < 50 || e.poison > 0, `${w}: a creature on top of the hero was not hit`);
+  }
+});
+
+test('a santelmo out over the water comes in to the shore, where blades can reach it', () => {
+  const g = island();
+  g.grid = rooms.rooms.shore.grid; // open sea along the top
+  const h = g.heroes[0];
+  h.x = 8.5 * E.TILE;
+  h.y = 3.5 * E.TILE;
+  const e = creature(g, 'santelmo', 0, 40);
+  e.x = h.x;
+  e.y = 1 * E.TILE; // over the water, closer than it likes to be
+  assert.ok(E.isWater(g, e.x, e.y));
+  for (let t = 0; t < 2; t += 1 / 60) E.update(g, [idle()], 1 / 60);
+  assert.ok(!E.isWater(g, e.x, e.y), `it stayed over the water at (${e.x.toFixed(0)}, ${e.y.toFixed(0)})`);
+});
+
+test('an archer creature behind a rock comes round it instead of waiting there', () => {
+  for (const type of ['kapre', 'tikbalang']) {
+    const g = island();
+    g.grid = rooms.rooms.c4_2.grid; // rocks at (7,6) and (8,6)
+    const h = g.heroes[0];
+    h.x = 6.5 * E.TILE;
+    h.y = 6.3 * E.TILE;
+    const e = creature(g, type, 0, 40);
+    e.x = 10.5 * E.TILE; // 64 px off, the rocks between: in its comfortable range, but blind
+    e.y = 6.3 * E.TILE;
+    const [x0, y0] = [e.x, e.y];
+    for (let t = 0; t < 1.5; t += 1 / 60) {
+      h.hp = h.maxHp;
+      E.update(g, [idle()], 1 / 60);
+    }
+    assert.ok(Math.hypot(e.x - x0, e.y - y0) > 6, `${type} stood still behind the rock`);
+  }
+});
+
+// ---- the great spirits on land, each with the counter from its story
+const B = require('../../.sim/game/bosses.js');
+
+/** A great spirit on a quiet island, its opening words done and its props laid out. */
+function spirit(type, hero = 'kidlat', open = false) {
+  const g = island(hero);
+  g.wave = g.waves = 99;
+  if (open) g.grid = g.grid.map((row) => row.map(() => 0)); // no rock between the crew and the props
+  const e = E.spawnEnemy(g, type, E.CENTER.x, E.CENTER.y);
+  e.spawn = 0;
+  E.update(g, [idle()], 1 / 60);
+  return { g, e, h: g.heroes[0] };
+}
+
+/** Stand by a prop and swing (auto-aim turns to it, being nearest) until it breaks. */
+function smash(g, h, p, e) {
+  for (let t = 0; t < 4 && p.hp > 0; t += 1 / 60) {
+    h.x = p.x - 10;
+    h.y = p.y;
+    h.hp = h.maxHp;
+    e.x = p.x + 70; // the spirit kept off to one side
+    e.lb.mode = 'idle';
+    e.lb.t = -5;
+    E.update(g, [{ ...idle(), attack: true }], 1 / 60);
+  }
+}
+
+test('each great spirit on land says how to beat it when the fight begins', () => {
+  for (const type of ['aswang', 'mambabarang', 'bungisngis', 'oryol']) {
+    const { g, e } = spirit(type);
+    assert.ok(e.lb.armed && g.banner && g.banner.sub.length > 10, `${type} gave no hint`);
+  }
+});
+
+test('the Aswang: a struck sack spills salt, and crossing it burns her into reeling', () => {
+  const { g, e, h } = spirit('aswang');
+  assert.equal(e.lb.props.length, 3);
+  assert.ok(e.lb.props.every((p) => p.kind === 'sack'));
+  const sack = e.lb.props[0];
+  smash(g, h, sack, e);
+  assert.equal(sack.hp, 0, 'the sack did not break');
+  assert.equal(e.lb.salt.length, 1);
+  // she lunges through it
+  e.lb.mode = 'idle';
+  e.x = sack.x;
+  e.y = sack.y;
+  E.update(g, [idle()], 1 / 60);
+  assert.equal(e.lb.mode, 'stun', 'the salt did not burn her');
+  assert.equal(e.lb.salt.length, 0, 'the salt is spent on her');
+  const hp = e.hp;
+  E.damageEnemy(g, e, 10);
+  assert.ok(hp - e.hp >= 19.9, 'a reeling spirit takes double');
+  // the spent sacks come back
+  e.lb.props.forEach((p) => (p.hp = 0));
+  for (let t = 0; t < 12; t += 1 / 60) {
+    h.hp = h.maxHp; // the wait must not end the run
+    E.update(g, [idle()], 1 / 60);
+  }
+  assert.ok(e.lb.props.some((p) => p.hp > 0), 'the sacks never came back');
+});
+
+test('the Mambabarang: his beetles guard him until his bamboo tubes are broken', () => {
+  const { g, e, h } = spirit('mambabarang');
+  assert.ok(e.lb.props.length === 3 && e.lb.props.every((p) => p.kind === 'tube'));
+  e.hp = e.maxHp = 1000;
+  let hp = e.hp;
+  E.damageEnemy(g, e, 10);
+  assert.ok(hp - e.hp < 4, `a guarded blow did ${hp - e.hp}`);
+  for (const p of e.lb.props) smash(g, h, p, e);
+  assert.ok(e.lb.props.every((p) => p.hp <= 0), 'a tube still stands');
+  assert.equal(e.lb.mode, 'stun', 'breaking the last tube did not stagger him');
+  hp = e.hp;
+  E.damageEnemy(g, e, 10);
+  assert.ok(hp - e.hp >= 19.9, 'unguarded and reeling, he should take double');
+  for (let t = 0; t < 12; t += 1 / 60) {
+    h.hp = h.maxHp; // the wait must not end the run
+    E.update(g, [idle()], 1 / 60);
+  }
+  assert.ok(e.lb.props.every((p) => p.hp > 0), 'the tubes never grew back');
+});
+
+test('the Mambabarang: a shot from afar cracks a tube too', () => {
+  const { g, e, h } = spirit('mambabarang', 'mayumi', true); // a bow, on open ground
+  const p = e.lb.props[0];
+  for (let t = 0; t < 4 && p.hp === 4; t += 1 / 60) {
+    h.x = p.x - 50;
+    h.y = p.y - 2;
+    h.hp = h.maxHp;
+    e.x = p.x + 80;
+    e.lb.mode = 'idle';
+    e.lb.t = -5;
+    E.update(g, [{ ...idle(), attack: true }], 1 / 60);
+  }
+  assert.ok(p.hp < 4, 'arrows never reached the tube');
+});
+
+test('Oryol: two blows as she draws breath break her song', () => {
+  const { g, e, h } = spirit('oryol');
+  e.lb.move = '';
+  e.lb.mode = 'idle';
+  e.lb.t = 99;
+  // she starts something; make it the song
+  for (let i = 0; i < 50 && e.lb.move !== 'song'; i++) {
+    e.lb.mode = 'idle';
+    e.lb.t = 99;
+    E.update(g, [idle()], 1 / 60);
+  }
+  assert.equal(e.lb.move, 'song');
+  assert.equal(e.lb.mode, 'tele');
+  E.damageEnemy(g, e, 1, h);
+  assert.equal(e.lb.mode, 'tele', 'one blow should not be enough');
+  E.damageEnemy(g, e, 1, h);
+  assert.equal(e.lb.mode, 'stun', 'the song did not break');
+  for (let t = 0; t < 0.5; t += 1 / 60) E.update(g, [idle()], 1 / 60);
+  assert.equal(h.slow, 0, 'a broken song still charmed the hero');
 });
 
 console.log(`${passed} passed`);

@@ -159,6 +159,7 @@ export class HostLink {
           return;
         }
         if (msg.t === 'hello') {
+          if (seat >= 0) return; // already seated: a repeated hello must not take a second seat
           if (msg.v !== PROTOCOL_VERSION) {
             send(sock, { t: 'version' });
             sock.destroy();
@@ -214,7 +215,7 @@ export class HostLink {
   }
 
   /** The game screen takes over the in-game events once play starts. */
-  bind(handlers: Pick<HostLink, 'onChoose' | 'onAdvance' | 'onLeft'>) {
+  bind(handlers: Pick<HostLink, 'onChoose' | 'onAdvance' | 'onLeft' | 'onError'>) {
     Object.assign(this, handlers);
   }
 
@@ -239,6 +240,22 @@ export class HostLink {
 
   broadcast(msg: HostMsg) {
     const line = JSON.stringify(msg) + '\n';
+    for (const sock of this.socks.values()) {
+      try {
+        sock.write(line);
+      } catch {
+        // dropped on 'close'
+      }
+    }
+  }
+
+  /**
+   * Send the world (encodeGame's JSON) to every joiner. It is spliced into the message as JSON,
+   * not wrapped as a string, so its quotes are not escaped again on the way: busy frames were
+   * nearly doubling in size, past what the online relay accepts.
+   */
+  sendState(json: string) {
+    const line = `{"t":"state","g":${json}}\n`;
     for (const sock of this.socks.values()) {
       try {
         sock.write(line);
@@ -275,7 +292,7 @@ export class ClientLink {
   seats: (HeroId | null)[] = [];
   onLobby?: (seats: (HeroId | null)[], slot: number) => void;
   onStart?: (slot: number, heroes: HeroId[]) => void;
-  onState?: (json: string) => void;
+  onState?: (state: object) => void;
   onLeft?: (slot: number) => void;
   onClose?: (reason: string) => void;
   private closed = false;

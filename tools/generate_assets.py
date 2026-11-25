@@ -1827,6 +1827,124 @@ AGUNG = [
     ".qq..........qq.",
 ]
 
+# ---------------------------------------------------------------- what beats the great spirits
+# The Aswang's salt (a sack of asin, and the salt spilled from it), the Mambabarang's bamboo tube
+# (bumbong) whole, cracked and broken, the beetles that guard him, and the note of Oryol's song.
+ASIN_SAKO = [
+    "",
+    "",
+    "......n..n......",
+    ".......nn.......",
+    "......qnnq......",
+    ".....qWHWWq.....",
+    "....qWWWHWWq....",
+    "...QQwWWWWwQQ...",
+    "..QQQQwwwwQQQQ..",
+    "..QqQQQQQQQQqQ..",
+    "..QRRRRRRRRRRQ..",
+    "..QQQQqQQqQQQQ..",
+    "..QqQQQQQQQQqQ..",
+    "...QQQQQQQQQQ...",
+    "....qqqqqqqq....",
+]
+
+BUMBONG = [
+    "",
+    "......gGGg......",
+    ".....gGGGGg.....",
+    "......nnnn......",
+    ".....QYQQQq.....",
+    ".....QYQQQq.....",
+    ".....QQQQQq.....",
+    ".....qqqqqq.....",
+    ".....QYQQQq.....",
+    ".....QYQQQq.....",
+    ".....QQQQQq.....",
+    ".....qqqqqq.....",
+    ".....QYQQQq.....",
+    ".....QQQQQq.....",
+    "....qQQQQQqq....",
+]
+
+BUMBONG_CRACKED = [
+    "",
+    "..........gGg...",
+    ".......nngGGg...",
+    "......nnnn.g....",
+    ".....QYQKQq.....",
+    ".....QYKXKq.....",
+    ".....QQKQQq.....",
+    ".....qqqKqq.....",
+    ".....QYQKXq.....",
+    ".....QYKXKq.....",
+    ".....QQQKQq.....",
+    ".....qqqqKq.....",
+    ".....QYQQKq.....",
+    ".....QQQQQq.....",
+    "....qQQQQQqq....",
+]
+
+BUMBONG_STUMP = [
+    "", "", "", "", "", "", "",
+    "................",
+    "......Q..Q......",
+    ".....QYQQQq.....",
+    ".....QYQKQq.....",
+    ".....qqqqqq.....",
+    "..g..QYQQQq.....",
+    ".gGg.QQQQQq..Qq.",
+    "....qQQQQQqq.q..",
+]
+
+SALAGUBANG = [  # a scarab of the Mambabarang's guard, seen from above, 8x8 (legs drawn, no outline)
+    "..K..K..",
+    "...KK...",
+    "K.KggK.K",
+    ".KCGgGK.",
+    "K.GGgGK.",
+    ".KGGgG.K",
+    "K.KggK..",
+    "...KK...",
+]
+
+NOTA = [  # a note of Oryol's song, 8x8
+    "...CCC..",
+    "...CVCC.",
+    "...C..C.",
+    "...C....",
+    "...C....",
+    ".CCC....",
+    "CVVC....",
+    ".CC.....",
+]
+
+
+def asin_kalat():
+    """Salt spilled in a ring on the ground: grains thick at the rim, a few inside. 40x24."""
+    rnd = random.Random(7)
+    img = Image.new("RGBA", (40, 24), (0, 0, 0, 0))
+    px = img.load()
+    for i in range(360):
+        a = rnd.uniform(0, math.tau)
+        rim = i % 5 != 0  # four grains in five lie in the circle's line, the rest scattered inside
+        k = rnd.uniform(0.86, 1.0) if rim else rnd.uniform(0.0, 0.8)
+        x = int(round(20 + math.cos(a) * 18.5 * k))
+        y = int(round(12 + math.sin(a) * 10.5 * k))
+        if 0 <= x < 40 and 0 <= y < 24:
+            px[x, y] = rnd.choice([PAL["W"], PAL["W"], PAL["H"], PAL["w"]]) + (240 if rim else 120,)
+    return img
+
+
+def boss_props():
+    save(rows_to_img(ASIN_SAKO), "sprites/deco/asin_sako.png")
+    save(asin_kalat(), "sprites/deco/asin_kalat.png", 4)
+    save(rows_to_img(BUMBONG), "sprites/deco/bumbong_0.png")
+    save(rows_to_img(BUMBONG_CRACKED), "sprites/deco/bumbong_1.png")
+    save(rows_to_img(BUMBONG_STUMP), "sprites/deco/bumbong_2.png")
+    save(rows_to_img(SALAGUBANG, 8, 8, outline=False), "sprites/fx/salagubang.png")
+    save(rows_to_img(NOTA, 8, 8), "sprites/fx/nota.png")
+
+
 def portrait(skin, shade, hair, outfit, style, extras=()):
     """32x32 dialogue bust built from a few shared parts so the cast stays consistent."""
     img = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
@@ -3827,6 +3945,7 @@ def main():
         save(rows_to_img(rows), f"sprites/items/{name}.png")
     save(rows_to_img(DAMBANA), "sprites/deco/dambana.png")
     save(rows_to_img(AGUNG), "sprites/deco/agung.png")
+    boss_props()
     for f in range(2):
         save(balangay(f), f"sprites/deco/balangay_{f}.png")
         save(rows_to_img(shift_up(HALIYA, f)), f"sprites/npc/haliya_{f}.png")

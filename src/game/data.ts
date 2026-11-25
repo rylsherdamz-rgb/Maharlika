@@ -352,7 +352,7 @@ export const ENEMIES: Record<EnemyType, EnemyDef> = {
   aswang: { name: 'Aswang', hp: 360, speed: 40, radius: 11, contact: 2, size: 32, coins: 20, boss: { title: 'ASWANG', phases: ['ANG KAPITBAHAY', 'ANG HALIMAW'] } },
   mambabarang: { name: 'Mambabarang', hp: 380, speed: 0, radius: 10, contact: 1, size: 32, coins: 22, boss: { title: 'MAMBABARANG', phases: ['ANG KULAM', 'ANG PUGAD'] } },
   bungisngis: { name: 'Bungisngis', hp: 460, speed: 22, radius: 13, contact: 2, size: 32, coins: 25, boss: { title: 'BUNGISNGIS', phases: ['ANG HALAKHAK', 'ANG POOT'] } },
-  oryol: { name: 'Oryol', hp: 430, speed: 30, radius: 11, contact: 2, size: 32, coins: 28, boss: { title: 'ORYOL', phases: ['ANG AWIT', 'ANG AHAS'] } },
+  oryol: { name: 'Oryol', hp: 520, speed: 30, radius: 11, contact: 2, size: 32, coins: 28, boss: { title: 'ORYOL', phases: ['ANG AWIT', 'ANG AHAS'] } },
   bakunawa: { name: 'Bakunawa', hp: 420, speed: 0, radius: 13, contact: 2, size: 32, coins: 30, boss: { title: 'BAKUNAWA', phases: ['ANG PAG-AHON', 'ANG ALON', 'LAMON NG BUWAN'] } },
 };
 

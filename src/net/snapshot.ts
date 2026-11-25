@@ -11,6 +11,9 @@ export function encodeGame(g: Game, sounds: SoundId[]): string {
   return JSON.stringify({ ...g, sounds }, (key, v) => {
     if (key === 'def' && v && typeof v === 'object') return v.id;
     if (key === 'grid' || key === 'hit' || key === 'path' || key === 'mods') return undefined;
+    // shots are most of a busy frame: a joiner only draws where they are and which way they fly
+    if (key === 'bullets' && Array.isArray(v)) return (v as Game['bullets']).map(({ id, x, y, vx, vy, sprite, r }) => ({ id, x, y, vx, vy, sprite, r }));
+    if (key === 'texts' && Array.isArray(v)) return (v as Game['texts']).map(({ vx: _drift, ...t }) => t);
     if (typeof v === 'number' && !Number.isInteger(v)) return Math.round(v * 10) / 10;
     return v;
   });
@@ -47,8 +50,9 @@ export function blendGame(prev: Game | null, next: Game, a: number): Game {
   };
 }
 
-export function decodeGame(json: string): Game {
-  const g = JSON.parse(json) as Game & { heroes: { def: unknown }[] };
+/** The world from a host's 'state' message: the JSON text, or the object it already parsed to. */
+export function decodeGame(state: string | object): Game {
+  const g = (typeof state === 'string' ? JSON.parse(state) : state) as Game & { heroes: { def: unknown }[] };
   for (const h of g.heroes) h.def = HEROES.find((d) => d.id === (h.def as unknown as string))!;
   g.grid = roomData.rooms[g.room].grid;
   for (const e of g.enemies) if (e.boss) e.boss.path = [];

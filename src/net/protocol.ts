@@ -22,11 +22,11 @@ export type HostMsg =
   | { t: 'version' }
   | { t: 'lobby'; heroes: (HeroId | null)[] }
   | { t: 'start'; slot: number; heroes: HeroId[] }
-  | { t: 'state'; g: string }
+  | { t: 'state'; g: object } // the world as encodeGame wrote it, inline rather than as a string
   | { t: 'left'; slot: number };
 
 /** Bumped whenever the messages change, so mismatched builds refuse to play together. */
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 4;
 
 /** Messages are JSON, one per line; TCP may split or merge them, so buffer until each newline. */
 export function lineReader(onLine: (line: string) => void) {

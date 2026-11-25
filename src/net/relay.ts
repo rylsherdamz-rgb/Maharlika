@@ -72,7 +72,13 @@ export function relayTransport(server: string): TcpLib {
       let ws: WebSocket | null = null;
       const peers = new Map<string, RelaySocket>();
       const errors: ((e: Error) => void)[] = [];
-      const fail = (msg: string) => errors.forEach((cb) => cb(new Error(msg)));
+      let failed = false;
+      // one error per room: a refused or dropped connection also closes, and that is the same failure
+      const fail = (msg: string) => {
+        if (failed) return;
+        failed = true;
+        errors.forEach((cb) => cb(new Error(msg)));
+      };
       return {
         listen(opts: { port: number; host: string }) {
           // for the relay, the "host" is the room code
@@ -102,9 +108,12 @@ export function relayTransport(server: string): TcpLib {
             }
           };
           ws.onerror = () => fail(`Could not reach the online server at ${server}.`);
+          const mine = ws;
           ws.onclose = () => {
             for (const p of peers.values()) p.ended();
             peers.clear();
+            // the host closed the room itself, or the relay went away under it
+            if (ws === mine) fail('Lost the online server. The room is closed.');
           };
           return this;
         },
@@ -113,8 +122,9 @@ export function relayTransport(server: string): TcpLib {
           return this;
         },
         close() {
-          ws?.close();
+          const closing = ws;
           ws = null;
+          closing?.close();
         },
       };
     },

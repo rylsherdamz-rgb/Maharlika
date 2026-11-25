@@ -13,7 +13,8 @@ import { WebSocketServer } from 'ws';
 
 const PORT = Number(process.env.PORT ?? 8080);
 const MAX_PEERS = 3; // the host plus three joiners
-const MAX_MESSAGE = 64 * 1024;
+// A frame of a busy four-player fight runs to some tens of kilobytes; this leaves room to spare
+const MAX_MESSAGE = 256 * 1024;
 
 /** room code -> { host, peers: Map<id, socket>, next } */
 const rooms = new Map();
@@ -31,7 +32,25 @@ const fail = (ws, msg) => {
   ws.close();
 };
 
+// A phone that drops off the network (out of range, the app killed) can leave its socket open
+// on the relay for a long time, and a host's room code stays taken meanwhile. Every connection is
+// pinged; one that has not answered the last ping is closed.
+const HEARTBEAT_MS = Number(process.env.HEARTBEAT_MS ?? 15000);
+const heartbeat = setInterval(() => {
+  for (const ws of wss.clients) {
+    if (ws.alive === false) {
+      ws.terminate();
+      continue;
+    }
+    ws.alive = false;
+    ws.ping();
+  }
+}, HEARTBEAT_MS);
+wss.on('close', () => clearInterval(heartbeat));
+
 wss.on('connection', (ws, req) => {
+  ws.alive = true;
+  ws.on('pong', () => (ws.alive = true));
   const url = new URL(req.url ?? '/', 'http://relay');
   const role = url.searchParams.get('role');
   const code = (url.searchParams.get('room') ?? '').toUpperCase();
@@ -88,4 +107,12 @@ wss.on('connection', (ws, req) => {
   fail(ws, 'Unknown role.');
 });
 
-http.listen(PORT, () => console.log(`maharlika relay listening on :${PORT}`));
+// PORT=0 picks a free port (the integration tests do this); the line says which one it got
+http.listen(PORT, () => console.log(`maharlika relay listening on :${http.address().port}`));
+// on shutdown (a redeploy, Ctrl-C) every phone is told at once, rather than left on a dead socket
+for (const sig of ['SIGINT', 'SIGTERM'])
+  process.on(sig, () => {
+    for (const ws of wss.clients) ws.close(1001, 'The online server is restarting.');
+    setTimeout(() => process.exit(0), 200).unref();
+    wss.close(() => http.close(() => process.exit(0)));
+  });

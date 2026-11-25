@@ -41,14 +41,47 @@ export interface LandBoss {
   dy: number;
   form: 0 | 1; // the Aswang: villager or hound
   spots: { x: number; y: number }[]; // where jars or pools will appear
+  /** The Aswang's salt sacks, the Mambabarang's bamboo tubes: what its own story beats it with. */
+  props: BossProp[];
+  salt: { id: number; x: number; y: number; t: number }[]; // salt spilled on the ground, seconds left
+  regrow: number; // seconds until spent props come back
+  sung: number; // blows Oryol has taken while drawing breath for her song
+  armed: boolean; // the props are out (once the fight's opening words are done)
+  why: string; // what set it reeling, for the boss bar: NATISOD, NAPASO, WALANG BANTAY, NAPUTOL
 }
+
+/** A thing in a great spirit's arena the crew can strike. `hp` counts blows, not damage. */
+export interface BossProp {
+  id: number;
+  kind: 'sack' | 'tube';
+  x: number;
+  y: number;
+  hp: number;
+  cd: number; // a moment between blows, so one swing or one spread of shots counts once
+}
+
+const PROP_HP = { sack: 1, tube: 4 };
+const SALT_TIME = 9; // seconds a spilled circle of salt lasts
+export const SALT_R = 18;
+const GUARD = 0.35; // what a blow does to the Mambabarang while any of his tubes stands
+const REGROW = [9, 6]; // seconds before spent sacks and tubes come back, by phase
+const SONG_BREAK = 2; // blows that break Oryol's song while she draws breath
+const REEL = 2.5; // seconds a great spirit reels (and takes double from every blow)
+
+/** What the crew is told when each spirit's counter appears. */
+const COUNTER: Record<LandBoss['type'], [string, string]> = {
+  aswang: ['ASIN', 'Salt burns her. Break a sack and let her cross it.'],
+  mambabarang: ['ANG MGA BUMBONG', 'His beetles guard him while the bamboo tubes stand. Break them.'],
+  oryol: ['PUTULIN ANG AWIT', 'Strike her as she draws breath, and the song breaks.'],
+  bungisngis: ['ANG HIGANTE', 'He charges blind. Stand before a rock and step aside.'],
+};
 
 type Move = { tele: number; act: number };
 const MOVES: Record<LandBoss['type'], Record<string, Move>> = {
   aswang: { curse: { tele: 0.6, act: 0.35 }, shift: { tele: 0.55, act: 0.1 }, lunge: { tele: 0.5, act: 0.4 }, howl: { tele: 0.6, act: 0.1 }, pounce: { tele: 0.8, act: 0.35 } },
   mambabarang: { swarm: { tele: 0.6, act: 0.1 }, jars: { tele: 0.4, act: 0.1 }, spiral: { tele: 0.4, act: 1.6 }, blink: { tele: 0.5, act: 0.1 }, summon: { tele: 0.5, act: 0.1 } },
   bungisngis: { stomp: { tele: 0.7, act: 0.1 }, boulder: { tele: 0.35, act: 0.1 }, charge: { tele: 0.8, act: 1.4 }, laugh: { tele: 0.5, act: 0.75 } },
-  oryol: { song: { tele: 0.8, act: 0.1 }, tail: { tele: 0.4, act: 0.8 }, pools: { tele: 0.7, act: 0.1 }, dash: { tele: 0.4, act: 0.5 }, summon: { tele: 0.5, act: 0.1 } },
+  oryol: { song: { tele: 1.0, act: 0.1 }, tail: { tele: 0.4, act: 0.8 }, pools: { tele: 0.7, act: 0.1 }, dash: { tele: 0.4, act: 0.5 }, summon: { tele: 0.5, act: 0.1 } },
 };
 const PLAN: Record<LandBoss['type'], [string[], string[]]> = {
   aswang: [['curse', 'shift', 'lunge'], ['lunge', 'howl', 'pounce', 'lunge']],
@@ -59,7 +92,113 @@ const PLAN: Record<LandBoss['type'], [string[], string[]]> = {
 const PAUSE = [0.8, 0.5]; // breath between moves, by phase
 
 export function newLandBoss(type: BossType): LandBoss {
-  return { type: type as LandBoss['type'], phase: 1, mode: 'idle', t: -0.6, move: '', count: 0, tx: 0, ty: 0, dx: 0, dy: 0, form: 0, spots: [] };
+  return { type: type as LandBoss['type'], phase: 1, mode: 'idle', t: -0.6, move: '', count: 0, tx: 0, ty: 0, dx: 0, dy: 0, form: 0, spots: [], props: [], salt: [], regrow: 0, sung: 0, armed: false, why: '' };
+}
+
+/** Everything in great spirits' arenas that can still be struck. */
+export function bossProps(g: Game): BossProp[] {
+  const out: BossProp[] = [];
+  for (const e of g.enemies) if (e.lb && e.hp > 0) for (const p of e.lb.props) if (p.hp > 0) out.push(p);
+  return out;
+}
+
+/** Sacks or tubes in a ring around the middle of the arena, clear of rocks and of the crew. */
+function placeProps(g: Game, b: LandBoss) {
+  const kind = b.type === 'aswang' ? 'sack' : b.type === 'mambabarang' ? 'tube' : null;
+  if (!kind) return;
+  const n = 3;
+  const base = Math.random() * Math.PI * 2;
+  b.props = [];
+  for (let i = 0; i < n; i++) {
+    const a = base + (i / n) * Math.PI * 2;
+    let p = { x: CENTER.x + Math.cos(a) * 80, y: CENTER.y + Math.sin(a) * 48 };
+    for (let k = 0; k < 12 && !boxFree(g, p.x, p.y, 7); k++) p = spotNear(g, p.x, p.y, 14 + k * 4);
+    b.props.push({ id: g.nextId++, kind, x: p.x, y: p.y, hp: PROP_HP[kind], cd: 0 });
+    addFx(g, 'ring', p.x, p.y, 0.5);
+  }
+}
+
+/** The moment a great spirit reels: its move is broken off, and every blow does double. */
+function reel(g: Game, e: Enemy, b: LandBoss, text: string, why: string) {
+  setMode(b, 'stun');
+  b.why = why;
+  b.t = 2.5 - REEL;
+  g.marks = g.marks.filter((m) => dist(m.x, m.y, e.x, e.y) > 4); // its own telegraph is gone
+  addText(g, e.x, e.y - 24, text, '#ffe882');
+  addFx(g, 'boom', e.x, e.y, 0.4);
+  g.shake = Math.max(g.shake, 0.45);
+  sfx(g, 'stun');
+}
+
+/** A hero strikes a sack or a tube. */
+export function strikeProp(g: Game, p: BossProp) {
+  if (p.hp <= 0 || p.cd > 0) return;
+  p.cd = 0.12;
+  p.hp--;
+  addFx(g, 'hit', p.x, p.y - 6, 0.18);
+  const owner = g.enemies.find((e) => e.lb?.props.includes(p));
+  const b = owner?.lb;
+  if (!owner || !b) return;
+  if (p.kind === 'sack') {
+    // the sack bursts, and its salt lies in a circle on the ground
+    b.salt.push({ id: g.nextId++, x: p.x, y: p.y, t: SALT_TIME });
+    addFx(g, 'sparkle', p.x, p.y - 4, 0.5);
+    addText(g, p.x, p.y - 14, 'ASIN!', '#ffffff');
+    sfx(g, 'splash');
+    return;
+  }
+  sfx(g, p.hp > 0 ? 'hit' : 'slam');
+  if (p.hp > 0) return;
+  addText(g, p.x, p.y - 16, 'BASAG!', '#9be36d');
+  // the beetles kept in it scatter, harmless now
+  addFx(g, 'boom', p.x, p.y - 6, 0.35);
+  if (b.props.every((x) => x.hp <= 0) && b.mode !== 'gone') {
+    g.banner = { text: 'BASAG ANG MGA BUMBONG', sub: 'His guard is broken. Strike now!', t: 2 };
+    reel(g, owner, b, 'WALANG BANTAY!', 'WALANG BANTAY');
+  }
+}
+
+/** How much of a blow lands on a great spirit: the Mambabarang's beetles take most of it while a tube stands. */
+export function landBossGuard(e: Enemy) {
+  const b = e.lb;
+  if (!b || b.type !== 'mambabarang' || b.mode === 'stun') return 1;
+  return b.props.some((p) => p.hp > 0) ? GUARD : 1;
+}
+
+/** A hero's blow has landed on a great spirit. */
+export function landBossHurt(g: Game, e: Enemy) {
+  const b = e.lb;
+  if (!b || e.hp <= 0) return;
+  // Oryol draws breath for her song: two blows then, and it breaks
+  if (b.type === 'oryol' && b.move === 'song' && b.mode === 'tele' && ++b.sung >= SONG_BREAK) {
+    g.banner = { text: 'NAPUTOL ANG AWIT', sub: 'The song is broken. She reels!', t: 1.8 };
+    reel(g, e, b, 'NAPUTOL!', 'NAPUTOL ANG AWIT');
+  }
+}
+
+/** Salt, sacks and tubes: their clocks, and the Aswang burning where she crosses salt. */
+function updateProps(g: Game, e: Enemy, b: LandBoss, dt: number) {
+  for (const p of b.props) p.cd = Math.max(0, p.cd - dt);
+  for (const s of b.salt) s.t -= dt;
+  b.salt = b.salt.filter((s) => s.t > 0);
+  if (b.type === 'aswang' && b.mode !== 'stun') {
+    const burnt = b.salt.find((s) => dist(s.x, s.y, e.x, e.y) < SALT_R + 4);
+    if (burnt) {
+      b.salt = b.salt.filter((s) => s !== burnt);
+      for (let i = 0; i < 6; i++) addFx(g, 'sparkle', e.x + rand(-8, 8), e.y - rand(0, 16), 0.5);
+      reel(g, e, b, 'NAPASO SA ASIN!', 'NAPASO');
+      return;
+    }
+  }
+  // spent sacks (and their salt) or broken tubes come back after a while
+  const spent = b.props.length > 0 && b.props.every((p) => p.hp <= 0) && b.salt.length === 0;
+  if (!spent) return;
+  if (b.regrow <= 0) b.regrow = REGROW[b.phase - 1];
+  b.regrow -= dt;
+  if (b.regrow <= 0) {
+    placeProps(g, b);
+    if (b.type === 'mambabarang') addText(g, e.x, e.y - 24, 'TUMUBO MULI', '#9be36d');
+  }
 }
 
 /** Which sprite frame the screen should draw for a land boss. */
@@ -108,6 +247,7 @@ function startMove(g: Game, e: Enemy, b: LandBoss) {
   if (b.move === 'summon' && minions(g) > 3) b.move = 'swarm' in MOVES[b.type] ? 'swarm' : 'tail';
   if (b.move === 'howl' && minions(g) > 4) b.move = 'pounce';
   setMode(b, 'tele');
+  if (b.move === 'song') b.sung = 0;
   const d = dist(h.x, h.y, e.x, e.y) || 1;
   b.dx = (h.x - e.x) / d;
   b.dy = (h.y - e.y) / d;
@@ -206,12 +346,16 @@ function act(g: Game, e: Enemy, b: LandBoss, dt: number, first: boolean) {
     }
     case 'swarm':
       if (first) {
-        const n = b.phase === 2 ? 8 : 5;
-        for (let i = 0; i < n; i++) {
-          const s = shoot(g, e.x, e.y, (i / n) * Math.PI * 2, 58, 1, false, 'shot_bug', 3);
-          s.homing = 1.7;
-          s.life = 4.5;
-        }
+        // the beetles pour from his standing tubes; with none left, from his own sleeves
+        const tubes = b.props.filter((p) => p.hp > 0);
+        const from = tubes.length ? tubes : [e];
+        const n = Math.ceil((b.phase === 2 ? 8 : 5) / from.length);
+        for (const o of from)
+          for (let i = 0; i < n; i++) {
+            const s = shoot(g, o.x, o.y - 6, (i / n) * Math.PI * 2 + rand(0, 1), 58, 1, false, 'shot_bug', 3);
+            s.homing = 1.7;
+            s.life = 4.5;
+          }
       }
       break;
     case 'jars':
@@ -263,6 +407,7 @@ function act(g: Game, e: Enemy, b: LandBoss, dt: number, first: boolean) {
       if (!first && e.x === bx && e.y === by) {
         // crashed into a rock or the shore: the giant reels, his eye wide open
         setMode(b, 'stun');
+        b.why = 'NATISOD';
         addText(g, e.x, e.y - 24, 'NATISOD!', '#ffe882');
         g.shake = 0.5;
         sfx(g, 'stun');
@@ -310,6 +455,14 @@ export function updateLandBoss(g: Game, e: Enemy, b: LandBoss, dt: number) {
   const h = nearestHero(g, e.x, e.y);
   e.facing = h.x < e.x ? -1 : 1;
 
+  // once the opening words and the name card are done, what beats this spirit is laid out, and the crew is told
+  if (!b.armed && !g.titleCard) {
+    b.armed = true;
+    placeProps(g, b);
+    const [text, sub] = COUNTER[b.type];
+    g.banner = { text, sub, t: 3 };
+  }
+
   // the second phase at half health
   if (b.phase === 1 && e.hp < e.maxHp / 2) {
     b.phase = 2;
@@ -319,7 +472,13 @@ export function updateLandBoss(g: Game, e: Enemy, b: LandBoss, dt: number) {
     sfx(g, 'roar');
     g.banner = { text: def.boss!.phases[1], sub: PHASE_TWO[b.type], t: 2.4 };
     setMode(b, 'idle');
+    // fresh sacks and whole tubes for the second half
+    b.salt = [];
+    b.regrow = 0;
+    placeProps(g, b);
   }
+
+  updateProps(g, e, b, dt);
 
   if (b.mode === 'stun') {
     if (b.t >= 2.5) setMode(b, 'idle');
@@ -328,10 +487,12 @@ export function updateLandBoss(g: Game, e: Enemy, b: LandBoss, dt: number) {
   if (b.mode === 'idle') {
     // between moves: the villager and the giant walk toward you, the serpent circles, the sorcerer hovers
     if (b.type === 'oryol') {
-      const a = Math.atan2(e.y - CENTER.y, e.x - CENTER.x) + dt * 0.6;
-      const tx = CENTER.x + Math.cos(a) * 80;
-      const ty = CENTER.y + Math.sin(a) * 50;
-      moveBody(g, e, (tx - e.x) * 2 * dt, (ty - e.y) * 2 * dt, 9);
+      // as the serpent (the second phase) she is quicker and keeps wider of the crew
+      const serpent = b.phase === 2;
+      const a = Math.atan2(e.y - CENTER.y, e.x - CENTER.x) + dt * (serpent ? 1.1 : 0.6);
+      const tx = CENTER.x + Math.cos(a) * (serpent ? 100 : 80);
+      const ty = CENTER.y + Math.sin(a) * (serpent ? 60 : 50);
+      moveBody(g, e, (tx - e.x) * (serpent ? 3 : 2) * dt, (ty - e.y) * (serpent ? 3 : 2) * dt, 9);
     } else if (b.type !== 'mambabarang') {
       const d = dist(h.x, h.y, e.x, e.y) || 1;
       const speed = def.speed * (b.form === 1 ? 1.6 : 1);
@@ -374,6 +535,8 @@ const DEFEATED: Record<LandBoss['type'], [string, string]> = {
 export function landBossDefeated(g: Game, e: Enemy) {
   const b = e.lb!;
   b.mode = 'gone';
+  b.props = [];
+  b.salt = [];
   g.enemies = g.enemies.filter((x) => x === e || ENEMIES[x.type].boss);
   g.bullets = g.bullets.filter((x) => x.fromHero);
   g.hazards = [];

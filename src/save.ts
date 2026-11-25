@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 import { CHAPTERS, levelById, ModeId, MODES, Reward, Run } from './game/campaign';
-import { CharmId, CHARMS, RelicId, DIFFICULTIES, HEROES, HeroId, Loadout, NO_PERKS, PerkId, PERKS, Perks, VOW_COINS, VOW_GINTO, VOW_IDS, VowId, WeaponId, WEAPONS } from './game/data';
+import { CharmId, CHARMS, RelicId, RELICS, DIFFICULTIES, HEROES, HeroId, Loadout, NO_PERKS, PerkId, PERKS, Perks, VOW_COINS, VOW_GINTO, VOW_IDS, VowId, WeaponId, WEAPONS } from './game/data';
 import { DEFAULT_RELAY } from './net/relay';
 import { haliyaGreeting, Memory, NEW_MEMORY } from './game/tales';
 
@@ -78,13 +78,86 @@ function commit(next: SaveData) {
   });
 }
 
+const num = (v: unknown, fallback: number, min = 0, max = Number.MAX_SAFE_INTEGER) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback);
+const strings = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string'))] : []);
+const known = <T extends string>(v: unknown, ids: readonly string[]) => strings(v).filter((x) => ids.includes(x)) as T[];
+const HERO_IDS: string[] = HEROES.map((h) => h.id);
+const WEAPON_IDS = Object.keys(WEAPONS);
+const LEVEL_IDS = CHAPTERS.flatMap((c) => c.levels.map((l) => l.id));
+
+/**
+ * A save as this build understands it. Whatever an older or newer version, or a damaged file,
+ * left behind is kept where it still makes sense and dropped where it does not: a hero, weapon,
+ * charm or mutya this build has never heard of would otherwise crash the screens that draw it.
+ */
+export function cleanSave(raw: unknown): SaveData {
+  const f = fresh();
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return f;
+  const p = raw as Record<string, unknown>;
+  const heroes = [...new Set([...f.heroes, ...known<HeroId>(p.heroes, HERO_IDS)])];
+  const weapons = [...new Set([...known<WeaponId>(p.weapons, WEAPON_IDS), ...heroes.map((h) => HEROES.find((d) => d.id === h)!.weapon)])];
+  const equip: SaveData['equip'] = {};
+  if (p.equip && typeof p.equip === 'object')
+    for (const [h, w] of Object.entries(p.equip)) if (HERO_IDS.includes(h) && weapons.includes(w)) equip[h as HeroId] = w;
+  const perks = { ...NO_PERKS };
+  const rawPerks = (p.perks ?? {}) as Record<string, unknown>;
+  for (const id of Object.keys(PERKS) as PerkId[]) perks[id] = Math.floor(num(rawPerks[id], 0, 0, PERKS[id].prices.length));
+  const levels: SaveData['levels'] = {};
+  if (p.levels && typeof p.levels === 'object')
+    for (const [id, l] of Object.entries(p.levels as Record<string, { stars?: unknown; time?: unknown }>)) {
+      if (!LEVEL_IDS.includes(id) || !l || typeof l !== 'object') continue;
+      const stars = Math.floor(num(l.stars, 0, 0, 3));
+      if (stars > 0) levels[id] = { stars, time: num(l.time, 0) };
+    }
+  const charms = known<CharmId>(p.charms, Object.keys(CHARMS));
+  const mahirap = p.mahirap === true;
+  const m = (p.memory ?? {}) as Partial<Memory>;
+  return {
+    ...f,
+    coins: Math.floor(num(p.coins, 0)),
+    ginto: Math.floor(num(p.ginto, 0)),
+    heroes,
+    weapons,
+    equip,
+    perks,
+    levels,
+    endless: Math.floor(num(p.endless, 0)),
+    claimed: strings(p.claimed),
+    muted: p.muted === true,
+    relay: typeof p.relay === 'string' ? p.relay : f.relay,
+    charms,
+    charm: charms.includes(p.charm as CharmId) ? (p.charm as CharmId) : null,
+    seen: strings(p.seen),
+    music: num(p.music, f.music, 0, 1),
+    shake: num(p.shake, f.shake, 0, 1),
+    mahirap,
+    hirap: p.hirap === 0 || p.hirap === 1 || (p.hirap === 2 && mahirap) ? p.hirap : f.hirap,
+    vows: mahirap ? known<VowId>(p.vows, VOW_IDS) : [],
+    sworn: Math.floor(num(p.sworn, 0, 0, VOW_IDS.length)),
+    receipts: strings(p.receipts).slice(-200),
+    packs: strings(p.packs),
+    memory: {
+      ...NEW_MEMORY,
+      runs: Math.floor(num(m.runs, 0)),
+      deaths: Math.floor(num(m.deaths, 0)),
+      wins: Math.floor(num(m.wins, 0)),
+      lastReached: typeof m.lastReached === 'string' ? m.lastReached : null,
+      lastVictory: m.lastVictory === true,
+      heroesPlayed: known<HeroId>(m.heroesPlayed, HERO_IDS),
+      relicsFound: Math.floor(num(m.relicsFound, 0)),
+      cavesCleared: Math.floor(num(m.cavesCleared, 0)),
+      seen: strings(m.seen),
+    },
+    mutya: known<RelicId>(p.mutya, Object.keys(RELICS)),
+  };
+}
+
 /** Read the save once at start-up. A missing or damaged save starts fresh. */
 export async function loadSave() {
   try {
     const raw = await AsyncStorage.getItem(KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as Partial<SaveData>;
-      data = { ...fresh(), ...parsed, perks: { ...NO_PERKS, ...parsed.perks }, memory: { ...NEW_MEMORY, ...parsed.memory } };
+      data = cleanSave(JSON.parse(raw));
       for (const l of listeners) l();
     }
   } catch {

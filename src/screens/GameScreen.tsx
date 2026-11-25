@@ -3,7 +3,7 @@ import { GestureResponderEvent, Image, Platform, Pressable, StyleSheet, useWindo
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IMG, ImgKey } from '../assets';
 import { initAudio, isMuted, playMusic, playSound, setMuted } from '../audio';
-import { landBossFrame } from '../game/bosses';
+import { landBossFrame, landBossGuard, SALT_R } from '../game/bosses';
 import type { Run } from '../game/campaign';
 import { BoonId, BOONS, ENEMIES, LIGHT_MAX, Loadout, ULT_MAX, WEAPONS } from '../game/data';
 import {
@@ -178,11 +178,13 @@ export default function GameScreen({
         onChoose: (who, id) => chooseBoon(gameRef.current, who, id),
         onAdvance: () => advanceDialog(gameRef.current),
         onLeft: (who) => playerLeft(gameRef.current, who),
+        // losing the online server drops every joiner (onLeft above); the host plays on alone
+        onError: () => {},
       });
     } else if (link?.role === 'client') {
       link.bind({
-        onState: (json) => {
-          const next = decodeGame(json);
+        onState: (state) => {
+          const next = decodeGame(state);
           for (const id of next.sounds) playSound(id);
           next.sounds = [];
           prevRef.current = blendGame(prevRef.current, gameRef.current, (Date.now() - recvAt.current) / TICK_MS);
@@ -220,7 +222,7 @@ export default function GameScreen({
           outbox.push(...g.sounds);
           if (now - lastNet >= TICK_MS) {
             lastNet = now;
-            link.broadcast({ t: 'state', g: encodeGame(g, outbox) });
+            link.sendState(encodeGame(g, outbox));
             outbox = [];
           }
         }
@@ -674,6 +676,45 @@ export default function GameScreen({
     });
   }
 
+  // what beats a great spirit: salt on the ground, salt sacks, bamboo tubes, and his beetle guard
+  for (const e of g.enemies) {
+    const lb = e.lb;
+    if (!lb || lb.mode === 'gone') continue;
+    for (const z of lb.salt) {
+      // grains in a ring on the ground, fading in their last moments
+      const fade = Math.min(1, z.t / 1.5);
+      layers.push({ y: z.y - 12, node: [img('deco_asin_kalat', z.x, z.y, SALT_R * 2 + 4, SALT_R * 1.2 + 3, { opacity: fade }, `salt${z.id}`)] });
+    }
+    for (const p of lb.props) {
+      const shake = p.cd > 0 ? Math.sin(g.time * 60) : 0;
+      if (p.kind === 'sack') {
+        if (p.hp > 0) layers.push({ y: p.y, node: [shadow(p.x, p.y + 6, 11, `ps${p.id}`), sprite('deco_asin_sako', p.x + shake, p.y - 2, 16, undefined, `p${p.id}`)] });
+        continue;
+      }
+      // a bamboo tube: whole, cracked (the beetles' eyes in the split), or a broken stump
+      const frame = p.hp >= 3 ? 0 : p.hp > 0 ? 1 : 2;
+      layers.push({ y: p.y, node: [shadow(p.x, p.y + 6, 10, `ps${p.id}`), sprite(`deco_bumbong_${frame}`, p.x + shake, p.y - 3, 18, undefined, `p${p.id}`)] });
+    }
+    if (landBossGuard(e) < 1) {
+      // his guard: beetles wheeling round him
+      const nodes: React.ReactNode[] = [];
+      for (let i = 0; i < 6; i++) {
+        const a = g.time * 2.4 + (i * Math.PI * 2) / 6;
+        nodes.push(sprite('fx_salagubang', e.x + Math.cos(a) * 15, e.y - 4 + Math.sin(a) * 9, 7, { transform: [{ rotate: `${(a * 180) / Math.PI + 180}deg` }] }, `bug${e.id}${i}`));
+      }
+      layers.push({ y: e.y + 2, node: nodes });
+    }
+    if (lb.type === 'oryol' && lb.move === 'song' && lb.mode === 'tele') {
+      // she draws breath: notes rise, and a blow turns one red (two break the song)
+      const nodes: React.ReactNode[] = [];
+      for (let i = 0; i < 3; i++) {
+        const k = (lb.t * 1.4 + i / 3) % 1;
+        nodes.push(sprite('fx_nota', e.x - 10 + i * 10, e.y - 18 - k * 16, 7, { opacity: 1 - k, tintColor: i < lb.sung ? '#ff4c38' : undefined }, `note${e.id}${i}`));
+      }
+      layers.push({ y: e.y + 3, node: nodes });
+    }
+  }
+
   for (const e of g.enemies) {
     if (e.boss) {
       bossLayers(e, e.boss);
@@ -817,7 +858,7 @@ export default function GameScreen({
     boss && bossDef
       ? boss.boss
         ? { title: bossDef.title, phase: boss.boss.mode === 'stun' ? 'NABINGI' : bossDef.phases[boss.boss.phase - 1], dazed: boss.boss.mode === 'stun', notches: [34, 67] }
-        : { title: bossDef.title, phase: boss.lb?.mode === 'stun' ? 'NATISOD' : bossDef.phases[(boss.lb?.phase ?? 1) - 1], dazed: boss.lb?.mode === 'stun', notches: [50] }
+        : { title: bossDef.title, phase: boss.lb?.mode === 'stun' ? boss.lb.why || 'NATISOD' : bossDef.phases[(boss.lb?.phase ?? 1) - 1], dazed: boss.lb?.mode === 'stun', notches: [50] }
       : null;
   const ultReady = h.ult >= ULT_MAX;
   const lightFrac = h.light / LIGHT_MAX;

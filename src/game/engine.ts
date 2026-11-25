@@ -1,4 +1,4 @@
-import { LandBoss, landBossDefeated, newLandBoss, updateLandBoss } from './bosses';
+import { bossProps, LandBoss, landBossDefeated, landBossGuard, landBossHurt, newLandBoss, strikeProp, updateLandBoss } from './bosses';
 import { approachRooms, CHAPTERS, levelById, Run } from './campaign';
 import {
   BoonId,
@@ -1235,8 +1235,10 @@ export function damageEnemy(g: Game, e: Enemy, dmg: number, by?: Hero) {
   const edge = by ? (1 + by.weaponLv * WEAPON_LV_BONUS) * (by.rally > 0 ? 1.4 : 1) : 1;
   // a true blow: only heroes land them, and they ring
   const crit = !!by && Math.random() < CRIT_CHANCE;
-  const d = Math.round(dmg * (by?.mods.dmg ?? 1) * edge * (stunned ? 2 : 1) * garlic * (crit ? CRIT_MULT : 1) * 10) / 10;
+  const guard = e.lb ? landBossGuard(e) : 1;
+  const d = Math.round(dmg * (by?.mods.dmg ?? 1) * edge * (stunned ? 2 : 1) * garlic * guard * (crit ? CRIT_MULT : 1) * 10) / 10;
   e.hp -= d;
+  if (by && e.lb) landBossHurt(g, e);
   e.flash = 0.1;
   if (by && g.fx.length < 40) addFx(g, 'hit', e.x + rand(-3, 3), e.y + rand(-3, 3), 0.18);
   if (by) {
@@ -1248,7 +1250,8 @@ export function damageEnemy(g: Game, e: Enemy, dmg: number, by?: Hero) {
     g.hitstop = Math.max(g.hitstop, 0.05);
     sfx(g, 'crit');
   } else {
-    addText(g, e.x, e.y - 10, `${Math.round(d)}`, stunned ? '#ffe882' : '#ffffff');
+    // a guarded blow shows green: the beetles took it
+    addText(g, e.x, e.y - 10, `${Math.max(1, Math.round(d))}`, stunned ? '#ffe882' : guard < 1 ? '#9be36d' : '#ffffff');
     sfx(g, 'hit');
   }
   // every blow from a hero rocks a small creature back a little
@@ -1751,8 +1754,9 @@ export function choosing(h: Hero) {
   return !!h.choice && !h.down;
 }
 
-function nearestTarget(g: Game, h: Hero) {
-  let best: Enemy | null = null;
+/** What auto-aim turns to: the nearest creature in sight, or a great spirit's sack or tube if one is nearer. */
+function nearestTarget(g: Game, h: Hero): { x: number; y: number } | null {
+  let best: { x: number; y: number } | null = null;
   let bd = 190;
   for (const e of g.enemies) {
     if (e.spawn > 0 || e.hp <= 0 || (e.boss && bossHidden(e.boss)) || e.lb?.mode === 'gone') continue;
@@ -1760,6 +1764,13 @@ function nearestTarget(g: Game, h: Hero) {
     if (d < bd && lineOfSight(g, h.x, h.y + 2, e.x, e.y)) {
       bd = d;
       best = e;
+    }
+  }
+  for (const p of bossProps(g)) {
+    const d = dist(h.x, h.y, p.x, p.y - 4);
+    if (d < bd && lineOfSight(g, h.x, h.y + 2, p.x, p.y - 4)) {
+      bd = d;
+      best = { x: p.x, y: p.y - 4 };
     }
   }
   return best;
@@ -1800,6 +1811,11 @@ function slash(g: Game, h: Hero, aim: number, reach: number, arc: number, dmg: n
   }
   for (const gong of g.gongs) {
     if (dist(h.x, cy, gong.x, gong.y) < reach + 6 && angleDiff(Math.atan2(gong.y - cy, gong.x - h.x), aim) < arc) ringGong(g, gong);
+  }
+  // a great spirit's salt sacks and bamboo tubes
+  for (const p of bossProps(g)) {
+    const d = dist(h.x, cy, p.x, p.y);
+    if (d < reach + 6 && (d < 12 || angleDiff(Math.atan2(p.y - cy, p.x - h.x), aim) < arc)) strikeProp(g, p);
   }
 }
 
@@ -2323,20 +2339,24 @@ function updateEnemies(g: Game, dt: number) {
         moveBody(g, e, (ux - uy * wob) * def.speed * sdt, (uy + ux * wob) * def.speed * sdt, hw);
         break;
       }
+      // the archers keep their distance only while they can see the crew: behind a rock they
+      // come on round it, so none is left standing out of reach with the island unfinished
       case 'tikbalang': {
-        const want = d > 80 ? 1 : d < 55 ? -1 : 0;
+        const seen = lineOfSight(g, e.x, e.y, h.x, h.y);
+        const want = !seen || d > 80 ? 1 : d < 55 ? -1 : 0;
         const side = Math.sin(e.t * 1.3);
         moveBody(g, e, (ux * want - uy * side * 0.6) * def.speed * sdt, (uy * want + ux * side * 0.6) * def.speed * sdt, hw);
-        if (e.cd <= 0 && d < 200 && lineOfSight(g, e.x, e.y, h.x, h.y)) {
+        if (e.cd <= 0 && d < 200 && seen) {
           shoot(g, e.x, e.y + 2, aim + rand(-0.1, 0.1), 85, 1, false, 'shot_enemy');
           e.cd = rand(1.4, 2.0);
         }
         break;
       }
       case 'kapre': {
-        const want = d > 100 ? 1 : d < 60 ? -1 : 0;
+        const seen = lineOfSight(g, e.x, e.y, h.x, h.y);
+        const want = !seen || d > 100 ? 1 : d < 60 ? -1 : 0;
         moveBody(g, e, ux * want * def.speed * sdt, uy * want * def.speed * sdt, hw);
-        if (e.cd <= 0 && d < 220 && lineOfSight(g, e.x, e.y, h.x, h.y)) {
+        if (e.cd <= 0 && d < 220 && seen) {
           for (const off of [-0.25, 0, 0.25]) shoot(g, e.x, e.y + 2, aim + off, 75, 1, false, 'shot_enemy');
           e.cd = rand(2, 2.6);
         }
@@ -2372,11 +2392,15 @@ function updateEnemies(g: Game, dt: number) {
       case 'santelmo': {
         // drifts over land and water alike, then bursts into a ring of fire
         // it never settles over rocks or trees, where shots could not reach it
-        const want = d > 70 ? 1 : -0.4;
+        // it backs off only over land: out over the water it comes in to the shore instead, or a
+        // crew with only blades could never reach it to end the island
+        const over = isWater(g, e.x, e.y);
+        const want = d > 70 || over ? 1 : -0.4;
         const nx = Math.max(TILE, Math.min(ROOM_W - TILE, e.x + (ux * want - uy * Math.sin(e.t)) * def.speed * sdt));
         const ny = Math.max(TILE, Math.min(ROOM_H - TILE, e.y + (uy * want + ux * Math.sin(e.t)) * def.speed * sdt));
-        if (!shotBlocked(g, nx, e.y)) e.x = nx;
-        if (!shotBlocked(g, e.x, ny)) e.y = ny;
+        const ok = (x: number, y: number) => !shotBlocked(g, x, y) && (want > 0 || over || !isWater(g, x, y));
+        if (ok(nx, e.y)) e.x = nx;
+        if (ok(e.x, ny)) e.y = ny;
         if (e.cd <= 0 && d < 200) {
           for (let i = 0; i < 6; i++) shoot(g, e.x, e.y, (i / 6) * Math.PI * 2 + e.t, 65, 1, false, 'shot_fire', 3);
           e.cd = rand(2.2, 3);
@@ -2794,6 +2818,15 @@ function nearestCreature(g: Game, x: number, y: number, range: number) {
   return best;
 }
 
+/** Distance from (x, y) to the segment from (ax, ay) to (bx, by). */
+function segDist(ax: number, ay: number, bx: number, by: number, x: number, y: number) {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const len = dx * dx + dy * dy;
+  const t = len > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / len)) : 0;
+  return dist(ax + dx * t, ay + dy * t, x, y);
+}
+
 function updateBullets(g: Game, dt: number) {
   for (const b of g.bullets) {
     const prey = b.homing && b.fromHero ? nearestCreature(g, b.x, b.y, 120) : null;
@@ -2809,19 +2842,20 @@ function updateBullets(g: Game, dt: number) {
       b.vx = Math.cos(a) * sp;
       b.vy = Math.sin(a) * sp;
     }
+    // hits are tested along the whole step, not just where the shot lands: a fast dart covers
+    // more than a creature's width in one slow frame, and would pass through one at point-blank
+    const px = b.x;
+    const py = b.y;
     b.x += b.vx * dt;
     b.y += b.vy * dt;
     b.life -= dt;
-    if (shotBlocked(g, b.x, b.y)) {
-      burst(g, b);
-      b.life = 0;
-      continue;
-    }
+    const near = (x: number, y: number) => segDist(px, py, b.x, b.y, x, y);
+    const blocked = shotBlocked(g, b.x, b.y);
     if (b.fromHero) {
       const h = b.owner === undefined ? undefined : g.heroes[b.owner];
       for (const e of g.enemies) {
         if (e.spawn > 0 || e.hp <= 0 || b.hit?.has(e.id) || (e.boss && bossHidden(e.boss)) || e.lb?.mode === 'gone') continue;
-        if (dist(b.x, b.y, e.x, e.y) < radiusOf(e) + b.r) {
+        if (near(e.x, e.y) < radiusOf(e) + b.r) {
           // a point-blank skill burst would land every shot on the serpent's head at once
           if (e.boss && b.skill && h) {
             if (h.skillHits <= 0) continue;
@@ -2841,15 +2875,25 @@ function updateBullets(g: Game, dt: number) {
           }
         }
       }
-      for (const gong of g.gongs) if (b.life > 0 && dist(b.x, b.y, gong.x, gong.y) < 8 + b.r) ringGong(g, gong);
-      if (b.life - dt <= 0 && b.life > 0) burst(g, b);
+      for (const gong of g.gongs) if (b.life > 0 && near(gong.x, gong.y) < 8 + b.r) ringGong(g, gong);
+      for (const p of bossProps(g)) {
+        if (b.life <= 0 || b.hit?.has(p.id) || near(p.x, p.y - 4) >= 7 + b.r) continue;
+        strikeProp(g, p);
+        if (b.pierce) b.hit?.add(p.id);
+        else b.life = 0;
+      }
+      if (!blocked && b.life - dt <= 0 && b.life > 0) burst(g, b);
     } else {
       for (const h of g.heroes) {
-        if (h.down || dist(b.x, b.y, h.x, h.y + 2) >= b.r + 4) continue;
+        if (h.down || near(h.x, h.y + 2) >= b.r + 4) continue;
         b.life = 0;
         hurtHero(g, h, b.dmg);
         break;
       }
+    }
+    if (blocked && b.life > 0) {
+      burst(g, b);
+      b.life = 0;
     }
   }
   g.bullets = g.bullets.filter((b) => b.life > 0);

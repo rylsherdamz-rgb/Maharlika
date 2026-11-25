@@ -200,7 +200,27 @@ npx expo export --platform web --output-dir dist
 python3 tools/build_web_single.py dist maharlika.html
 ```
 
-Engine tests (headless, no device): `npm run test:engine`. The tindahan's store needs a development
+Tests (headless, no device), run by CI on every push:
+
+```bash
+npm run test:engine        # engine rules: weapons, caves, vows, powers, pathing (tests/engine)
+npm run test:integration   # tests/integration, below
+npm test                   # both
+```
+
+The integration tests play the real game code end to end:
+
+- `playthrough.test.js`: a bot plays every campaign level with every hero, voyages through their caves
+  on every difficulty, the boss rush with every weapon, the watch, and four-player crews, and feeds
+  the results through the save file the way `App.tsx` does (levels open in order, chapter rewards,
+  Mahirap). A level the bot cannot finish in three tries fails the test: that is how softlocks show.
+- `save.test.js`: the save against an in-memory AsyncStorage: restarts, damaged and foreign saves, the
+  tindahan, store receipts paying once, Mahirap and the vows.
+- `coop.test.js`: the real relay (`server/relay.mjs`) on a free port, with `HostLink` and `ClientLink`
+  playing through it: lobby, steering, snapshots, leaving, refusals, a relay that goes away, a phone
+  that drops silently, and frame sizes.
+
+The tindahan's store needs a development
 build (`npx expo run:android`, or `npx eas-cli@latest build --profile development`).
 
 ## Assets

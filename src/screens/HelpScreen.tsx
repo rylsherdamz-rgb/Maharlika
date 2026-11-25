@@ -14,7 +14,7 @@ const CONTROLS: [ImgKey, string, string][] = [
 const RULES: [string, string][] = [
   ['Health and amulets', 'Red beads are health. Teal amulets absorb hits first and refill after a quiet moment.'],
   ['Telegraphs', 'Red lanes, rings and walls on the ground show where an attack will land. Step out of them.'],
-  ['Great spirits', 'Every boss has phases. Some can be tricked: make the Bungisngis charge a rock; ring three agung against the Bakunawa.'],
+  ['Great spirits', 'Each can be outwitted: salt for the Aswang, break the Mambabarang\'s tubes, the Bungisngis into a rock, Oryol mid-song, three agung for the Bakunawa.'],
   ['Blessings', 'In the voyage and the boss rush, a dambana offers one of three gods\' blessings after each island.'],
   ['Barya', 'Coins from every creature and every cleared island. Spend them at the tindahan.'],
   ['Co-op', 'Stand beside a fallen friend for two seconds to lift them up.'],
