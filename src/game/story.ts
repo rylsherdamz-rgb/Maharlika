@@ -455,6 +455,20 @@ export const CREATURE_BIOS: Record<EnemyType, Bio> = {
     quote: 'Handyong could not catch me either. Listen, instead. Only listen.',
     source: 'Ibalong (Bicolano epic)',
   },
+  berberoka: {
+    id: 'berberoka',
+    name: 'Berberoka',
+    epithet: 'The ogre who drinks the stream',
+    sprite: 'enemies_berberoka_0',
+    portrait: 'portraits_berberoka',
+    facts: [['Found', 'Apayao, Abra and Ilocos Norte'], ['Lure', 'Drinks a stream dry to strand the fish'], ['Beaten by', 'Cutting your way out. If it swallows you, strike from inside: each blow counts double, and four free you.']],
+    story: [
+      'A water ogre of the far north of Luzon. It swallows the water of a stream or pond until the fish lie stranded and gasping. When people come to gather them, it lets the water go all at once, drowning them in the flood, and eats them.',
+      'In one telling it swallows a woman who has hidden a hatchet in her hair, and she cuts her way out. Here, whoever it swallows can do the same.',
+    ],
+    quote: 'Come and take the fish. Come closer. The water is mine to give back.',
+    source: 'Folklore of Apayao and the Ilocos (Maximo D. Ramos, The Creatures of Philippine Lower Mythology, 1990)',
+  },
 };
 
 export const WORLD_BIOS: Bio[] = [
@@ -680,6 +694,7 @@ const HALIYA_TO: Record<BossType, string> = {
   mambabarang: 'Put the beetles back in their tubes, sorcerer, or we will do it for you.',
   bungisngis: 'Laugh all you like, old giant. Every story ends with you tricked.',
   oryol: 'You chose Handyong once, Oryol. Choose the islands again.',
+  berberoka: 'If it swallows you, do not wait to be spat out. Cut.',
   bakunawa: 'Not this moon, serpent. Not while I wear this mask.',
 };
 

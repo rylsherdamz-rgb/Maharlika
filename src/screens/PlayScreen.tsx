@@ -18,7 +18,7 @@ export default function PlayScreen({ onMode, onBack }: { onMode: (id: ModeId) =>
     campaign: cleared ? `Chapter ${chapter} · ${stars}/${LEVELS.length * 3} stars` : 'Start at 1-1',
     voyage: 'Tondo to Albay',
     endless: save.endless ? `Best: wave ${save.endless}` : 'How long can you hold?',
-    bossrush: 'All five great spirits',
+    bossrush: 'All six great spirits',
   };
   return (
     <Screen

@@ -2698,7 +2698,8 @@ def boss_berberoka(f):
     (or with whoever it has swallowed)."""
     img = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    hide, dark, belly, moss = (70, 104, 82), (36, 60, 50), (126, 146, 100), (98, 140, 70)
+    # murky river-blue, not leaf green: it must stand out on grass and terrace walls
+    hide, dark, belly, moss = (64, 96, 118), (30, 48, 66), (150, 168, 160), (98, 140, 70)
     bob = (0, 1, 0, 0)[f]
     swell = 3 if f == 3 else 0
     # a heavy body on short legs, a paler belly, moss down the back

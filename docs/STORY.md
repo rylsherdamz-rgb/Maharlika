@@ -54,6 +54,8 @@ noise.
 | Mambabarang and barang: curses sent with insects kept in bamboo tubes | **Folk belief** | Siquijor and Bohol. |
 | Bungisngis: one-eyed giggling giant with tusks, beaten by trickery | **Folk tales** | Tagalog and Visayan. |
 | Oryol: cunning serpent with a charming voice whom Handyong could not defeat, later his ally | **Epic** | *Ibalong*, Bicol. |
+| Berberoka: water ogre that drinks a stream dry to strand the fish, then drowns those who come for them; killed by a woman who hid a hatchet in her hair | **Folklore** | Apayao, Abra and Ilocos Norte; Maximo D. Ramos, *The Creatures of Philippine Lower Mythology* (1990). Some retellings add a fear of crabs; that is unsourced and left out. |
+| The Berberoka fight: being swallowed, and cutting free from inside | **Invented** | Drawn from the hatchet story. |
 | Sigbin: walks backward, head between its hind legs; kept by sigbinan families | **Folklore** | Visayan. |
 | Santelmo: drifting balls of fire, restless spirits | **Folk belief** | The name comes from St. Elmo's fire; kept because it is the common name. |
 | Tiyanak: cries like a lost infant to lure travelers | **Folklore** | Tagalog. |
@@ -139,6 +141,12 @@ ground before it lands.
 - **Oryol:** circles the island, sings (anyone close is charmed and slowed), sweeps her tail, leaves
   pools of venom, and in the second phase calls santelmo and dashes. **Her song can be broken:**
   strike her twice while she draws breath (the wide ring) and it stops (*naputol*); she reels.
+
+- **Berberoka** (boss rush and the watch, on the Ifugao terraces): it drinks (*higop*), drawing the
+  crew toward it, then lets the flood go (*baha*), a ring of water with one way through, twice in the
+  second phase. It lunges to swallow (*lunok*). **Whoever it swallows can cut their way out,** as the
+  woman with the hatchet in her hair did: blows struck from inside count double, and four of them free
+  the hero and leave it reeling. Do nothing, and it spits you out a few seconds later, stung.
 
 A reeling great spirit takes double damage from every blow. Each fight opens by naming its counter.
 

@@ -794,4 +794,81 @@ test('Oryol: two blows as she draws breath break her song', () => {
   assert.equal(h.slow, 0, 'a broken song still charmed the hero');
 });
 
+// ---- the Berberoka: it swallows, and the one inside cuts their way out
+/** The Berberoka on open ground beside the hero, lunging straight at them. */
+function lunging(hero = 'kidlat') {
+  const { g, e, h } = spirit('berberoka', hero, true);
+  e.hp = e.maxHp = 2000;
+  h.x = e.x - 30;
+  h.y = e.y;
+  h.hp = h.maxHp = 99;
+  h.invuln = 0;
+  Object.assign(e.lb, { mode: 'act', move: 'lunok', t: 0.01, dx: -1, dy: 0 });
+  for (let t = 0; t < 0.4 && e.lb.held < 0; t += 1 / 60) E.update(g, [idle()], 1 / 60);
+  return { g, e, h };
+}
+
+test('the Berberoka swallows a hero it lunges into; blows from inside count double and cut them free', () => {
+  const { g, e, h } = lunging();
+  assert.equal(e.lb.held, h.slot, 'the lunge did not swallow the hero');
+  assert.equal(e.lb.move, 'busog');
+  assert.match(g.banner.sub, /inside/i, 'no hint to strike from inside');
+  // the hero is held inside it
+  E.update(g, [{ ...idle(), mx: 1 }], 1 / 60);
+  assert.ok(Math.hypot(h.x - e.x, h.y - e.y) < 3, 'the swallowed hero walked away');
+  // a blow from inside does double
+  const hp = e.hp;
+  E.damageEnemy(g, e, 10, h);
+  assert.ok(hp - e.hp >= 19.9, `a blow from inside did ${hp - e.hp}`);
+  // three more, and the hero cuts free; the Berberoka reels
+  E.damageEnemy(g, e, 1, h);
+  E.damageEnemy(g, e, 1, h);
+  assert.equal(e.lb.held, h.slot, 'three blows should not be enough');
+  E.damageEnemy(g, e, 1, h);
+  assert.equal(e.lb.held, -1, 'four blows from inside did not cut the hero free');
+  assert.equal(e.lb.mode, 'stun');
+  assert.equal(e.lb.why, 'PINUTOL');
+  assert.ok(Math.hypot(h.x - e.x, h.y - e.y) > 10, 'the freed hero is still inside');
+});
+
+test('a hero swallowed and fighting with their own weapon cuts free; one who does nothing is spat out, hurt', () => {
+  for (const w of ['kampilan', 'pana', 'sumpit']) {
+    const { g, e, h } = lunging();
+    h.weapon = w;
+    for (let t = 0; t < 3 && e.lb.held >= 0; t += 1 / 60) E.update(g, [{ ...idle(), attack: true }], 1 / 60);
+    assert.equal(e.lb.mode, 'stun', `${w}: attacking from inside did not cut free in time`);
+  }
+  const { g, e, h } = lunging();
+  const whole = h.hp + h.armor; // amulets take a hit before health does
+  for (let t = 0; t < 3.5 && e.lb.held >= 0; t += 1 / 60) E.update(g, [idle()], 1 / 60);
+  assert.equal(e.lb.held, -1, 'it never let go');
+  assert.notEqual(e.lb.mode, 'stun', 'spitting out should not stun it');
+  assert.ok(h.hp + h.armor < whole, 'being held inside did no harm');
+});
+
+test('the Berberoka drinks: its breath draws the crew in', () => {
+  const { g, e, h } = spirit('berberoka', 'kidlat', true);
+  h.x = e.x - 90;
+  h.y = e.y;
+  h.hp = h.maxHp = 99;
+  Object.assign(e.lb, { mode: 'act', move: 'higop', t: 0.01 });
+  const d0 = Math.hypot(h.x - e.x, h.y - e.y);
+  for (let t = 0; t < 0.8; t += 1 / 60) E.update(g, [idle()], 1 / 60);
+  assert.ok(Math.hypot(h.x - e.x, h.y - e.y) < d0 - 15, 'the hero was not drawn in');
+});
+
+test('the Berberoka fights in the boss rush (on the terraces, before the Bakunawa) and in the watch', () => {
+  const g = E.newGame([defaultLoadout('kidlat')], { mode: 'bossrush' }, 1);
+  const bosses = g.route.map((s) => s.boss);
+  assert.deepEqual(bosses, ['aswang', 'mambabarang', 'bungisngis', 'oryol', 'berberoka', 'bakunawa']);
+  assert.equal(g.route[4].room, 'ifugao_a');
+  assert.equal(g.route[5].room, 'shore', 'the Bakunawa lost its shore');
+  const w = E.newGame([defaultLoadout('kidlat')], { mode: 'endless' }, 1);
+  w.dialog = null;
+  w.wave = 24;
+  w.enemies = [];
+  for (let t = 0; t < 3 && !w.enemies.length; t += 1 / 60) E.update(w, [idle()], 1 / 60);
+  assert.ok(w.enemies.some((x) => x.type === 'berberoka'), 'wave 25 of the watch did not bring the Berberoka');
+});
+
 console.log(`${passed} passed`);

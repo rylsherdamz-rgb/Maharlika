@@ -220,5 +220,5 @@ export const MODES: ModeDef[] = [
   { id: 'campaign', name: 'KAMPANYA', english: 'Campaign', desc: 'Five chapters, five islands each. A great spirit waits at every fifth.' },
   { id: 'voyage', name: 'PAGLALAKBAY', english: 'The voyage', desc: 'The roguelike run: sail from Tondo to Albay, a blessing at every island.' },
   { id: 'endless', name: 'BANTAY', english: 'Endless', desc: 'Hold one island against endless waves. A great spirit every fifth wave.' },
-  { id: 'bossrush', name: 'HALIMAW', english: 'Boss rush', desc: 'All five great spirits, one after another, a blessing between each.', after: '5-5' },
+  { id: 'bossrush', name: 'HALIMAW', english: 'Boss rush', desc: 'All six great spirits, one after another, a blessing between each.', after: '5-5' },
 ];

@@ -9,6 +9,7 @@ import {
   dist,
   Enemy,
   Game,
+  Hero,
   hurtHero,
   moveBody,
   nearestHero,
@@ -24,7 +25,8 @@ import {
 } from './engine';
 
 /**
- * The great spirits who fight on land: the Aswang, the Mambabarang, the Bungisngis and Oryol.
+ * The great spirits who fight on land: the Aswang, the Mambabarang, the Bungisngis, Oryol and the
+ * Berberoka.
  * Each has two phases (the second at half health) and a handful of moves, every one shown on
  * the ground before it lands.
  */
@@ -48,6 +50,8 @@ export interface LandBoss {
   sung: number; // blows Oryol has taken while drawing breath for her song
   armed: boolean; // the props are out (once the fight's opening words are done)
   why: string; // what set it reeling, for the boss bar: NATISOD, NAPASO, WALANG BANTAY, NAPUTOL
+  held: number; // the Berberoka: the slot of the hero it has swallowed, or -1
+  cuts: number; // blows that hero has struck from inside
 }
 
 /** A thing in a great spirit's arena the crew can strike. `hp` counts blows, not damage. */
@@ -67,6 +71,10 @@ const GUARD = 0.35; // what a blow does to the Mambabarang while any of his tube
 const REGROW = [9, 6]; // seconds before spent sacks and tubes come back, by phase
 const SONG_BREAK = 2; // blows that break Oryol's song while she draws breath
 const REEL = 2.5; // seconds a great spirit reels (and takes double from every blow)
+const SWALLOW_TIME = 3.2; // seconds the Berberoka holds a swallowed hero before spitting them out
+const CUTS_TO_BURST = 4; // blows from inside that cut the hero free
+const INSIDE = 2; // a blow struck from inside the Berberoka counts double
+const PULL = 110; // how far its drinking breath reaches
 
 /** What the crew is told when each spirit's counter appears. */
 const COUNTER: Record<LandBoss['type'], [string, string]> = {
@@ -74,6 +82,7 @@ const COUNTER: Record<LandBoss['type'], [string, string]> = {
   mambabarang: ['ANG MGA BUMBONG', 'His beetles guard him while the bamboo tubes stand. Break them.'],
   oryol: ['PUTULIN ANG AWIT', 'Strike her as she draws breath, and the song breaks.'],
   bungisngis: ['ANG HIGANTE', 'He charges blind. Stand before a rock and step aside.'],
+  berberoka: ['ANG PALAKOL', 'If it swallows you, strike from inside and cut your way out.'],
 };
 
 type Move = { tele: number; act: number };
@@ -82,17 +91,21 @@ const MOVES: Record<LandBoss['type'], Record<string, Move>> = {
   mambabarang: { swarm: { tele: 0.6, act: 0.1 }, jars: { tele: 0.4, act: 0.1 }, spiral: { tele: 0.4, act: 1.6 }, blink: { tele: 0.5, act: 0.1 }, summon: { tele: 0.5, act: 0.1 } },
   bungisngis: { stomp: { tele: 0.7, act: 0.1 }, boulder: { tele: 0.35, act: 0.1 }, charge: { tele: 0.8, act: 1.4 }, laugh: { tele: 0.5, act: 0.75 } },
   oryol: { song: { tele: 1.0, act: 0.1 }, tail: { tele: 0.4, act: 0.8 }, pools: { tele: 0.7, act: 0.1 }, dash: { tele: 0.4, act: 0.5 }, summon: { tele: 0.5, act: 0.1 } },
+  // higop: it drinks, drawing the crew in; baha: the flood let go; lunok: a lunge that swallows;
+  // busog: full, a hero inside (never chosen, it follows a swallow)
+  berberoka: { higop: { tele: 0.7, act: 1.4 }, baha: { tele: 0.6, act: 0.45 }, lunok: { tele: 0.55, act: 0.35 }, busog: { tele: 0, act: SWALLOW_TIME } },
 };
 const PLAN: Record<LandBoss['type'], [string[], string[]]> = {
   aswang: [['curse', 'shift', 'lunge'], ['lunge', 'howl', 'pounce', 'lunge']],
   mambabarang: [['swarm', 'jars', 'spiral'], ['swarm', 'jars', 'spiral', 'summon']],
   bungisngis: [['stomp', 'boulder', 'charge'], ['stomp', 'boulder', 'charge', 'laugh']],
   oryol: [['song', 'tail', 'pools'], ['song', 'tail', 'pools', 'dash', 'summon']],
+  berberoka: [['higop', 'baha', 'lunok'], ['higop', 'baha', 'lunok', 'baha']],
 };
 const PAUSE = [0.8, 0.5]; // breath between moves, by phase
 
 export function newLandBoss(type: BossType): LandBoss {
-  return { type: type as LandBoss['type'], phase: 1, mode: 'idle', t: -0.6, move: '', count: 0, tx: 0, ty: 0, dx: 0, dy: 0, form: 0, spots: [], props: [], salt: [], regrow: 0, sung: 0, armed: false, why: '' };
+  return { type: type as LandBoss['type'], phase: 1, mode: 'idle', t: -0.6, move: '', count: 0, tx: 0, ty: 0, dx: 0, dy: 0, form: 0, spots: [], props: [], salt: [], regrow: 0, sung: 0, armed: false, why: '', held: -1, cuts: 0 };
 }
 
 /** Everything in great spirits' arenas that can still be struck. */
@@ -159,20 +172,61 @@ export function strikeProp(g: Game, p: BossProp) {
 }
 
 /** How much of a blow lands on a great spirit: the Mambabarang's beetles take most of it while a tube stands. */
-export function landBossGuard(e: Enemy) {
+export function landBossGuard(e: Enemy, by?: Hero) {
   const b = e.lb;
-  if (!b || b.type !== 'mambabarang' || b.mode === 'stun') return 1;
+  if (!b) return 1;
+  // the Berberoka: a blow struck from inside it, by the one it swallowed, counts double
+  if (b.type === 'berberoka') return by && b.held === by.slot ? INSIDE : 1;
+  if (b.type !== 'mambabarang' || b.mode === 'stun') return 1;
   return b.props.some((p) => p.hp > 0) ? GUARD : 1;
 }
 
 /** A hero's blow has landed on a great spirit. */
-export function landBossHurt(g: Game, e: Enemy) {
+export function landBossHurt(g: Game, e: Enemy, by?: Hero) {
   const b = e.lb;
   if (!b || e.hp <= 0) return;
+  // the swallowed hero cuts their way out, as the woman with the hatchet in her hair did
+  if (b.type === 'berberoka' && by && b.held === by.slot && ++b.cuts >= CUTS_TO_BURST) {
+    release(g, e, b, true);
+    return;
+  }
   // Oryol draws breath for her song: two blows then, and it breaks
   if (b.type === 'oryol' && b.move === 'song' && b.mode === 'tele' && ++b.sung >= SONG_BREAK) {
     g.banner = { text: 'NAPUTOL ANG AWIT', sub: 'The song is broken. She reels!', t: 1.8 };
     reel(g, e, b, 'NAPUTOL!', 'NAPUTOL ANG AWIT');
+  }
+}
+
+/** The Berberoka swallows a hero whole. Inside, every blow they strike counts double. */
+function swallow(g: Game, e: Enemy, b: LandBoss, h: Hero) {
+  b.held = h.slot;
+  b.cuts = 0;
+  b.move = 'busog';
+  setMode(b, 'act');
+  g.marks = g.marks.filter((m) => dist(m.x, m.y, e.x, e.y) > 4);
+  addText(g, e.x, e.y - 24, 'NILAMON!', '#ff8a7a');
+  g.banner = { text: 'NILAMON', sub: 'Strike from inside! Cut your way out.', t: 2.2 };
+  g.shake = Math.max(g.shake, 0.3);
+  sfx(g, 'bite');
+}
+
+/** The swallowed hero comes out: cut free (the Berberoka reels) or spat onto the bank. */
+function release(g: Game, e: Enemy, b: LandBoss, cut: boolean) {
+  const h = g.heroes.find((o) => o.slot === b.held);
+  b.held = -1;
+  if (h) {
+    const p = spotNear(g, e.x, e.y, 26);
+    h.x = p.x;
+    h.y = p.y;
+    h.invuln = Math.max(h.invuln, 1);
+  }
+  if (cut) {
+    b.why = 'PINUTOL';
+    g.banner = { text: 'ANG PALAKOL SA BUHOK', sub: 'Like the woman with the hatchet in her hair, you cut your way out.', t: 2.4 };
+    reel(g, e, b, 'PUTOK!', 'PINUTOL');
+  } else {
+    addText(g, e.x, e.y - 24, 'IDINURA', '#82eed6');
+    if (b.mode !== 'gone') setMode(b, 'idle');
   }
 }
 
@@ -213,6 +267,8 @@ export function landBossFrame(b: LandBoss, anim: number) {
       return casting && b.move !== 'laugh' ? 2 : anim;
     case 'oryol':
       return casting && b.move === 'song' ? 2 : anim;
+    case 'berberoka':
+      return b.held >= 0 ? 3 : casting && b.move === 'higop' ? 2 : anim;
   }
 }
 
@@ -281,6 +337,16 @@ function startMove(g: Game, e: Enemy, b: LandBoss) {
       break;
     case 'song':
       addMark(g, 'ring', e.x, e.y, 0, 0, 72, tele);
+      break;
+    case 'higop':
+      addMark(g, 'ring', e.x, e.y, 0, 0, PULL, tele);
+      break;
+    case 'baha':
+      b.tx = Math.random() * Math.PI * 2; // where the flood's ring leaves a way through
+      addMark(g, 'ring', e.x, e.y, 0, 0, 40, tele);
+      break;
+    case 'lunok':
+      addMark(g, 'line', e.x, e.y, e.x + b.dx * 110, e.y + b.dy * 110, 20, tele);
       break;
     case 'jars':
     case 'pools': {
@@ -444,6 +510,66 @@ function act(g: Game, e: Enemy, b: LandBoss, dt: number, first: boolean) {
     case 'pools':
       if (first) for (const p of b.spots) addHazard(g, 'pool', p.x, p.y, 16, 5, 1);
       break;
+    case 'higop': {
+      // it drinks the stream: everyone near is drawn in, and at the end whoever is closest is swallowed
+      for (const o of g.heroes) {
+        if (o.down) continue;
+        const d = dist(o.x, o.y, e.x, e.y) || 1;
+        if (d < PULL) moveBody(g, o, ((e.x - o.x) / d) * 46 * dt, ((e.y - o.y) / d) * 46 * dt, 5);
+        if (d < PULL && Math.random() < dt * 8) addFx(g, 'sparkle', o.x + (e.x - o.x) * 0.5, o.y + (e.y - o.y) * 0.5, 0.3, '#82eed6');
+      }
+      if (b.t + dt >= MOVES.berberoka.higop.act) {
+        const prey = g.heroes.filter((o) => !o.down && dist(o.x, o.y, e.x, e.y) < ENEMIES.berberoka.radius + 14);
+        if (prey.length) {
+          swallow(g, e, b, prey[0]);
+          return true;
+        }
+      }
+      break;
+    }
+    case 'baha': {
+      // the flood let go: a ring of water with a way through, and in the second phase another behind it
+      const wave = (off: number) => {
+        const n = 20;
+        for (let i = 0; i < n; i++) {
+          const a = b.tx + off + (i / n) * Math.PI * 2;
+          if (i < 3) continue; // the gap
+          shoot(g, e.x, e.y, a, 72, 1, false, 'shot_enemy', 3);
+        }
+      };
+      if (first) {
+        wave(0);
+        g.shake = Math.max(g.shake, 0.25);
+        sfx(g, 'splash');
+      }
+      if (b.phase === 2 && b.t >= 0.3 && b.t - dt < 0.3) wave(Math.PI);
+      break;
+    }
+    case 'lunok': {
+      moveBody(g, e, b.dx * 250 * dt, b.dy * 250 * dt, 9);
+      const prey = g.heroes.find((o) => !o.down && o.dash <= 0 && dist(o.x, o.y, e.x, e.y) < ENEMIES.berberoka.radius + 6);
+      if (prey) {
+        swallow(g, e, b, prey);
+        return true;
+      }
+      break;
+    }
+    case 'busog': {
+      // full: the hero inside is held, and the stomach stings once a second
+      const h = g.heroes.find((o) => o.slot === b.held);
+      if (!h || h.down) {
+        release(g, e, b, false);
+        return true;
+      }
+      h.x = e.x;
+      h.y = e.y + 1;
+      if (Math.floor(b.t) !== Math.floor(b.t - dt)) hurtHero(g, h, 1);
+      if (b.t + dt >= SWALLOW_TIME) {
+        release(g, e, b, false);
+        return true;
+      }
+      break;
+    }
   }
   return false;
 }
@@ -471,6 +597,7 @@ export function updateLandBoss(g: Game, e: Enemy, b: LandBoss, dt: number) {
     g.shake = 0.5;
     sfx(g, 'roar');
     g.banner = { text: def.boss!.phases[1], sub: PHASE_TWO[b.type], t: 2.4 };
+    if (b.held >= 0) release(g, e, b, false);
     setMode(b, 'idle');
     // fresh sacks and whole tubes for the second half
     b.salt = [];
@@ -514,7 +641,7 @@ export function updateLandBoss(g: Game, e: Enemy, b: LandBoss, dt: number) {
   }
 
   // touching a great spirit hurts, except while it reels
-  for (const o of g.heroes) if (dist(o.x, o.y, e.x, e.y) < def.radius + 5) hurtHero(g, o, def.contact);
+  for (const o of g.heroes) if (o.slot !== b.held && dist(o.x, o.y, e.x, e.y) < def.radius + 5) hurtHero(g, o, def.contact);
 }
 
 const PHASE_TWO: Record<LandBoss['type'], string> = {
@@ -522,6 +649,7 @@ const PHASE_TWO: Record<LandBoss['type'], string> = {
   mambabarang: 'Every tube is open. The hills crawl.',
   bungisngis: 'The laughing stops being funny.',
   oryol: 'She stops singing for you, and starts singing at you.',
+  berberoka: 'It drinks the whole terrace. Now the flood comes twice.',
 };
 
 const DEFEATED: Record<LandBoss['type'], [string, string]> = {
@@ -529,11 +657,13 @@ const DEFEATED: Record<LandBoss['type'], [string, string]> = {
   mambabarang: ['BASAG ANG MGA BUMBONG', 'The bamboo tubes crack; the beetles scatter into the grass.'],
   bungisngis: ['NALINLANG ANG HIGANTE', 'Tricked, as in every story. The giant stumbles off, still giggling.'],
   oryol: ['TUMAHIMIK ANG AWIT', 'The song stops. Oryol remembers whose side she chose in the epic.'],
+  berberoka: ['DUMALOY MULI ANG SAPA', 'The stream runs again, and the stranded fish slip home.'],
 };
 
 /** A great spirit falls: its creatures scatter, its curses lift. */
 export function landBossDefeated(g: Game, e: Enemy) {
   const b = e.lb!;
+  if (b.held >= 0) release(g, e, b, false);
   b.mode = 'gone';
   b.props = [];
   b.salt = [];

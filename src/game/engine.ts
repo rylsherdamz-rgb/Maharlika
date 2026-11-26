@@ -576,12 +576,20 @@ export function buildRoute(run: Run): Stop[] {
     case 'endless':
       return [{ room: pick(ARENAS), kind: 'endless', label: 'BANTAY', title: 'ANG BANTAY', baybayin: 'ᜊᜈ᜔ᜆᜌ᜔', line: 'Hold the island. They will not stop coming.', pool: CREATURES, waves: 0, tier: 1 }];
     case 'bossrush':
+      // each great spirit fights where its chapter ends; the Berberoka, which has no chapter, on the
+      // terraces of the north
       return BOSSES.map((boss, i) => {
-        const ch = CHAPTERS[i];
-        return { room: ch.levels[4].room, kind: 'boss' as const, label: ENEMIES[boss].name.toUpperCase(), title: ENEMIES[boss].boss!.title, baybayin: ch.baybayin, line: ch.levels[4].line, pool: [], waves: 0, boss, tier: i + 1 };
+        const ch = CHAPTERS.find((c) => c.boss === boss);
+        const where = ch ? { room: ch.levels[4].room, baybayin: ch.baybayin, line: ch.levels[4].line } : RUSH_ARENA[boss]!;
+        return { ...where, kind: 'boss' as const, label: ENEMIES[boss].name.toUpperCase(), title: ENEMIES[boss].boss!.title, pool: [], waves: 0, boss, tier: Math.min(5, i + 1) };
       });
   }
 }
+
+/** Where a great spirit without a chapter of its own fights in the boss rush. */
+const RUSH_ARENA: Partial<Record<BossType, { room: RoomName; baybayin: string; line: string }>> = {
+  berberoka: { room: 'ifugao_a', baybayin: 'ᜊᜒᜇ᜔ᜊᜒᜇᜓᜃ', line: 'The stream has stopped. The fish lie gasping on the stones.' },
+};
 
 /** One loadout per player; slot 0 is the host (or the only player). */
 export function newGame(loadouts: Loadout[], run: Run = { mode: 'voyage' }, difficulty: 0 | 1 | 2 = 1, vows: VowId[] = [], tale: Tale = {}): Game {
@@ -1246,10 +1254,10 @@ export function damageEnemy(g: Game, e: Enemy, dmg: number, by?: Hero) {
   const edge = by ? (1 + by.weaponLv * WEAPON_LV_BONUS) * (by.rally > 0 ? 1.4 : 1) : 1;
   // a true blow: only heroes land them, and they ring
   const crit = !!by && Math.random() < CRIT_CHANCE;
-  const guard = e.lb ? landBossGuard(e) : 1;
+  const guard = e.lb ? landBossGuard(e, by) : 1;
   const d = Math.round(dmg * (by?.mods.dmg ?? 1) * edge * (stunned ? 2 : 1) * garlic * guard * (crit ? CRIT_MULT : 1) * 10) / 10;
   e.hp -= d;
-  if (by && e.lb) landBossHurt(g, e);
+  if (by && e.lb) landBossHurt(g, e, by);
   e.flash = 0.1;
   if (by && g.fx.length < 40) addFx(g, 'hit', e.x + rand(-3, 3), e.y + rand(-3, 3), 0.18);
   if (by) {

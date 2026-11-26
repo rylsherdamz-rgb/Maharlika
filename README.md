@@ -22,7 +22,7 @@ it is folklore, history or invented for the game.
 | **Kampanya** (campaign) | Five chapters of five levels: 1-1 to 1-5, 2-1 to 2-5 and so on. Levels 1-4 of each chapter are waves, waves, *survive until dawn* and a *champion*; every fifth holds a great spirit. Each level is a short sail: one or two islands on the way (a blessing at each dambana, sometimes a cave to explore), then the level's own island, then the balangay home. Earn up to three stars per level. |
 | **Paglalakbay** (the voyage) | The roguelike run: Tondo to Albay, a blessing of the gods at every island, the Bakunawa at the end. Each leg picks one of its islands: Punso Fields or the **Chocolate Hills of Bohol**, Siquijor or the Sulu Sea, Banahaw, the Ifugao Terraces or **Taal Volcano**, Ibalong or **Palawan**. |
 | **Bantay** (the watch) | Endless waves on one island, a great spirit every fifth wave. Opens after 1-5. |
-| **Halimaw** (boss rush) | All five great spirits in a row, a blessing between each. Opens after 5-5. |
+| **Halimaw** (boss rush) | All six great spirits in a row, a blessing between each: the five of the campaign and the **Berberoka**, the water ogre of Apayao, who swallows heroes whole (cut your way out from inside). Opens after 5-5. |
 
 Every mode can be played alone or in **co-op** (up to four players).
 
@@ -229,8 +229,8 @@ Everything is drawn in [`tools/generate_assets.py`](tools/generate_assets.py) as
 small procedural routines (Baybayin is rendered from Noto Sans Tagalog). Run
 `python3 tools/generate_assets.py` (needs Pillow and `npm install`) to regenerate:
 
-- six heroes, seven creatures, five great spirits (Aswang, Mambabarang, Bungisngis, Oryol and the
-  Bakunawa with its coils), Haliya, nine weapons, shots, slash, lightning and explosion effects
+- six heroes, seven creatures, six great spirits (Aswang, Mambabarang, Bungisngis, Oryol, Berberoka
+  and the Bakunawa with its coils), Haliya, nine weapons, shots, slash, lightning and explosion effects
 - island maps for the voyage and all 25 campaign islands (sea, surf, sand, themed ground and props
   such as punso, banana, balete, rocks, bronze lamp posts) with collision grids in `src/game/rooms.json`
 - balangay, dambana, agung; HUD medallion, bead pips, eight deity emblems, touch controls

@@ -451,6 +451,8 @@ export default function GameScreen({
   const trK = tr ? Math.min(1, tr.t / TRAVEL_TIME[tr.kind]) : 0;
   for (const p of g.heroes) {
     if (p.gone) continue;
+    // swallowed by the Berberoka: the hero is inside it (its swollen frame shows them), not drawn
+    if (g.enemies.some((e) => e.lb?.held === p.slot)) continue;
     // aboard the balangay, or through the portal
     if (tr && !p.down && trK > (tr.kind === 'sail' ? 0.2 : 0.45)) continue;
     const k = `h${p.slot}`;
