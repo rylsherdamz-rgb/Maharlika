@@ -2692,7 +2692,48 @@ def boss_oryol(f):
     return img
 
 
-BOSS_ART = {"aswang": (boss_aswang, 4), "mambabarang": (boss_mambabarang, 3), "bungisngis": (boss_bungisngis, 3), "oryol": (boss_oryol, 3)}
+def boss_berberoka(f):
+    """Berberoka, the water ogre of Apayao: a squat mossy hulk with a mouth that drinks whole streams.
+    0, 1: crouched, dripping; 2: drinking, the mouth wide and the water pouring in; 3: swollen with water
+    (or with whoever it has swallowed)."""
+    img = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    hide, dark, belly, moss = (70, 104, 82), (36, 60, 50), (126, 146, 100), (98, 140, 70)
+    bob = (0, 1, 0, 0)[f]
+    swell = 3 if f == 3 else 0
+    # a heavy body on short legs, a paler belly, moss down the back
+    d.rectangle([8, 27, 12, 31], fill=dark)
+    d.rectangle([20, 27, 24, 31], fill=dark)
+    d.ellipse([4 - swell, 11 + bob - swell, 28 + swell, 30 + bob], fill=hide)
+    d.ellipse([9 - swell, 17 + bob - swell // 2, 23 + swell, 29 + bob], fill=belly)
+    for x in range(6, 27, 4):
+        d.point([(x, 12 + bob + (x % 3)), (x + 1, 13 + bob + (x % 3))], fill=moss)
+    # long arms hanging to the ground, webbed hands
+    d.line([(6, 18 + bob), (2, 27)], fill=hide, width=2)
+    d.line([(26, 18 + bob), (30, 27)], fill=hide, width=2)
+    d.point([(1, 28), (3, 28), (29, 28), (31, 28)], fill=dark)
+    # the head: low, wide, small eyes above a mouth that is most of the face
+    d.ellipse([8, 4 + bob, 24, 17 + bob], fill=hide)
+    d.point([(12, 8 + bob), (20, 8 + bob)], fill=PAL["Y"])
+    if f == 2:  # drinking: the jaw drops and the stream pours in
+        d.ellipse([10, 10 + bob, 22, 20 + bob], fill=PAL["r"])
+        for x in (13, 16, 19):
+            d.point((x, 11 + bob), fill=PAL["W"])
+        for i, (x, y) in enumerate(((3, 6), (6, 3), (28, 5), (25, 2), (16, 1))):
+            d.line([(x, y), (16 + (x - 16) // 3, 12 + bob)], fill=PAL["C"] if i % 2 else PAL["T"])
+    else:
+        d.line([(11, 13 + bob), (21, 13 + bob)], fill=PAL["r"])                       # a wide, shut mouth
+        d.point([(12, 12 + bob), (16, 12 + bob), (20, 12 + bob)], fill=PAL["W"])     # tusks over the lip
+        drip = 20 + bob + (f * 3) % 5
+        d.point([(7, drip), (25, drip + 2), (15, 30)], fill=PAL["C"])                 # water running off it
+    if f == 3:  # swollen: the belly stretched tight, a shape moving inside
+        d.arc([10, 18, 22, 28], 200, 340, fill=PAL["V"])
+        d.point([(15, 22), (16, 23), (17, 22)], fill=dark)
+    add_outline(img)
+    return img
+
+
+BOSS_ART = {"aswang": (boss_aswang, 4), "mambabarang": (boss_mambabarang, 3), "bungisngis": (boss_bungisngis, 3), "oryol": (boss_oryol, 3), "berberoka": (boss_berberoka, 4)}
 
 
 def fx_bolt():
