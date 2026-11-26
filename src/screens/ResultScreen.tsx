@@ -60,7 +60,8 @@ export default function ResultScreen({
     ['ui_gem', 'TIME', fmtTime(stats.time)],
     ['ui_star', 'ANTAS', `${stats.level}${stats.caves ? `  ·  ${stats.caves} YUNGIB` : ''}`],
   ];
-  if (stats.relics) rows.push(['relics_kaliskis_bakunawa', 'MUTYA', `${stats.relics} found`]);
+  // the row shows the mutya this run found (the Bakunawa's scale only when that is what it was)
+  if (stats.relics) rows.push([`relics_${stats.mutya?.[0] ?? 'kaliskis_bakunawa'}`, 'MUTYA', `${stats.relics} found`]);
   if (rewards.ginto > 0) rows.push(['ui_ginto', 'GINTO', `+${rewards.ginto}`]);
   return (
     <View style={styles.root}>
