@@ -4,7 +4,7 @@ import { IMG, ImgKey } from '../assets';
 import { CHAPTERS, LevelDef, Reward } from '../game/campaign';
 import { ENEMIES, HEROES, WEAPONS } from '../game/data';
 import { levelOpen, useSave } from '../save';
-import { C, PrimaryButton, Screen, Scroll } from '../kit';
+import { C, PrimaryButton, Screen } from '../kit';
 import { BaybayinText, PixelText, Sprite, useTicker } from '../ui';
 
 const KIND: Record<LevelDef['kind'], string> = {
@@ -24,6 +24,11 @@ export function rewardSprite(r: Reward): ImgKey {
   if (r.kind === 'hero') return `heroes_${r.id}_0` as ImgKey;
   if (r.kind === 'weapon') return `weapons_${r.id}` as ImgKey;
   return 'ui_star';
+}
+
+/** The first sentence of a passage (all of it when there is only one). */
+function firstSentence(text: string) {
+  return text.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? text;
 }
 
 function Stars({ n, size = 9 }: { n: number; size?: number }) {
@@ -86,11 +91,11 @@ export default function CampaignScreen({ onPlay, onBack }: { onPlay: (level: str
             <PixelText size={7} color={C.dim} shadow={false}>
               {ch.place}
             </PixelText>
-            <Scroll style={{ maxHeight: 64, marginTop: 4 }}>
-              <PixelText size={7} shadow={false}>
-                {ch.intro}
-              </PixelText>
-            </Scroll>
+            {/* one line of the chapter's story; the whole of it plays as the chapter opens, and lives in the
+                Alamat (a paragraph here was cut off mid-sentence on a phone) */}
+            <PixelText size={7} shadow={false} style={{ marginTop: 4, flex: 1 }}>
+              {firstSentence(ch.intro)}
+            </PixelText>
             <View style={styles.reward}>
               <Sprite name={rewardSprite(ch.reward)} size={22} />
               <PixelText size={7} color={claimed ? C.teal : C.text} shadow={false} style={{ flex: 1 }}>
