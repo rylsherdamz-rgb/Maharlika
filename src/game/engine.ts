@@ -956,13 +956,18 @@ function shotBlocked(g: Game, x: number, y: number) {
   return t !== FLOOR && t !== WATER;
 }
 
+/**
+ * True when a body of half-width `hw` fits at (x, y). The box's edges are sampled no more than a
+ * tile apart, so a body wider than a tile (a great spirit, a champion) cannot straddle a single rock
+ * with its corners on open ground either side. A hero-sized box is checked at its corners alone.
+ */
 export function boxFree(g: Game, x: number, y: number, hw: number) {
-  return (
-    !solidAt(g, x - hw, y - 1) &&
-    !solidAt(g, x + hw, y - 1) &&
-    !solidAt(g, x - hw, y + 7) &&
-    !solidAt(g, x + hw, y + 7)
-  );
+  const n = Math.max(1, Math.ceil((2 * hw) / (TILE - 1)));
+  for (let i = 0; i <= n; i++) {
+    const px = x - hw + (2 * hw * i) / n;
+    if (solidAt(g, px, y - 1) || solidAt(g, px, y + 7)) return false;
+  }
+  return true;
 }
 
 export function moveBody(g: Game, o: { x: number; y: number }, dx: number, dy: number, hw: number) {

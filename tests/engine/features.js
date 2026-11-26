@@ -566,6 +566,28 @@ test('the objective line says what to do next', () => {
   assert.equal(g.dialog, null);
 });
 
+test('a body wider than a tile cannot straddle a single rock (the giant crashes into a boulder)', () => {
+  const g = island();
+  g.grid = g.grid.map((row) => row.map(() => 0));
+  g.grid[7][11] = 2; // one boulder in open ground
+  const [x, y] = [11.5 * E.TILE, 7.5 * E.TILE - 3];
+  for (const hw of [5, 9, 11, 20]) assert.equal(E.boxFree(g, x, y, hw), false, `half-width ${hw} fits over the boulder`);
+  assert.equal(E.boxFree(g, x - 2 * E.TILE, y, 11), true, 'open ground reads as blocked');
+  // the Bungisngis charges straight at the boulder and stops against it, reeling
+  const e = E.spawnEnemy(g, 'bungisngis', x - 4 * E.TILE, y);
+  e.spawn = 0;
+  e.lb.armed = true;
+  e.lb.mode = 'act';
+  e.lb.move = 'charge';
+  e.lb.t = 0.05;
+  e.lb.dx = 1;
+  e.lb.dy = 0;
+  g.heroes[0].x = x + 6 * E.TILE;
+  for (let t = 0; t < 1.4 && e.lb.mode === 'act'; t += 1 / 60) E.update(g, [idle()], 1 / 60);
+  assert.ok(e.x < x - E.TILE * 0.5, `he passed through the boulder to x=${e.x.toFixed(0)}`);
+  assert.equal(e.lb.mode, 'stun', 'he did not crash into the boulder');
+});
+
 test('loot dropped by a creature felled against the rock rolls out to where a hero can reach it', () => {
   for (let trial = 0; trial < 10; trial++) {
     const g = island();
