@@ -1945,6 +1945,68 @@ def boss_props():
     save(rows_to_img(NOTA, 8, 8), "sprites/fx/nota.png")
 
 
+# ---------------------------------------------------------------- forged weapons
+# Every weapon also comes forged in five metals, found as loot: 21 weapons x 5 forges = 105 more.
+# Metal parts are recast in the forge's colour; wood, bamboo and cord take a little of it too, so even
+# a bow or a blowgun reads as gold or star-iron. The three rarest glow.
+FORGES = {
+    #            ramp (dark, mid, light)                          blend  glint            halo
+    "tanso":     ([(110, 62, 30), (176, 104, 52), (226, 150, 86)], 0.30, None,            None),
+    "pilak":     ([(112, 124, 146), (188, 202, 222), (246, 250, 255)], 0.35, None,        None),
+    "ginto":     ([(150, 96, 18), (232, 170, 40), (255, 228, 120)], 0.45, PAL["W"],      (255, 210, 90)),
+    "bulalakaw": ([(48, 36, 88), (96, 76, 162), (172, 152, 238)], 0.50, PAL["Y"],         (150, 120, 255)),
+    "diwata":    ([(36, 132, 132), (130, 238, 214), (220, 255, 242)], 0.45, PAL["V"],     (130, 238, 214)),
+}
+
+
+def forge_weapon(base, forge):
+    """Recast a 16x16 weapon in a forge's metal."""
+    ramp, blend, glint, halo = FORGES[forge]
+    img = base.copy()
+    px = img.load()
+    w, h = img.size
+    lit = []
+    for y in range(h):
+        for x in range(w):
+            r, g, b, a = px[x, y]
+            if a == 0 or (r, g, b) == PAL["K"]:
+                continue
+            mx, mn = max(r, g, b), min(r, g, b)
+            sat = (mx - mn) / mx if mx else 0
+            lum = (0.3 * r + 0.59 * g + 0.11 * b) / 255
+            if sat < 0.22 and lum > 0.3:  # metal: recast along the forge's ramp
+                c = ramp[0] if lum < 0.5 else ramp[1] if lum < 0.8 else ramp[2]
+                if lum >= 0.8:
+                    lit.append((x, y))
+            else:  # wood, bamboo, cord: tinged with the forge's colour
+                m = ramp[1]
+                c = tuple(int(v + (t - v) * blend) for v, t in zip((r, g, b), m))
+            px[x, y] = c + (a,)
+    if glint:
+        for x, y in (lit or [])[:2]:
+            px[x, y] = glint + (255,)
+    if halo:
+        glow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        gp = glow.load()
+        src = img.load()
+        for y in range(h):
+            for x in range(w):
+                if src[x, y][3]:
+                    continue
+                if any(0 <= x + dx < w and 0 <= y + dy < h and src[x + dx, y + dy][3] for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                    gp[x, y] = halo + (110,)
+        glow.alpha_composite(img)
+        img = glow
+    return img
+
+
+def forged_weapons():
+    for name, rows in WEAPONS.items():
+        base = rows_to_img(rows)
+        for forge in FORGES:
+            save(forge_weapon(base, forge), f"sprites/weapons/{name}_{forge}.png")
+
+
 def portrait(skin, shade, hair, outfit, style, extras=()):
     """32x32 dialogue bust built from a few shared parts so the cast stays consistent."""
     img = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
@@ -3954,6 +4016,7 @@ def main():
         save(bakunawa_tail(f), f"sprites/enemies/bakunawa_tail_{f}.png")
     for name, rows in WEAPONS.items():
         save(rows_to_img(rows), f"sprites/weapons/{name}.png")
+    forged_weapons()
     for name, rows in PROJECTILES.items():
         save(rows_to_img(rows, 8, 8, outline=False), f"sprites/projectiles/{name}.png")
     for f in range(2):
