@@ -1,4 +1,5 @@
-import { bossProps, LandBoss, landBossDefeated, landBossGuard, landBossHurt, newLandBoss, strikeProp, updateLandBoss } from './bosses';
+import { bindWorld, bossProps, LandBoss, landBossDefeated, landBossGuard, landBossHurt, newLandBoss, strikeProp, updateLandBoss } from './bosses';
+import { CENTER, dist, pick, rand, ROOM_H, ROOM_W, TILE } from './geometry';
 import { approachRooms, CHAPTERS, levelById, Run } from './campaign';
 import {
   BoonId,
@@ -29,15 +30,12 @@ import roomData from './rooms.json';
 import { bossDialogue, CAVE, DialogueLine, HALIYA_LINES, PORT, SHORE, STAGE_ALTS, STAGES } from './story';
 import { arrivalScene, BOSS_CARDS, LOCALS, shopScene, TINDERA } from './tales';
 
-export const TILE = roomData.tile;
-export const ROOM_W = roomData.width * TILE;
-export const ROOM_H = roomData.height * TILE;
+export { CENTER, dist, pick, rand, ROOM_H, ROOM_W, TILE };
 export type RoomName = keyof typeof roomData.rooms;
 
 const FLOOR = 0;
 const WATER = 4;
 const ENTRY = { x: 2.5 * TILE, y: 7.5 * TILE };
-export const CENTER = { x: 11.5 * TILE, y: 7.5 * TILE };
 const DOCK = { x: 20.5 * TILE, y: 7.5 * TILE };
 /** Chambers in a yungib; the last holds the cave's guardian and the great kaban. */
 export const CAVE_DEPTH = 3;
@@ -401,9 +399,6 @@ export interface Game {
   nextId: number;
 }
 
-export const rand = (a: number, b: number) => a + Math.random() * (b - a);
-export const dist = (ax: number, ay: number, bx: number, by: number) => Math.hypot(ax - bx, ay - by);
-export const pick = <T>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 
 export function stageLabel(g: Game) {
   if (g.cave) return `${CAVE.title} ${g.cave.depth}/${CAVE_DEPTH}`;
@@ -2981,3 +2976,7 @@ function updatePickups(g: Game, dt: number) {
   }
   g.pickups = keep;
 }
+
+// the great spirits act through these; handed over here rather than imported by bosses.ts, so the two
+// modules do not require each other in a cycle
+bindWorld({ addFx, addHazard, addMark, addText, boxFree, hurtHero, moveBody, nearestHero, randomFloor, sfx, shoot, spawnEnemy });

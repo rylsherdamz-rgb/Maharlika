@@ -1,28 +1,20 @@
 import { BossType, ENEMIES } from './data';
-import {
-  addFx,
-  addHazard,
-  addMark,
-  addText,
-  boxFree,
-  CENTER,
-  dist,
-  Enemy,
-  Game,
-  Hero,
-  hurtHero,
-  moveBody,
-  nearestHero,
-  pick,
-  rand,
-  randomFloor,
-  ROOM_H,
-  ROOM_W,
-  sfx,
-  shoot,
-  spawnEnemy,
-  TILE,
-} from './engine';
+import type * as Engine from './engine';
+import { CENTER, dist, pick, rand, ROOM_H, ROOM_W, TILE } from './geometry';
+
+type Enemy = Engine.Enemy;
+type Game = Engine.Game;
+type Hero = Engine.Hero;
+
+/**
+ * What the great spirits do to the world, lent by the engine when it loads (bindWorld). Importing
+ * these from engine.ts directly would make the two modules require each other in a cycle.
+ */
+type World = Pick<typeof Engine, 'addFx' | 'addHazard' | 'addMark' | 'addText' | 'boxFree' | 'hurtHero' | 'moveBody' | 'nearestHero' | 'randomFloor' | 'sfx' | 'shoot' | 'spawnEnemy'>;
+let W: World;
+export function bindWorld(world: World) {
+  W = world;
+}
 
 /**
  * The great spirits who fight on land: the Aswang, the Mambabarang, the Bungisngis, Oryol and the
@@ -125,9 +117,9 @@ function placeProps(g: Game, b: LandBoss) {
   for (let i = 0; i < n; i++) {
     const a = base + (i / n) * Math.PI * 2;
     let p = { x: CENTER.x + Math.cos(a) * 80, y: CENTER.y + Math.sin(a) * 48 };
-    for (let k = 0; k < 12 && !boxFree(g, p.x, p.y, 7); k++) p = spotNear(g, p.x, p.y, 14 + k * 4);
+    for (let k = 0; k < 12 && !W.boxFree(g, p.x, p.y, 7); k++) p = spotNear(g, p.x, p.y, 14 + k * 4);
     b.props.push({ id: g.nextId++, kind, x: p.x, y: p.y, hp: PROP_HP[kind], cd: 0 });
-    addFx(g, 'ring', p.x, p.y, 0.5);
+    W.addFx(g, 'ring', p.x, p.y, 0.5);
   }
 }
 
@@ -137,10 +129,10 @@ function reel(g: Game, e: Enemy, b: LandBoss, text: string, why: string) {
   b.why = why;
   b.t = 2.5 - REEL;
   g.marks = g.marks.filter((m) => dist(m.x, m.y, e.x, e.y) > 4); // its own telegraph is gone
-  addText(g, e.x, e.y - 24, text, '#ffe882');
-  addFx(g, 'boom', e.x, e.y, 0.4);
+  W.addText(g, e.x, e.y - 24, text, '#ffe882');
+  W.addFx(g, 'boom', e.x, e.y, 0.4);
   g.shake = Math.max(g.shake, 0.45);
-  sfx(g, 'stun');
+  W.sfx(g, 'stun');
 }
 
 /** A hero strikes a sack or a tube. */
@@ -148,23 +140,23 @@ export function strikeProp(g: Game, p: BossProp) {
   if (p.hp <= 0 || p.cd > 0) return;
   p.cd = 0.12;
   p.hp--;
-  addFx(g, 'hit', p.x, p.y - 6, 0.18);
+  W.addFx(g, 'hit', p.x, p.y - 6, 0.18);
   const owner = g.enemies.find((e) => e.lb?.props.includes(p));
   const b = owner?.lb;
   if (!owner || !b) return;
   if (p.kind === 'sack') {
     // the sack bursts, and its salt lies in a circle on the ground
     b.salt.push({ id: g.nextId++, x: p.x, y: p.y, t: SALT_TIME });
-    addFx(g, 'sparkle', p.x, p.y - 4, 0.5);
-    addText(g, p.x, p.y - 14, 'ASIN!', '#ffffff');
-    sfx(g, 'splash');
+    W.addFx(g, 'sparkle', p.x, p.y - 4, 0.5);
+    W.addText(g, p.x, p.y - 14, 'ASIN!', '#ffffff');
+    W.sfx(g, 'splash');
     return;
   }
-  sfx(g, p.hp > 0 ? 'hit' : 'slam');
+  W.sfx(g, p.hp > 0 ? 'hit' : 'slam');
   if (p.hp > 0) return;
-  addText(g, p.x, p.y - 16, 'BASAG!', '#9be36d');
+  W.addText(g, p.x, p.y - 16, 'BASAG!', '#9be36d');
   // the beetles kept in it scatter, harmless now
-  addFx(g, 'boom', p.x, p.y - 6, 0.35);
+  W.addFx(g, 'boom', p.x, p.y - 6, 0.35);
   if (b.props.every((x) => x.hp <= 0) && b.mode !== 'gone') {
     g.banner = { text: 'BASAG ANG MGA BUMBONG', sub: 'His guard is broken. Strike now!', t: 2 };
     reel(g, owner, b, 'WALANG BANTAY!', 'WALANG BANTAY');
@@ -204,10 +196,10 @@ function swallow(g: Game, e: Enemy, b: LandBoss, h: Hero) {
   b.move = 'busog';
   setMode(b, 'act');
   g.marks = g.marks.filter((m) => dist(m.x, m.y, e.x, e.y) > 4);
-  addText(g, e.x, e.y - 24, 'NILAMON!', '#ff8a7a');
+  W.addText(g, e.x, e.y - 24, 'NILAMON!', '#ff8a7a');
   g.banner = { text: 'NILAMON', sub: 'Strike from inside! Cut your way out.', t: 2.2 };
   g.shake = Math.max(g.shake, 0.3);
-  sfx(g, 'bite');
+  W.sfx(g, 'bite');
 }
 
 /** The swallowed hero comes out: cut free (the Berberoka reels) or spat onto the bank. */
@@ -225,7 +217,7 @@ function release(g: Game, e: Enemy, b: LandBoss, cut: boolean) {
     g.banner = { text: 'ANG PALAKOL SA BUHOK', sub: 'Like the woman with the hatchet in her hair, you cut your way out.', t: 2.4 };
     reel(g, e, b, 'PUTOK!', 'PINUTOL');
   } else {
-    addText(g, e.x, e.y - 24, 'IDINURA', '#82eed6');
+    W.addText(g, e.x, e.y - 24, 'IDINURA', '#82eed6');
     if (b.mode !== 'gone') setMode(b, 'idle');
   }
 }
@@ -239,7 +231,7 @@ function updateProps(g: Game, e: Enemy, b: LandBoss, dt: number) {
     const burnt = b.salt.find((s) => dist(s.x, s.y, e.x, e.y) < SALT_R + 4);
     if (burnt) {
       b.salt = b.salt.filter((s) => s !== burnt);
-      for (let i = 0; i < 6; i++) addFx(g, 'sparkle', e.x + rand(-8, 8), e.y - rand(0, 16), 0.5);
+      for (let i = 0; i < 6; i++) W.addFx(g, 'sparkle', e.x + rand(-8, 8), e.y - rand(0, 16), 0.5);
       reel(g, e, b, 'NAPASO SA ASIN!', 'NAPASO');
       return;
     }
@@ -251,7 +243,7 @@ function updateProps(g: Game, e: Enemy, b: LandBoss, dt: number) {
   b.regrow -= dt;
   if (b.regrow <= 0) {
     placeProps(g, b);
-    if (b.type === 'mambabarang') addText(g, e.x, e.y - 24, 'TUMUBO MULI', '#9be36d');
+    if (b.type === 'mambabarang') W.addText(g, e.x, e.y - 24, 'TUMUBO MULI', '#9be36d');
   }
 }
 
@@ -278,7 +270,7 @@ function setMode(b: LandBoss, mode: LandBoss['mode']) {
 }
 
 function ring(g: Game, e: Enemy, n: number, speed: number, off = 0, sprite: 'shot_enemy' | 'shot_star' | 'shot_bug' = 'shot_enemy') {
-  for (let i = 0; i < n; i++) shoot(g, e.x, e.y, off + (i / n) * Math.PI * 2, speed, 1, false, sprite, 3);
+  for (let i = 0; i < n; i++) W.shoot(g, e.x, e.y, off + (i / n) * Math.PI * 2, speed, 1, false, sprite, 3);
 }
 
 /** A free spot `r` pixels from (x, y), or anywhere open if there is none. */
@@ -287,9 +279,9 @@ function spotNear(g: Game, x: number, y: number, r: number) {
     const a = Math.random() * Math.PI * 2;
     const px = x + Math.cos(a) * r;
     const py = y + Math.sin(a) * r;
-    if (px > TILE && px < ROOM_W - TILE && py > TILE && py < ROOM_H - TILE && boxFree(g, px, py, 8)) return { x: px, y: py };
+    if (px > TILE && px < ROOM_W - TILE && py > TILE && py < ROOM_H - TILE && W.boxFree(g, px, py, 8)) return { x: px, y: py };
   }
-  return randomFloor(g, 40);
+  return W.randomFloor(g, 40);
 }
 
 function minions(g: Game) {
@@ -297,7 +289,7 @@ function minions(g: Game) {
 }
 
 function startMove(g: Game, e: Enemy, b: LandBoss) {
-  const h = nearestHero(g, e.x, e.y);
+  const h = W.nearestHero(g, e.x, e.y);
   const options = PLAN[b.type][b.phase - 1].filter((m) => m !== b.move || PLAN[b.type][b.phase - 1].length < 2);
   b.move = b.type === 'mambabarang' && b.count >= 2 ? 'blink' : pick(options);
   if (b.move === 'summon' && minions(g) > 3) b.move = 'swarm' in MOVES[b.type] ? 'swarm' : 'tail';
@@ -310,43 +302,43 @@ function startMove(g: Game, e: Enemy, b: LandBoss) {
   const tele = MOVES[b.type][b.move].tele / (b.phase === 2 ? 1.25 : 1);
   switch (b.move) {
     case 'lunge':
-      addMark(g, 'line', e.x, e.y, e.x + b.dx * 120, e.y + b.dy * 120, 16, tele);
+      W.addMark(g, 'line', e.x, e.y, e.x + b.dx * 120, e.y + b.dy * 120, 16, tele);
       if (b.count <= 0) b.count = b.phase === 2 ? 3 : 1;
       break;
     case 'charge':
-      addMark(g, 'line', e.x, e.y, e.x + b.dx * 220, e.y + b.dy * 220, 24, tele);
+      W.addMark(g, 'line', e.x, e.y, e.x + b.dx * 220, e.y + b.dy * 220, 24, tele);
       break;
     case 'dash':
-      addMark(g, 'line', e.x, e.y, e.x + b.dx * 130, e.y + b.dy * 130, 18, tele);
+      W.addMark(g, 'line', e.x, e.y, e.x + b.dx * 130, e.y + b.dy * 130, 18, tele);
       break;
     case 'shift':
     case 'blink': {
       const p = b.move === 'blink' ? spotNear(g, CENTER.x, CENTER.y, rand(40, 90)) : spotNear(g, h.x, h.y, 50);
       b.tx = p.x;
       b.ty = p.y;
-      addMark(g, 'ring', p.x, p.y, 0, 0, 16, tele);
+      W.addMark(g, 'ring', p.x, p.y, 0, 0, 16, tele);
       break;
     }
     case 'pounce':
       b.tx = h.x;
       b.ty = h.y;
-      addMark(g, 'ring', h.x, h.y, 0, 0, 28, tele);
+      W.addMark(g, 'ring', h.x, h.y, 0, 0, 28, tele);
       break;
     case 'stomp':
-      addMark(g, 'ring', e.x, e.y, 0, 0, 50, tele);
+      W.addMark(g, 'ring', e.x, e.y, 0, 0, 50, tele);
       break;
     case 'song':
-      addMark(g, 'ring', e.x, e.y, 0, 0, 72, tele);
+      W.addMark(g, 'ring', e.x, e.y, 0, 0, 72, tele);
       break;
     case 'higop':
-      addMark(g, 'ring', e.x, e.y, 0, 0, PULL, tele);
+      W.addMark(g, 'ring', e.x, e.y, 0, 0, PULL, tele);
       break;
     case 'baha':
       b.tx = Math.random() * Math.PI * 2; // where the flood's ring leaves a way through
-      addMark(g, 'ring', e.x, e.y, 0, 0, 40, tele);
+      W.addMark(g, 'ring', e.x, e.y, 0, 0, 40, tele);
       break;
     case 'lunok':
-      addMark(g, 'line', e.x, e.y, e.x + b.dx * 110, e.y + b.dy * 110, 20, tele);
+      W.addMark(g, 'line', e.x, e.y, e.x + b.dx * 110, e.y + b.dy * 110, 20, tele);
       break;
     case 'jars':
     case 'pools': {
@@ -356,17 +348,17 @@ function startMove(g: Game, e: Enemy, b: LandBoss) {
         const target = pick(g.heroes.filter((x) => !x.down).length ? g.heroes.filter((x) => !x.down) : g.heroes);
         const p = spotNear(g, target.x, target.y, rand(0, 40));
         b.spots.push(p);
-        if (b.move === 'pools') addMark(g, 'ring', p.x, p.y, 0, 0, 16, tele);
+        if (b.move === 'pools') W.addMark(g, 'ring', p.x, p.y, 0, 0, 16, tele);
       }
       break;
     }
   }
-  if (b.move !== 'tail' && b.move !== 'spiral') sfx(g, b.type === 'bungisngis' && b.move === 'laugh' ? 'roar' : 'summon');
+  if (b.move !== 'tail' && b.move !== 'spiral') W.sfx(g, b.type === 'bungisngis' && b.move === 'laugh' ? 'roar' : 'summon');
 }
 
 /** The moment a move lands (once), then whatever it keeps doing while it lasts. */
 function act(g: Game, e: Enemy, b: LandBoss, dt: number, first: boolean) {
-  const h = nearestHero(g, e.x, e.y);
+  const h = W.nearestHero(g, e.x, e.y);
   switch (b.move) {
     case 'curse':
       if (first) ring(g, e, 14, 62);
@@ -375,7 +367,7 @@ function act(g: Game, e: Enemy, b: LandBoss, dt: number, first: boolean) {
     case 'shift':
     case 'blink':
       if (first) {
-        addFx(g, 'boom', e.x, e.y, 0.3);
+        W.addFx(g, 'boom', e.x, e.y, 0.3);
         e.x = b.tx;
         e.y = b.ty;
         if (b.move === 'blink') b.count = 0;
@@ -385,7 +377,7 @@ function act(g: Game, e: Enemy, b: LandBoss, dt: number, first: boolean) {
     case 'lunge':
     case 'dash': {
       const speed = b.move === 'lunge' ? 300 : 260;
-      moveBody(g, e, b.dx * speed * dt, b.dy * speed * dt, 9);
+      W.moveBody(g, e, b.dx * speed * dt, b.dy * speed * dt, 9);
       break;
     }
     case 'howl':
@@ -393,9 +385,9 @@ function act(g: Game, e: Enemy, b: LandBoss, dt: number, first: boolean) {
         ring(g, e, 16, 70);
         for (let i = 0; i < 3; i++) {
           const p = spotNear(g, e.x, e.y, 30);
-          spawnEnemy(g, 'tiyanak', p.x, p.y);
+          W.spawnEnemy(g, 'tiyanak', p.x, p.y);
         }
-        addText(g, e.x, e.y - 22, 'AWOOO!', '#ff8a7a');
+        W.addText(g, e.x, e.y - 22, 'AWOOO!', '#ff8a7a');
       }
       break;
     case 'pounce': {
@@ -403,10 +395,10 @@ function act(g: Game, e: Enemy, b: LandBoss, dt: number, first: boolean) {
       e.x += (b.tx - e.x) * k;
       e.y += (b.ty - e.y) * k;
       if (b.t + dt >= MOVES.aswang.pounce.act) {
-        for (const o of g.heroes) if (dist(o.x, o.y, b.tx, b.ty) < 28) hurtHero(g, o, 2);
+        for (const o of g.heroes) if (dist(o.x, o.y, b.tx, b.ty) < 28) W.hurtHero(g, o, 2);
         ring(g, e, 10, 70);
         g.shake = 0.35;
-        sfx(g, 'slam');
+        W.sfx(g, 'slam');
       }
       break;
     }
@@ -418,7 +410,7 @@ function act(g: Game, e: Enemy, b: LandBoss, dt: number, first: boolean) {
         const n = Math.ceil((b.phase === 2 ? 8 : 5) / from.length);
         for (const o of from)
           for (let i = 0; i < n; i++) {
-            const s = shoot(g, o.x, o.y - 6, (i / n) * Math.PI * 2 + rand(0, 1), 58, 1, false, 'shot_bug', 3);
+            const s = W.shoot(g, o.x, o.y - 6, (i / n) * Math.PI * 2 + rand(0, 1), 58, 1, false, 'shot_bug', 3);
             s.homing = 1.7;
             s.life = 4.5;
           }
@@ -426,16 +418,16 @@ function act(g: Game, e: Enemy, b: LandBoss, dt: number, first: boolean) {
       break;
     case 'jars':
       if (first) for (const p of b.spots) {
-        addHazard(g, 'jar', p.x, p.y, 0, 1.6, 1);
-        addMark(g, 'ring', p.x, p.y, 0, 0, 14, 1.6);
+        W.addHazard(g, 'jar', p.x, p.y, 0, 1.6, 1);
+        W.addMark(g, 'ring', p.x, p.y, 0, 0, 14, 1.6);
       }
       b.count++;
       break;
     case 'spiral':
       if (Math.floor(b.t / 0.08) !== Math.floor((b.t - dt) / 0.08)) {
         const a = b.t * 6;
-        shoot(g, e.x, e.y, a, 70, 1, false, 'shot_bug', 3);
-        shoot(g, e.x, e.y, a + Math.PI, 70, 1, false, 'shot_bug', 3);
+        W.shoot(g, e.x, e.y, a, 70, 1, false, 'shot_bug', 3);
+        W.shoot(g, e.x, e.y, a + Math.PI, 70, 1, false, 'shot_bug', 3);
       }
       if (first) b.count++;
       break;
@@ -443,17 +435,17 @@ function act(g: Game, e: Enemy, b: LandBoss, dt: number, first: boolean) {
       if (first) {
         for (let i = 0; i < 2; i++) {
           const p = spotNear(g, e.x, e.y, 34);
-          spawnEnemy(g, b.type === 'oryol' ? 'santelmo' : 'manananggal', p.x, p.y);
+          W.spawnEnemy(g, b.type === 'oryol' ? 'santelmo' : 'manananggal', p.x, p.y);
         }
         b.count++;
       }
       break;
     case 'stomp':
       if (first) {
-        for (const o of g.heroes) if (dist(o.x, o.y, e.x, e.y) < 50) hurtHero(g, o, 2);
+        for (const o of g.heroes) if (dist(o.x, o.y, e.x, e.y) < 50) W.hurtHero(g, o, 2);
         ring(g, e, 12, 75);
         g.shake = 0.4;
-        sfx(g, 'slam');
+        W.sfx(g, 'slam');
       }
       break;
     case 'boulder':
@@ -461,22 +453,22 @@ function act(g: Game, e: Enemy, b: LandBoss, dt: number, first: boolean) {
         const n = b.phase === 2 ? 2 : 1;
         for (let i = 0; i < n; i++) {
           const p = i === 0 ? { x: h.x, y: h.y } : spotNear(g, h.x, h.y, 40);
-          addHazard(g, 'boulder', p.x, p.y, 24, 1.0, 2);
-          addMark(g, 'ring', p.x, p.y, 0, 0, 24, 1.0);
+          W.addHazard(g, 'boulder', p.x, p.y, 24, 1.0, 2);
+          W.addMark(g, 'ring', p.x, p.y, 0, 0, 24, 1.0);
         }
       }
       break;
     case 'charge': {
       const bx = e.x;
       const by = e.y;
-      moveBody(g, e, b.dx * 240 * dt, b.dy * 240 * dt, 11);
+      W.moveBody(g, e, b.dx * 240 * dt, b.dy * 240 * dt, 11);
       if (!first && e.x === bx && e.y === by) {
         // crashed into a rock or the shore: the giant reels, his eye wide open
         setMode(b, 'stun');
         b.why = 'NATISOD';
-        addText(g, e.x, e.y - 24, 'NATISOD!', '#ffe882');
+        W.addText(g, e.x, e.y - 24, 'NATISOD!', '#ffe882');
         g.shake = 0.5;
-        sfx(g, 'stun');
+        W.sfx(g, 'stun');
         return true;
       }
       break;
@@ -484,7 +476,7 @@ function act(g: Game, e: Enemy, b: LandBoss, dt: number, first: boolean) {
     case 'laugh':
       if (Math.floor(b.t / 0.25) !== Math.floor((b.t - dt) / 0.25) || first) {
         ring(g, e, 10, 65, b.t);
-        if (first) addText(g, e.x, e.y - 24, 'HEE HEE HEE!', '#ffe882');
+        if (first) W.addText(g, e.x, e.y - 24, 'HEE HEE HEE!', '#ffe882');
       }
       break;
     case 'song':
@@ -492,7 +484,7 @@ function act(g: Game, e: Enemy, b: LandBoss, dt: number, first: boolean) {
         for (const o of g.heroes) {
           if (!o.down && dist(o.x, o.y, e.x, e.y) < 72) {
             o.slow = 2.5;
-            addText(g, o.x, o.y - 14, 'NABIGHANI', '#82eed6');
+            W.addText(g, o.x, o.y - 14, 'NABIGHANI', '#82eed6');
           }
         }
         ring(g, e, 12, 50, 0, 'shot_star');
@@ -503,20 +495,20 @@ function act(g: Game, e: Enemy, b: LandBoss, dt: number, first: boolean) {
       const base = Math.atan2(h.y - e.y, h.x - e.x);
       if (Math.floor(b.t / 0.05) !== Math.floor((b.t - dt) / 0.05)) {
         const k = b.t / MOVES.oryol.tail.act;
-        shoot(g, e.x, e.y, base - 1.2 + 2.4 * k, 110, 1, false, 'shot_enemy', 3);
+        W.shoot(g, e.x, e.y, base - 1.2 + 2.4 * k, 110, 1, false, 'shot_enemy', 3);
       }
       break;
     }
     case 'pools':
-      if (first) for (const p of b.spots) addHazard(g, 'pool', p.x, p.y, 16, 5, 1);
+      if (first) for (const p of b.spots) W.addHazard(g, 'pool', p.x, p.y, 16, 5, 1);
       break;
     case 'higop': {
       // it drinks the stream: everyone near is drawn in, and at the end whoever is closest is swallowed
       for (const o of g.heroes) {
         if (o.down) continue;
         const d = dist(o.x, o.y, e.x, e.y) || 1;
-        if (d < PULL) moveBody(g, o, ((e.x - o.x) / d) * 46 * dt, ((e.y - o.y) / d) * 46 * dt, 5);
-        if (d < PULL && Math.random() < dt * 8) addFx(g, 'sparkle', o.x + (e.x - o.x) * 0.5, o.y + (e.y - o.y) * 0.5, 0.3, '#82eed6');
+        if (d < PULL) W.moveBody(g, o, ((e.x - o.x) / d) * 46 * dt, ((e.y - o.y) / d) * 46 * dt, 5);
+        if (d < PULL && Math.random() < dt * 8) W.addFx(g, 'sparkle', o.x + (e.x - o.x) * 0.5, o.y + (e.y - o.y) * 0.5, 0.3, '#82eed6');
       }
       if (b.t + dt >= MOVES.berberoka.higop.act) {
         const prey = g.heroes.filter((o) => !o.down && dist(o.x, o.y, e.x, e.y) < ENEMIES.berberoka.radius + 14);
@@ -534,19 +526,19 @@ function act(g: Game, e: Enemy, b: LandBoss, dt: number, first: boolean) {
         for (let i = 0; i < n; i++) {
           const a = b.tx + off + (i / n) * Math.PI * 2;
           if (i < 3) continue; // the gap
-          shoot(g, e.x, e.y, a, 72, 1, false, 'shot_enemy', 3);
+          W.shoot(g, e.x, e.y, a, 72, 1, false, 'shot_enemy', 3);
         }
       };
       if (first) {
         wave(0);
         g.shake = Math.max(g.shake, 0.25);
-        sfx(g, 'splash');
+        W.sfx(g, 'splash');
       }
       if (b.phase === 2 && b.t >= 0.3 && b.t - dt < 0.3) wave(Math.PI);
       break;
     }
     case 'lunok': {
-      moveBody(g, e, b.dx * 250 * dt, b.dy * 250 * dt, 9);
+      W.moveBody(g, e, b.dx * 250 * dt, b.dy * 250 * dt, 9);
       const prey = g.heroes.find((o) => !o.down && o.dash <= 0 && dist(o.x, o.y, e.x, e.y) < ENEMIES.berberoka.radius + 6);
       if (prey) {
         swallow(g, e, b, prey);
@@ -563,7 +555,7 @@ function act(g: Game, e: Enemy, b: LandBoss, dt: number, first: boolean) {
       }
       h.x = e.x;
       h.y = e.y + 1;
-      if (Math.floor(b.t) !== Math.floor(b.t - dt)) hurtHero(g, h, 1);
+      if (Math.floor(b.t) !== Math.floor(b.t - dt)) W.hurtHero(g, h, 1);
       if (b.t + dt >= SWALLOW_TIME) {
         release(g, e, b, false);
         return true;
@@ -578,7 +570,7 @@ export function updateLandBoss(g: Game, e: Enemy, b: LandBoss, dt: number) {
   const def = ENEMIES[e.type];
   b.t += dt;
   e.t += dt;
-  const h = nearestHero(g, e.x, e.y);
+  const h = W.nearestHero(g, e.x, e.y);
   e.facing = h.x < e.x ? -1 : 1;
 
   // once the opening words and the name card are done, what beats this spirit is laid out, and the crew is told
@@ -595,7 +587,7 @@ export function updateLandBoss(g: Game, e: Enemy, b: LandBoss, dt: number) {
     b.form = 1;
     g.bullets = g.bullets.filter((x) => x.fromHero);
     g.shake = 0.5;
-    sfx(g, 'roar');
+    W.sfx(g, 'roar');
     g.banner = { text: def.boss!.phases[1], sub: PHASE_TWO[b.type], t: 2.4 };
     if (b.held >= 0) release(g, e, b, false);
     setMode(b, 'idle');
@@ -619,11 +611,11 @@ export function updateLandBoss(g: Game, e: Enemy, b: LandBoss, dt: number) {
       const a = Math.atan2(e.y - CENTER.y, e.x - CENTER.x) + dt * (serpent ? 1.1 : 0.6);
       const tx = CENTER.x + Math.cos(a) * (serpent ? 100 : 80);
       const ty = CENTER.y + Math.sin(a) * (serpent ? 60 : 50);
-      moveBody(g, e, (tx - e.x) * (serpent ? 3 : 2) * dt, (ty - e.y) * (serpent ? 3 : 2) * dt, 9);
+      W.moveBody(g, e, (tx - e.x) * (serpent ? 3 : 2) * dt, (ty - e.y) * (serpent ? 3 : 2) * dt, 9);
     } else if (b.type !== 'mambabarang') {
       const d = dist(h.x, h.y, e.x, e.y) || 1;
       const speed = def.speed * (b.form === 1 ? 1.6 : 1);
-      if (d > 40) moveBody(g, e, ((h.x - e.x) / d) * speed * dt, ((h.y - e.y) / d) * speed * dt, 9);
+      if (d > 40) W.moveBody(g, e, ((h.x - e.x) / d) * speed * dt, ((h.y - e.y) / d) * speed * dt, 9);
     }
     if (b.t >= PAUSE[b.phase - 1]) startMove(g, e, b);
   } else if (b.mode === 'tele') {
@@ -641,7 +633,7 @@ export function updateLandBoss(g: Game, e: Enemy, b: LandBoss, dt: number) {
   }
 
   // touching a great spirit hurts, except while it reels
-  for (const o of g.heroes) if (o.slot !== b.held && dist(o.x, o.y, e.x, e.y) < def.radius + 5) hurtHero(g, o, def.contact);
+  for (const o of g.heroes) if (o.slot !== b.held && dist(o.x, o.y, e.x, e.y) < def.radius + 5) W.hurtHero(g, o, def.contact);
 }
 
 const PHASE_TWO: Record<LandBoss['type'], string> = {
@@ -675,6 +667,6 @@ export function landBossDefeated(g: Game, e: Enemy) {
   for (const o of g.heroes) o.slow = 0;
   const [text, sub] = DEFEATED[b.type];
   g.banner = { text, sub, t: 3 };
-  addFx(g, 'boom', e.x, e.y, 0.6);
-  sfx(g, 'defeat');
+  W.addFx(g, 'boom', e.x, e.y, 0.6);
+  W.sfx(g, 'defeat');
 }
