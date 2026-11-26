@@ -888,8 +888,9 @@ export default function GameScreen({
                 ))}
               {crew.map((p, i) => sprite(`heroes_${p.def.id}_idle_${Math.floor(g.time * 2) % 2}`, bx - 8 + i * 6, by - 9, 12, undefined, `aboard${p.slot}`))}
               {img(`deco_balangay_${Math.floor(g.time * 2) % 2}`, bx, by, 32, 20, undefined, 'boat')}
+              {/* the label sits centred over the boat, but never past the island's right edge (the dock is by it) */}
               {!tr && (
-                <PixelText size={Math.max(6, 2.6 * s)} color={g.home ? COLORS.gold : COLORS.light} style={{ position: 'absolute', left: bx * s - 50, width: 100, textAlign: 'center', top: (by - 20) * s }}>
+                <PixelText size={Math.max(6, 2.6 * s)} color={g.home ? COLORS.gold : COLORS.light} style={{ position: 'absolute', left: Math.min(bx * s - 60, ROOM_W * s - 122), width: 120, textAlign: 'center', top: (by - 20) * s }}>
                   {g.home ? 'PAUWI' : 'SUNOD NA ISLA'}
                 </PixelText>
               )}
