@@ -1319,8 +1319,10 @@ function killEnemy(g: Game, e: Enemy, by?: Hero) {
   const relic = RELIC_OF[e.type];
   if (relic && (ENEMIES[e.type].boss || (g.cave && e.elite))) applyRelic(g, relic, e.x, e.y);
   if (g.cave && e.elite) {
-    // the cave's guardian falls; its hoard is behind it
-    g.chest = { x: e.x, y: e.y, open: false, big: true };
+    // the cave's guardian falls; its hoard is behind it, on open floor (a big guardian can fall
+    // against the rock, and a kaban set inside it could never be opened)
+    const at = floorNear(g, e.x, e.y, []);
+    g.chest = { x: at.x, y: at.y, open: false, big: true };
     g.banner = { text: 'NATALO ANG BANTAY', sub: 'The cave guardian is down. Open the great kaban.', t: 2.4 };
   }
   if (by) by.ult = Math.min(ULT_MAX, by.ult + 8 * by.charge);
@@ -1415,7 +1417,11 @@ export function objective(g: Game, slot = 0): string {
     if (stop.kind === 'boss' || g.enemies.some((e) => ENEMIES[e.type].boss)) return 'Defeat the great spirit';
     return g.waves > 1 ? `${left} left  ·  wave ${g.wave}/${g.waves}` : `${left} left`;
   }
-  if (g.exit) return g.cave && g.cave.depth < CAVE_DEPTH ? 'Take the steps down' : 'Climb back to the island';
+  if (g.exit) {
+    const way = g.cave && g.cave.depth < CAVE_DEPTH ? 'take the steps down' : 'climb back to the island';
+    // the guardian's great kaban comes first, or it is easy to walk past
+    return g.chest && !g.chest.open ? `Kaban  ·  then ${way}` : way[0].toUpperCase() + way.slice(1);
+  }
   const todo: string[] = [];
   if (g.chest && !g.chest.open) todo.push('Kaban');
   const h = g.heroes[slot] ?? g.heroes[0];

@@ -566,6 +566,33 @@ test('the objective line says what to do next', () => {
   assert.equal(g.dialog, null);
 });
 
+test("a cave guardian felled against the rock leaves its kaban on open floor, named before the steps", () => {
+  for (let trial = 0; trial < 10; trial++) {
+    const g = island();
+    g.cave = { depth: E.CAVE_DEPTH, surface: {} };
+    g.wave = g.waves = 1;
+    // a rock tile with open floor beside it: the guardian dies pressed into it
+    let rock = null;
+    for (let y = 2; y < g.grid.length - 2 && !rock; y++)
+      for (let x = 2; x < g.grid[0].length - 2 && !rock; x++)
+        if (g.grid[y][x] !== 0 && g.grid[y][x] !== 4 && g.grid[y][x + 1] === 0) rock = { x: (x + 0.5) * E.TILE, y: (y + 0.5) * E.TILE };
+    assert.ok(rock, 'no rock beside floor on this island');
+    const e = E.spawnEnemy(g, 'kapre', rock.x, rock.y, true);
+    e.spawn = 0;
+    E.damageEnemy(g, e, e.hp + 50, g.heroes[0]);
+    assert.ok(g.chest && g.chest.big, 'the guardian left no great kaban');
+    const tx = Math.floor(g.chest.x / E.TILE);
+    const ty = Math.floor(g.chest.y / E.TILE);
+    assert.equal(g.grid[ty][tx], 0, `the kaban is in the rock at tile (${tx}, ${ty})`);
+    assert.ok(E.boxFree(g, g.chest.x, g.chest.y, 5), 'a hero cannot stand at the kaban');
+    g.enemies = []; // the felled guardian leaves the field on the next update
+    g.exit = { x: 328, y: 120 };
+    assert.match(E.objective(g), /^Kaban/);
+    g.chest.open = true;
+    assert.match(E.objective(g), /^Climb back/);
+  }
+});
+
 test('a fast shot at point-blank lands even in a slow frame (no passing through)', () => {
   for (const w of Object.keys(WEAPONS).filter((k) => !WEAPONS[k].melee)) {
     const g = island();
