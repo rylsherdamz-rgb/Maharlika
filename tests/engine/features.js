@@ -871,4 +871,95 @@ test('the Berberoka fights in the boss rush (on the terraces, before the Bakunaw
   assert.ok(w.enemies.some((x) => x.type === 'berberoka'), 'wave 25 of the watch did not bring the Berberoka');
 });
 
+// ---- forged weapons: 21 weapons x 5 forges, found as loot
+const { FORGES, FORGE_IDS, weaponName } = require('../../.sim/game/data.js');
+
+/** Run fn with the dice fixed (no true blows), then put them back. */
+function noLuck(fn) {
+  const real = Math.random;
+  Math.random = () => 0.99;
+  try {
+    return fn();
+  } finally {
+    Math.random = real;
+  }
+}
+
+test('forged weapons drop by rarity, and luckier sources turn up rarer metals', () => {
+  const g = island();
+  const count = (luck) => {
+    const n = { plain: 0 };
+    for (let i = 0; i < 20000; i++) {
+      const f = E.rollForge(g, luck) ?? 'plain';
+      n[f] = (n[f] ?? 0) + 1;
+    }
+    return n;
+  };
+  const low = count(0);
+  const high = count(3);
+  assert.ok(low.plain > low.tanso && low.tanso > low.pilak && low.pilak > low.ginto && low.ginto > low.bulalakaw && low.bulalakaw > low.diwata, JSON.stringify(low));
+  assert.ok(low.diwata > 0, 'a blessed weapon never drops');
+  assert.ok(high.diwata + high.bulalakaw > (low.diwata + low.bulalakaw) * 1.5, `luck does not help: ${JSON.stringify({ low, high })}`);
+});
+
+test('a forged weapon hits harder; silver bites the aswang and her kin', () => {
+  const hitWith = (forge, type = 'duwende') => {
+    const g = island();
+    const h = g.heroes[0];
+    h.weapon = 'kampilan';
+    h.forge = forge;
+    h.atkCd = 0;
+    const e = creature(g, type, 12, 500);
+    e.lb = undefined;
+    noLuck(() => E.update(g, [{ ...idle(), attack: true }], 1 / 60));
+    return 500 - e.hp;
+  };
+  const plain = hitWith(undefined);
+  assert.ok(plain > 0, 'the plain kampilan missed');
+  assert.ok(Math.abs(hitWith('ginto') - plain * 1.3) < 0.15, `gold did ${hitWith('ginto')} against plain ${plain}`);
+  assert.ok(hitWith('diwata') > hitWith('ginto'), 'the rarest forge is not the strongest');
+  const silverOnAswang = hitWith('pilak', 'aswang');
+  const plainOnAswang = hitWith(undefined, 'aswang');
+  assert.ok(silverOnAswang >= plainOnAswang * 1.2 * 1.5 - 0.2, `silver did ${silverOnAswang} to the aswang against plain ${plainOnAswang}`);
+});
+
+test('picking up a forged weapon swaps it, and the old one stays on the ground with its forge', () => {
+  const g = island();
+  const h = g.heroes[0];
+  h.weapon = 'kampilan';
+  h.forge = 'tanso';
+  g.pickups.push({ id: g.nextId++, kind: 'weapon', x: h.x, y: h.y, t: 1, weapon: 'kris', forge: 'bulalakaw', armed: true });
+  E.update(g, [idle()], 1 / 60);
+  assert.equal(h.weapon, 'kris');
+  assert.equal(h.forge, 'bulalakaw');
+  const left = g.pickups.find((p) => p.kind === 'weapon');
+  assert.ok(left && left.weapon === 'kampilan' && left.forge === 'tanso', 'the old weapon lost its forge');
+  assert.equal(weaponName('kris', 'bulalakaw'), 'Bulalakaw na Kris');
+  assert.equal(weaponName('kampilan', 'ginto'), 'Gintong Kampilan');
+});
+
+test('every great spirit leaves a forged weapon behind', () => {
+  for (const type of ['aswang', 'mambabarang', 'bungisngis', 'oryol', 'berberoka']) {
+    const g = island();
+    g.wave = g.waves = 99;
+    const e = E.spawnEnemy(g, type, E.CENTER.x, E.CENTER.y);
+    e.spawn = 0;
+    E.damageEnemy(g, e, e.hp + 100, g.heroes[0]);
+    const drop = g.pickups.find((p) => p.kind === 'weapon');
+    assert.ok(drop && drop.forge, `${type} dropped no forged weapon`);
+  }
+});
+
+test('all 105 forged weapons have their art', () => {
+  const registry = require('node:fs').readFileSync(require('node:path').join(__dirname, '../../src/assets.ts'), 'utf8');
+  let n = 0;
+  for (const w of Object.keys(WEAPONS))
+    for (const f of FORGE_IDS) {
+      assert.ok(registry.includes(`weapons_${w}_${f}:`), `no art for ${weaponName(w, f)}`);
+      n++;
+    }
+  assert.equal(n, 105);
+  assert.equal(FORGE_IDS.length, Object.keys(FORGES).length);
+});
+
 console.log(`${passed} passed`);

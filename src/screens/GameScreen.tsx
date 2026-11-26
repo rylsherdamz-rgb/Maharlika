@@ -5,7 +5,7 @@ import { IMG, ImgKey } from '../assets';
 import { initAudio, isMuted, playMusic, playSound, setMuted } from '../audio';
 import { landBossFrame, landBossGuard, SALT_R } from '../game/bosses';
 import type { Run } from '../game/campaign';
-import { BoonId, BOONS, ENEMIES, LIGHT_MAX, Loadout, ULT_MAX, WEAPONS } from '../game/data';
+import { BoonId, BOONS, ENEMIES, ForgeId, FORGES, LIGHT_MAX, Loadout, ULT_MAX, WeaponId, weaponName, WEAPONS } from '../game/data';
 import {
   advanceDialog,
   ARRIVE_TIME,
@@ -100,6 +100,20 @@ function Teammate({ p }: { p: Hero }) {
  * One run. Solo, or co-op: the host phone (`link.role === 'host'`) simulates and streams the world,
  * a joining phone (`'client'`) only draws what the host sends and sends back its controls.
  */
+/** How long a dropped pickup takes to pop out and land. */
+const POP_TIME = 0.35;
+
+/** The sprite of a weapon, plain or forged. */
+function weaponSprite(w: WeaponId, forge?: ForgeId) {
+  return forge ? `weapons_${w}_${forge}` : `weapons_${w}`;
+}
+
+/** A #rrggbb colour at the given opacity. */
+function rgba(hex: string, a: number) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
+}
+
 export default function GameScreen({
   loadouts,
   run,
@@ -514,7 +528,7 @@ export default function GameScreen({
       );
       // the weapon is put away for a moment while a hero casts with both hands
       if (!look || look.rotate !== 0 || look.pose.startsWith('attack')) {
-        nodes.push(sprite(`weapons_${weapon.id}`, bx + Math.cos(p.aim) * reach, by + 3 + Math.sin(p.aim) * reach, 14, { transform: [{ rotate: `${deg}deg` }, { scaleY: p.facing }], opacity: dodge === 'blink' ? 0.15 : 1 }, `${k}w`));
+        nodes.push(sprite(weaponSprite(p.weapon, p.forge), bx + Math.cos(p.aim) * reach, by + 3 + Math.sin(p.aim) * reach, 14, { transform: [{ rotate: `${deg}deg` }, { scaleY: p.facing }], opacity: dodge === 'blink' ? 0.15 : 1 }, `${k}w`));
       }
       look?.ghosts.forEach((gh, i) => nodes.push(sprite(gh.key, gh.x, gh.y, gh.size, { opacity: gh.opacity ?? 1, transform: [{ rotate: `${gh.rotate ?? 0}deg` }] }, `${k}gh${i}`)));
       if (p.swing > 0 && weapon.id === 'agung') {
@@ -525,7 +539,8 @@ export default function GameScreen({
         );
       } else if (p.swing > 0) {
         const sa = (p.swingAim * 180) / Math.PI;
-        nodes.push(sprite('fx_slash_0', p.x + Math.cos(p.swingAim) * 8, p.y + 3 + Math.sin(p.swingAim) * 8, 34, { transform: [{ rotate: `${sa}deg` }], opacity: Math.min(1, p.swing * 10) }, `${k}sl`));
+        // a forged blade leaves its metal's colour in the swing
+        nodes.push(sprite('fx_slash_0', p.x + Math.cos(p.swingAim) * 8, p.y + 3 + Math.sin(p.swingAim) * 8, 34, { transform: [{ rotate: `${sa}deg` }], opacity: Math.min(1, p.swing * 10), tintColor: p.forge ? FORGES[p.forge].color : undefined }, `${k}sl`));
       }
       if (p.spin > 0) {
         for (let i = 0; i < 4; i++) {
@@ -812,19 +827,29 @@ export default function GameScreen({
   }
 
   for (const p of g.pickups) {
-    const bob = Math.sin(p.t * 4 + p.id) * 1.5;
+    // loot pops out in a little arc when it drops, then sits bobbing
+    const k = Math.min(1, p.t / POP_TIME);
+    const pop = k < 1 ? -Math.sin(k * Math.PI) * 12 : 0;
+    const bob = (k < 1 ? 0 : Math.sin(p.t * 4 + p.id) * 1.5) + pop;
+    const grow = 0.6 + 0.4 * k;
     if (p.kind === 'weapon') {
-      // a weapon lying on the ground, glinting; one just put down is dimmer until walked away from
-      layers.push({
-        y: p.y - 4,
-        node: [
-          <View key={`pg${p.id}`} style={{ position: 'absolute', left: (p.x - 9) * s, top: (p.y + 2) * s, width: 18 * s, height: 6 * s, borderRadius: 4 * s, backgroundColor: `rgba(255,186,72,${p.armed ? 0.35 + 0.2 * Math.sin(g.time * 5) : 0.12})` }} />,
-          sprite(`weapons_${p.weapon}`, p.x, p.y + bob, 15, { transform: [{ rotate: '-30deg' }] }, `p${p.id}`),
-        ],
-      });
+      // a weapon lying on the ground, glowing in its forge's colour; a rare one sends up a beam of
+      // light. One just put down is dimmer until walked away from.
+      const f = p.forge ? FORGES[p.forge] : null;
+      const glow = rgba(f?.color ?? '#ffba48', p.armed ? 0.35 + 0.2 * Math.sin(g.time * 5) : 0.12);
+      const rare = p.forge === 'ginto' || p.forge === 'bulalakaw' || p.forge === 'diwata';
+      const nodes: React.ReactNode[] = [
+        <View key={`pg${p.id}`} style={{ position: 'absolute', left: (p.x - 9) * s, top: (p.y + 2) * s, width: 18 * s, height: 6 * s, borderRadius: 4 * s, backgroundColor: glow }} />,
+      ];
+      if (rare && p.armed) {
+        const beam = 0.25 + 0.15 * Math.sin(g.time * 3 + p.id);
+        nodes.push(<View key={`pb${p.id}`} style={{ position: 'absolute', left: (p.x - 2) * s, top: (p.y - 34) * s, width: 4 * s, height: 36 * s, backgroundColor: rgba(f!.color, beam) }} />);
+      }
+      nodes.push(sprite(weaponSprite(p.weapon!, p.forge), p.x, p.y + bob, 15 * grow, { transform: [{ rotate: '-30deg' }] }, `p${p.id}`));
+      layers.push({ y: p.y - 4, node: nodes });
       continue;
     }
-    layers.push({ y: p.y - 4, node: [sprite(`items_${p.kind}`, p.x, p.y + bob, 16, undefined, `p${p.id}`)] });
+    layers.push({ y: p.y - 4, node: [sprite(`items_${p.kind}`, p.x, p.y + bob, 16 * grow, undefined, `p${p.id}`)] });
   }
   layers.sort((a, b) => a.y - b.y);
 
@@ -1087,9 +1112,9 @@ export default function GameScreen({
             </View>
           </View>
           <View style={styles.lamp}>
-            <Sprite name={`weapons_${h.weapon}` as ImgKey} size={16} />
-            <PixelText size={7} color={COLORS.light}>
-              {`${WEAPONS[h.weapon].name.toUpperCase()}${h.weaponLv ? ` +${h.weaponLv}` : ''}`}
+            <Sprite name={weaponSprite(h.weapon, h.forge) as ImgKey} size={16} />
+            <PixelText size={7} color={h.forge ? FORGES[h.forge].color : COLORS.light}>
+              {`${weaponName(h.weapon, h.forge).toUpperCase()}${h.weaponLv ? ` +${h.weaponLv}` : ''}`}
             </PixelText>
           </View>
           {h.boons.length > 0 && (

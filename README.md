@@ -96,6 +96,19 @@ Every hero has a full set of animated poses: idle, walk, attack, dodge roll and 
 Twenty-one weapons. Any owned weapon fits any hero (choose it on the hero screen), and chests on the
 voyage drop weapons you can try for the rest of a run.
 
+**Forged weapons (105 more).** Weapons found as loot may come forged in one of five metals: every
+weapon in every forge, each with its own name and art (*Tansong Kampilan*, *Pilak na Kris*, *Gintong
+Sibat*, *Bulalakaw na Pana*, *Pinagpalang Itak*). Chests, champions and every great spirit drop them;
+luckier sources and deeper islands turn up rarer metals. Swapping leaves the old weapon on the ground.
+
+| Forge | Rarity | Effect |
+|---|---|---|
+| Tanso (bronze) | karaniwan | +15% damage |
+| Pilak (silver) | di-karaniwan | +20% damage, quicker; half again against the aswang, manananggal and tiyanak |
+| Ginto (gold) | bihira | +30% damage; creatures it fells drop more barya |
+| Bulalakaw (star-iron) | napakabihira | +45% damage, more true blows |
+| Diwata (blessed) | alamat | +60% damage, quicker; powers charge half again faster |
+
 | Weapon | Style |
 |---|---|
 | Kampilan | Long blade, cuts enemy shots out of the air |

@@ -324,6 +324,46 @@ export interface Loadout {
   charm?: CharmId;
 }
 
+// ---------------------------------------------------------------- forged weapons
+/**
+ * Every weapon can also be found forged in one of five metals, as loot from chests, champions and
+ * great spirits: 21 weapons x 5 forges. A forge multiplies the weapon's own strengths; the rarer it
+ * is, the more it does.
+ */
+export type ForgeId = 'tanso' | 'pilak' | 'ginto' | 'bulalakaw' | 'diwata';
+export interface ForgeDef {
+  id: ForgeId;
+  name: string; // the metal, in Tagalog
+  en: string;
+  rarity: string; // how rare, in Tagalog, shown when it drops
+  color: string;
+  dmg: number; // damage multiplier
+  rate: number; // multiplier on the time between attacks (below 1 is quicker)
+  crit: number; // added chance of a true blow
+  light: number; // multiplier on the light (and ultimate) a blow earns
+  desc: string;
+  weight: number; // how often it drops, against 42 for a plain weapon
+}
+export const FORGES: Record<ForgeId, ForgeDef> = {
+  tanso: { id: 'tanso', name: 'Tanso', en: 'Bronze', rarity: 'KARANIWAN', color: '#e2965a', dmg: 1.15, rate: 1, crit: 0, light: 1, desc: '+15% damage.', weight: 30 },
+  pilak: { id: 'pilak', name: 'Pilak', en: 'Silver', rarity: 'DI-KARANIWAN', color: '#dfe8f5', dmg: 1.2, rate: 0.9, crit: 0, light: 1, desc: '+20% damage, quicker. Half again against the aswang and her kin.', weight: 16 },
+  ginto: { id: 'ginto', name: 'Ginto', en: 'Gold', rarity: 'BIHIRA', color: '#ffcf5a', dmg: 1.3, rate: 1, crit: 0, light: 1, desc: '+30% damage. Every creature it fells drops more barya.', weight: 8 },
+  bulalakaw: { id: 'bulalakaw', name: 'Bulalakaw', en: 'Star-iron', rarity: 'NAPAKABIHIRA', color: '#aa98ee', dmg: 1.45, rate: 1, crit: 0.12, light: 1, desc: '+45% damage. Forged from a fallen star: more true blows.', weight: 3.5 },
+  diwata: { id: 'diwata', name: 'Diwata', en: 'Blessed', rarity: 'ALAMAT', color: '#82eed6', dmg: 1.6, rate: 0.85, crit: 0, light: 1.5, desc: '+60% damage, quicker. Blessed by a diwata: powers charge half again faster.', weight: 1.2 },
+};
+export const FORGE_IDS = Object.keys(FORGES) as ForgeId[];
+
+/** Tagalog links an adjective to its noun with -ng after a vowel, -g after n, and "na" otherwise. */
+const FORGED_AS: Record<ForgeId, string> = { tanso: 'Tansong', pilak: 'Pilak na', ginto: 'Gintong', bulalakaw: 'Bulalakaw na', diwata: 'Pinagpalang' };
+
+/** A weapon's name as found: "Gintong Kampilan", "Pilak na Kris", or plainly "Kampilan". */
+export function weaponName(w: WeaponId, forge?: ForgeId) {
+  return forge ? `${FORGED_AS[forge]} ${WEAPONS[w].name}` : WEAPONS[w].name;
+}
+
+/** Silver bites the night creatures of the old stories harder. */
+export const SILVER_BANE: EnemyType[] = ['aswang', 'manananggal', 'tiyanak'];
+
 export function defaultLoadout(hero: HeroId): Loadout {
   return { hero, weapon: HEROES.find((h) => h.id === hero)!.weapon, perks: { ...NO_PERKS } };
 }

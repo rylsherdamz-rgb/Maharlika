@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { IMG } from '../assets';
-import { BOONS, CharmId, CHARMS, HEROES, RelicId, RELICS, WeaponId, WEAPONS } from '../game/data';
+import { BOONS, CharmId, CHARMS, FORGE_IDS, FORGES, HEROES, RelicId, RELICS, WeaponId, weaponName, WEAPONS } from '../game/data';
 import { getSave } from '../save';
 import { Bio, CREATURE_BIOS, DEITY_SOURCE, GUARDIAN_BIOS, HALIYA_BIO, PLACE_BIOS, WEAPON_LORE, WORLD_BIOS } from '../game/story';
 import { C, Screen, Scroll, SecondaryButton, Tabs } from '../kit';
@@ -21,6 +21,15 @@ const DEITY_BIOS: Bio[] = Object.values(BOONS).map((b) => ({
   source: DEITY_SOURCE,
 }));
 
+/** A line on each forge, for the Alamat. */
+const FORGE_LORE: Record<(typeof FORGE_IDS)[number], string> = {
+  tanso: 'Bronze, the old metal of the agung and the lantaka. Any weapon can be found cast in it, a little heavier and a little harder-hitting.',
+  pilak: 'Silver. The old stories say it burns the aswang and everything that walks with her at night; a silvered blade or shot strikes them half again as hard.',
+  ginto: 'Gold, the metal of the old datus, found in the hoards of the islands. A golden weapon hits hard, and the creatures it fells shake loose more barya.',
+  bulalakaw: 'Bulalakaw is a falling star. Iron that came down from the sky is forged rarely, and lands true blows more often than any other.',
+  diwata: 'A weapon a diwata has blessed. The rarest find of all: it strikes hardest and quickest, and the gods\' light gathers in it faster.',
+};
+
 const ARMS_BIOS: Bio[] = [
   ...(Object.keys(WEAPONS) as WeaponId[]).map((w) => ({
     id: `weapon_${w}`,
@@ -38,6 +47,15 @@ const ARMS_BIOS: Bio[] = [
     facts: [['In the game', CHARMS[c].desc]] as [string, string][],
     story: [CHARMS[c].lore],
     source: 'Folk belief',
+  })),
+  // the five forges a weapon can be found in
+  ...FORGE_IDS.map((f) => ({
+    id: `forge_${f}`,
+    name: FORGES[f].name,
+    epithet: `Forge · ${FORGES[f].en}`,
+    sprite: `weapons_kampilan_${f}` as Bio['sprite'],
+    facts: [['Rarity', FORGES[f].rarity], ['Effect', FORGES[f].desc], ['For example', weaponName('kampilan', f)]] as [string, string][],
+    story: [FORGE_LORE[f]],
   })),
 ];
 

@@ -9,6 +9,9 @@ import {
   BulletSprite,
   CharmId,
   DIFFICULTIES,
+  FORGE_IDS,
+  ForgeId,
+  FORGES,
   Difficulty,
   ENEMIES,
   EnemyType,
@@ -19,12 +22,14 @@ import {
   RELIC_OF,
   RelicId,
   RELICS,
+  SILVER_BANE,
   ULT_MAX,
   VowId,
   WEAPON_LV_BONUS,
   WEAPON_LV_MAX,
   WeaponId,
   WEAPONS,
+  weaponName,
 } from './data';
 import roomData from './rooms.json';
 import { bossDialogue, CAVE, DialogueLine, HALIYA_LINES, PORT, SHORE, STAGE_ALTS, STAGES } from './story';
@@ -82,6 +87,7 @@ export interface Hero {
   walk: number;
   skillHits: number; // skill-burst shots that may still strike the Bakunawa this cast
   weapon: WeaponId;
+  forge?: ForgeId; // the metal it was forged in, for a weapon found as loot
   ult: number; // the ultimate meter, 0..ULT_MAX
   charge: number; // how fast light and the ultimate fill (the liwanag perk)
   shield: number; // Banog's kalasag: seconds left, blocks all harm
@@ -253,6 +259,7 @@ export interface Pickup {
   y: number;
   t: number;
   weapon?: WeaponId;
+  forge?: ForgeId;
   /** false for a weapon a hero just put down, until every hero steps away from it */
   armed?: boolean;
 }
@@ -1123,7 +1130,7 @@ export function addText(g: Game, x: number, y: number, text: string, color: stri
   g.texts.push({ id: g.nextId++, x, y, text, color, t: big ? 1.1 : 0.8, vx: rand(-14, 14), big: big || undefined });
 }
 
-function dropPickup(g: Game, kind: PickupKind, x: number, y: number, weapon?: WeaponId) {
+function dropPickup(g: Game, kind: PickupKind, x: number, y: number, weapon?: WeaponId, forge?: ForgeId) {
   if (kind === 'potion_health' && sworn(g, 'gutom')) kind = 'energy_orb';
   let px = x + rand(-4, 4);
   let py = y + rand(-4, 4);
@@ -1131,7 +1138,33 @@ function dropPickup(g: Game, kind: PickupKind, x: number, y: number, weapon?: We
   // the rock would sit where no hero can stand, so it rolls out to open floor (coins and light fly
   // to the crew on their own)
   if (kind !== 'coin' && kind !== 'energy_orb' && !boxFree(g, px, py, 5)) ({ x: px, y: py } = floorNear(g, px, py, []));
-  g.pickups.push({ id: g.nextId++, kind, x: px, y: py, t: 0, weapon, armed: true });
+  g.pickups.push({ id: g.nextId++, kind, x: px, y: py, t: 0, weapon, forge, armed: true });
+}
+
+/**
+ * The forge of a weapon found as loot, or none for a plain one. Luckier sources (a great kaban, a
+ * great spirit) and deeper, harder islands turn up rarer metals.
+ */
+export function rollForge(g: Game, luck: number): ForgeId | undefined {
+  const deep = luck + (g.route[g.stage]?.tier ?? 1) * 0.25 + g.diff.id * 0.3;
+  const table: [ForgeId | undefined, number][] = [[undefined, 42], ...FORGE_IDS.map((f, i): [ForgeId, number] => [f, FORGES[f].weight * (1 + deep * (i + 1) * 0.35)])];
+  let r = Math.random() * table.reduce((a, [, w]) => a + w, 0);
+  for (const [f, w] of table) if ((r -= w) <= 0) return f;
+  return undefined;
+}
+
+/** A weapon found as loot: one nobody in the crew is holding, forged by luck, its rarity called out. */
+function dropLoot(g: Game, x: number, y: number, luck: number, forged = false) {
+  const held = g.heroes.map((h) => h.weapon);
+  const loot = (Object.keys(WEAPONS) as WeaponId[]).filter((w) => !held.includes(w));
+  const weapon = pick(loot.length ? loot : (Object.keys(WEAPONS) as WeaponId[]));
+  let forge = rollForge(g, luck);
+  while (forged && !forge) forge = rollForge(g, luck);
+  dropPickup(g, 'weapon', x, y, weapon, forge);
+  if (forge && forge !== 'tanso') {
+    addText(g, x, y - 18, `${FORGES[forge].rarity}!`, FORGES[forge].color, true);
+    addFx(g, 'sparkle', x, y - 6, 0.7, FORGES[forge].color);
+  }
 }
 
 /** Open a kaban: barya, fireflies, maybe herbs, and a weapon or a whetstone (a great one holds both). */
@@ -1144,9 +1177,7 @@ function openChest(g: Game, c: Chest) {
   for (let i = 0; i < coins; i++) dropPickup(g, 'coin', c.x, c.y + 8);
   for (let i = 0; i < (c.big ? 5 : 2); i++) dropPickup(g, 'energy_orb', c.x, c.y + 8);
   if (c.big || Math.random() < 0.4) dropPickup(g, 'potion_health', c.x, c.y + 8);
-  const held = g.heroes.map((h) => h.weapon);
-  const loot = (Object.keys(WEAPONS) as WeaponId[]).filter((w) => !held.includes(w));
-  const newWeapon = () => dropPickup(g, 'weapon', c.x + rand(-10, 10), c.y + 14, pick(loot));
+  const newWeapon = () => dropLoot(g, c.x + rand(-10, 10), c.y + 14, c.big ? 2 : 0.5);
   if (c.big) {
     newWeapon();
     dropPickup(g, 'whetstone', c.x - 8, c.y + 14);
@@ -1248,16 +1279,20 @@ export function damageEnemy(g: Game, e: Enemy, dmg: number, by?: Hero) {
   const garlic = by?.charm === 'bawang' && (e.type === 'aswang' || e.type === 'manananggal' || e.type === 'tiyanak') ? 1.4 : 1;
   const edge = by ? (1 + by.weaponLv * WEAPON_LV_BONUS) * (by.rally > 0 ? 1.4 : 1) : 1;
   // a true blow: only heroes land them, and they ring
-  const crit = !!by && Math.random() < CRIT_CHANCE;
+  const forge = by?.forge ? FORGES[by.forge] : null;
+  const crit = !!by && Math.random() < CRIT_CHANCE + (forge?.crit ?? 0);
+  // silver bites the aswang and her kin
+  const bane = by?.forge === 'pilak' && SILVER_BANE.includes(e.type) ? 1.5 : 1;
   const guard = e.lb ? landBossGuard(e, by) : 1;
-  const d = Math.round(dmg * (by?.mods.dmg ?? 1) * edge * (stunned ? 2 : 1) * garlic * guard * (crit ? CRIT_MULT : 1) * 10) / 10;
+  const d = Math.round(dmg * (by?.mods.dmg ?? 1) * edge * (stunned ? 2 : 1) * garlic * bane * guard * (crit ? CRIT_MULT : 1) * 10) / 10;
   e.hp -= d;
   if (by && e.lb) landBossHurt(g, e, by);
   e.flash = 0.1;
   if (by && g.fx.length < 40) addFx(g, 'hit', e.x + rand(-3, 3), e.y + rand(-3, 3), 0.18);
   if (by) {
-    by.light = Math.min(LIGHT_MAX, by.light + d * 1.3 * by.charge);
-    by.ult = Math.min(ULT_MAX, by.ult + d * 0.25 * by.charge);
+    const blessed = forge?.light ?? 1;
+    by.light = Math.min(LIGHT_MAX, by.light + d * 1.3 * by.charge * blessed);
+    by.ult = Math.min(ULT_MAX, by.ult + d * 0.25 * by.charge * blessed);
   }
   if (crit) {
     addText(g, e.x, e.y - 12, `${Math.round(d)}!`, '#ffba48', true);
@@ -1328,7 +1363,11 @@ function killEnemy(g: Game, e: Enemy, by?: Hero) {
     // a champion carries a whetstone or herbs
     dropPickup(g, Math.random() < 0.5 ? 'whetstone' : 'potion_health', e.x, e.y);
     addText(g, e.x, e.y - 18, 'KAMPEON!', '#ffba48');
+    // and now and then a weapon, forged more often than not
+    if (Math.random() < 0.15) dropLoot(g, e.x + 8, e.y, 1);
   }
+  // every great spirit leaves a forged weapon behind
+  if (ENEMIES[e.type].boss) dropLoot(g, e.x, e.y + 10, 3, true);
   // the great creatures carry a mutya
   const relic = RELIC_OF[e.type];
   if (relic && (ENEMIES[e.type].boss || (g.cave && e.elite))) applyRelic(g, relic, e.x, e.y);
@@ -1341,7 +1380,9 @@ function killEnemy(g: Game, e: Enemy, by?: Hero) {
   }
   if (by) by.ult = Math.min(ULT_MAX, by.ult + 8 * by.charge);
   const def = ENEMIES[e.type];
-  for (let i = 0; i < def.coins * (e.elite ? 5 : 1); i++) dropPickup(g, 'coin', e.x, e.y);
+  // a golden weapon shakes loose more barya
+  const gold = by?.forge === 'ginto' ? 2 : 0;
+  for (let i = 0; i < def.coins * (e.elite ? 5 : 1) + gold; i++) dropPickup(g, 'coin', e.x, e.y);
   const orbs = def.boss ? 10 : e.elite ? 5 : 1 + Math.floor(Math.random() * 2);
   for (let i = 0; i < orbs; i++) dropPickup(g, 'energy_orb', e.x, e.y);
   if (Math.random() < 0.06 + Math.max(...g.heroes.map((h) => h.mods.herbs))) dropPickup(g, 'potion_health', e.x, e.y);
@@ -1962,9 +2003,11 @@ function updateHero(g: Game, h: Hero, input: Input, dt: number) {
   }
 
   const w = WEAPONS[h.weapon];
+  const forge = h.forge ? FORGES[h.forge] : null;
+  const hit = w.damage * (forge?.dmg ?? 1);
   if (input.attack && h.atkCd <= 0 && h.dagit <= 0) {
     if (w.melee) {
-      slash(g, h, h.aim, w.radius * m.reach, ((w.arc ?? 75) * Math.PI) / 180, w.damage);
+      slash(g, h, h.aim, w.radius * m.reach, ((w.arc ?? 75) * Math.PI) / 180, hit);
       h.swing = 0.14;
       h.swingAim = h.aim;
       sfx(g, 'slash');
@@ -1975,7 +2018,7 @@ function updateHero(g: Game, h: Hero, input: Input, dt: number) {
       const n = w.count ?? 1;
       for (let i = 0; i < n; i++) {
         const fan = n > 1 ? (i / (n - 1) - 0.5) * 2 * w.spread : rand(-w.spread, w.spread);
-        const b = shoot(g, gx, gy, h.aim + fan, w.speed, w.damage, true, w.sprite!, w.radius, w.pierce || m.pierce, w.poison);
+        const b = shoot(g, gx, gy, h.aim + fan, w.speed, hit, true, w.sprite!, w.radius, w.pierce || m.pierce, w.poison);
         b.owner = h.slot;
         b.splash = w.splash;
         b.hold = w.hold;
@@ -1983,7 +2026,7 @@ function updateHero(g: Game, h: Hero, input: Input, dt: number) {
       }
       sfx(g, w.sprite === 'shot_arrow' ? 'bow' : w.sprite === 'shot_spirit' ? 'orb' : w.sprite === 'shot_ball' ? 'burst' : 'dart');
     }
-    h.atkCd = w.rate * m.rate * (h.rally > 0 ? 0.7 : 1);
+    h.atkCd = w.rate * (forge?.rate ?? 1) * m.rate * (h.rally > 0 ? 0.7 : 1);
     h.atkAnim = Math.min(0.2, h.atkCd);
   }
 }
@@ -2936,10 +2979,11 @@ function updatePickups(g: Game, dt: number) {
       if (!p.armed && standing(g).every((o) => dist(o.x, o.y, p.x, p.y) > 14)) p.armed = true;
       if (d < 8 && p.armed && !h.down) {
         // swap: the old weapon stays on the ground, in case they change their mind
-        const old = h.weapon;
+        const [old, oldForge] = [h.weapon, h.forge];
         h.weapon = p.weapon!;
-        keep.push({ id: g.nextId++, kind: 'weapon', x: p.x, y: p.y, t: 0, weapon: old, armed: false });
-        addText(g, h.x, h.y - 14, WEAPONS[h.weapon].name.toUpperCase(), '#ffba48');
+        h.forge = p.forge;
+        keep.push({ id: g.nextId++, kind: 'weapon', x: p.x, y: p.y, t: 0, weapon: old, forge: oldForge, armed: false });
+        addText(g, h.x, h.y - 14, weaponName(h.weapon, h.forge).toUpperCase(), h.forge ? FORGES[h.forge].color : '#ffba48');
         addFx(g, 'sparkle', h.x, h.y - 6, 0.5);
         sfx(g, 'boon');
         continue;
