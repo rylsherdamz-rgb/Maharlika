@@ -84,7 +84,7 @@ export default function SelectScreen({
               return (
                 <Card key={h.id} selected={h.id === sel} locked={!mine} onPress={() => setSel(h.id)} style={[styles.heroCard, { width: cardW }]}>
                   <Sprite name={`heroes_${h.id}_${h.id === sel ? t % 2 : 0}` as ImgKey} size={cardW - 22} />
-                  <PixelText size={7} color={h.id === sel ? C.gold : C.dim}>
+                  <PixelText size={7} fit color={h.id === sel ? C.gold : C.dim}>
                     {h.name.toUpperCase()}
                   </PixelText>
                 </Card>

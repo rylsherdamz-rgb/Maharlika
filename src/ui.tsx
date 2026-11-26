@@ -34,15 +34,21 @@ export function PixelText({
   color = COLORS.text,
   style,
   shadow = true,
+  fit = false,
 }: {
   children: React.ReactNode;
   size?: number;
   color?: string;
   style?: StyleProp<TextStyle>;
   shadow?: boolean;
+  /** Keep to one line, shrinking the text to fit (names in narrow cards on small phones). */
+  fit?: boolean;
 }) {
   return (
     <Text
+      numberOfLines={fit ? 1 : undefined}
+      adjustsFontSizeToFit={fit}
+      minimumFontScale={fit ? 0.55 : undefined}
       style={[
         {
           fontFamily: size >= 12 ? FONT_BOLD : FONT,
