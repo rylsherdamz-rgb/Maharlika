@@ -1117,7 +1117,13 @@ export function addText(g: Game, x: number, y: number, text: string, color: stri
 
 function dropPickup(g: Game, kind: PickupKind, x: number, y: number, weapon?: WeaponId) {
   if (kind === 'potion_health' && sworn(g, 'gutom')) kind = 'energy_orb';
-  g.pickups.push({ id: g.nextId++, kind, x: x + rand(-4, 4), y: y + rand(-4, 4), t: 0, weapon, armed: true });
+  let px = x + rand(-4, 4);
+  let py = y + rand(-4, 4);
+  // herbs, whetstones and weapons lie where they fall: one dropped by a creature that died against
+  // the rock would sit where no hero can stand, so it rolls out to open floor (coins and light fly
+  // to the crew on their own)
+  if (kind !== 'coin' && kind !== 'energy_orb' && !boxFree(g, px, py, 5)) ({ x: px, y: py } = floorNear(g, px, py, []));
+  g.pickups.push({ id: g.nextId++, kind, x: px, y: py, t: 0, weapon, armed: true });
 }
 
 /** Open a kaban: barya, fireflies, maybe herbs, and a weapon or a whetstone (a great one holds both). */

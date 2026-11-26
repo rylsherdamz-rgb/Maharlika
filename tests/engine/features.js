@@ -566,6 +566,22 @@ test('the objective line says what to do next', () => {
   assert.equal(g.dialog, null);
 });
 
+test('loot dropped by a creature felled against the rock rolls out to where a hero can reach it', () => {
+  for (let trial = 0; trial < 10; trial++) {
+    const g = island();
+    let rock = null;
+    for (let y = 2; y < g.grid.length - 2 && !rock; y++)
+      for (let x = 2; x < g.grid[0].length - 2 && !rock; x++)
+        if (g.grid[y][x] !== 0 && g.grid[y][x] !== 4 && g.grid[y][x + 1] === 0) rock = { x: (x + 0.5) * E.TILE, y: (y + 0.5) * E.TILE };
+    const e = E.spawnEnemy(g, 'kapre', rock.x, rock.y, true); // a champion: it carries a whetstone or herbs
+    e.spawn = 0;
+    E.damageEnemy(g, e, e.hp + 50, g.heroes[0]);
+    const loot = g.pickups.filter((p) => p.kind !== 'coin' && p.kind !== 'energy_orb');
+    assert.ok(loot.length > 0, 'the champion dropped nothing');
+    for (const p of loot) assert.ok(E.boxFree(g, p.x, p.y, 5), `${p.kind} left in the rock at (${p.x.toFixed(0)}, ${p.y.toFixed(0)})`);
+  }
+});
+
 test("a cave guardian felled against the rock leaves its kaban on open floor, named before the steps", () => {
   for (let trial = 0; trial < 10; trial++) {
     const g = island();
