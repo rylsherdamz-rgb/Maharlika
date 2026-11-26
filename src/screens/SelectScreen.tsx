@@ -33,6 +33,16 @@ function Chip({ icon, label, on, disabled, onPress }: { icon?: ImgKey; label: st
  * Choose a hero, the weapon they carry and the charm you wear. Any owned weapon fits any hero.
  * `join` is the path for boarding a friend's crew.
  */
+/**
+ * A name's text size that fits its card on one line: Pixelify Sans runs up to 0.62 em a letter, and
+ * PixelText sets 1.45 px of font per unit of size. The card loses 12 px to padding and border.
+ * (fit on PixelText shrinks text on phones; the web ignores it, so the size is worked out here.)
+ */
+function nameSize(name: string, cardW: number) {
+  const fits = (cardW - 12) / (name.length * 0.62 * 1.45);
+  return Math.max(4, Math.min(7, Math.floor(fits * 2) / 2));
+}
+
 export default function SelectScreen({
   join = false,
   onBack,
@@ -84,7 +94,7 @@ export default function SelectScreen({
               return (
                 <Card key={h.id} selected={h.id === sel} locked={!mine} onPress={() => setSel(h.id)} style={[styles.heroCard, { width: cardW }]}>
                   <Sprite name={`heroes_${h.id}_${h.id === sel ? t % 2 : 0}` as ImgKey} size={cardW - 22} />
-                  <PixelText size={7} fit color={h.id === sel ? C.gold : C.dim}>
+                  <PixelText size={nameSize(h.name, cardW)} fit color={h.id === sel ? C.gold : C.dim}>
                     {h.name.toUpperCase()}
                   </PixelText>
                 </Card>
