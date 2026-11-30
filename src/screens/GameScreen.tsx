@@ -116,6 +116,80 @@ function rgba(hex: string, a: number) {
   return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
 }
 
+/** easeOutBack: overshoots a little past 1, then settles. For things that land. */
+const easeBack = (k: number) => {
+  const c = 1.9;
+  const x = Math.max(0, Math.min(1, k)) - 1;
+  return 1 + (c + 1) * x * x * x + c * x * x;
+};
+
+/**
+ * The title drop. An island's name falls in letter by letter and lands with a bounce, its Baybayin
+ * settles above it, a gold rule wipes out from the middle, and the line beneath types itself in.
+ * Short calls (ALON 2/3) punch in instead. Everything lifts away in the last 0.4 s.
+ */
+function TitleDrop({ banner, age, width, top }: { banner: NonNullable<Game['banner']>; age: number; width: number; top: number }) {
+  const out = Math.min(1, banner.t / 0.4);
+  const exit = { opacity: out, transform: [{ translateY: -(1 - out) * 12 }] };
+  if (!banner.baybayin) {
+    const k = easeBack(age / 0.25);
+    return (
+      <View pointerEvents="none" style={[styles.banner, { top }, exit]}>
+        <View style={{ transform: [{ scale: 1.8 - 0.8 * k }], opacity: Math.min(1, age / 0.1) }}>
+          <PixelText size={16} color={COLORS.gold}>
+            {banner.text}
+          </PixelText>
+        </View>
+        {banner.sub && (
+          <PixelText size={9} color={COLORS.text} style={{ marginTop: 4, maxWidth: width * 0.6, textAlign: 'center', opacity: Math.min(1, age / 0.4) }}>
+            {banner.sub}
+          </PixelText>
+        )}
+      </View>
+    );
+  }
+  const letters = [...banner.text];
+  const STAGGER = 0.045;
+  const FALL = 0.32;
+  const landed = letters.length * STAGGER + FALL; // when the last letter is down
+  const glyph = Math.min(1, Math.max(0, (age - landed * 0.6) / 0.35));
+  const rule = easeBack((age - landed) / 0.3);
+  const typed = banner.sub ? banner.sub.slice(0, Math.max(0, Math.floor((age - landed - 0.15) * 45))) : '';
+  return (
+    <View pointerEvents="none" style={[styles.banner, { top }, exit]}>
+      <View style={{ opacity: glyph, transform: [{ scale: 1.4 - 0.4 * glyph }] }}>
+        <BaybayinText size={18} color={COLORS.light}>
+          {banner.baybayin}
+        </BaybayinText>
+      </View>
+      <View style={{ flexDirection: 'row' }}>
+        {letters.map((ch, i) => {
+          const k = (age - i * STAGGER) / FALL;
+          return (
+            <View key={i} style={{ opacity: Math.min(1, Math.max(0, k * 3)), transform: [{ translateY: -46 * (1 - easeBack(k)) }] }}>
+              <PixelText size={16} color={COLORS.gold}>
+                {ch === ' ' ? '\u00a0' : ch}
+              </PixelText>
+            </View>
+          );
+        })}
+      </View>
+      <View style={{ height: 2, marginTop: 3, width: Math.max(0, Math.min(1.1, rule)) * Math.min(width * 0.5, letters.length * 14), backgroundColor: COLORS.gold, opacity: 0.85 }} />
+      {banner.sub && (
+        // the whole line is laid out unseen, so it keeps its place; the typed part is drawn over it
+        <View style={{ marginTop: 4, maxWidth: width * 0.6 }}>
+          <PixelText size={9} color={COLORS.text} style={{ opacity: 0, textAlign: 'left' }}>
+            {banner.sub}
+          </PixelText>
+          <PixelText size={9} color={COLORS.text} style={{ position: 'absolute', left: 0, top: 0, right: 0, textAlign: 'left' }}>
+            {typed}
+          </PixelText>
+        </View>
+      )}
+    </View>
+  );
+}
+
 export default function GameScreen({
   loadouts,
   run,
@@ -136,6 +210,8 @@ export default function GameScreen({
   const safe = useSafeAreaInsets();
   const gameRef = useRef<Game>(null as unknown as Game);
   const remarkRef = useRef<string | null>(null);
+  // when the banner now showing first appeared (wall clock), so its title can drop in from the start
+  const bannerSeen = useRef<{ key: string; at: number } | null>(null);
   if (!gameRef.current) {
     // a voyage carries its story: Haliya's greeting from earlier runs, and the islands' people
     const voyage = run.mode === 'voyage' && link?.role !== 'client';
@@ -433,6 +509,9 @@ export default function GameScreen({
 
   // ------------------------------------------------------------ render
   const g = link?.role === 'client' ? blendGame(prevRef.current, gameRef.current, (Date.now() - recvAt.current) / TICK_MS) : gameRef.current;
+  const bannerKey = g.banner ? `${g.stage}:${g.banner.text}:${g.banner.sub ?? ''}` : '';
+  if (bannerKey && bannerSeen.current?.key !== bannerKey) bannerSeen.current = { key: bannerKey, at: Date.now() };
+  const bannerAge = bannerKey ? (Date.now() - bannerSeen.current!.at) / 1000 : 0;
   const h = g.heroes[slot] ?? g.heroes[0];
   const s = Math.min(W / ROOM_W, H / ROOM_H);
   // trauma shake: squared so small knocks barely move and big ones punch, swayed by smooth sines
@@ -1144,19 +1223,7 @@ export default function GameScreen({
         );
       })()}
 
-      {g.banner && !tr && (
-        <View pointerEvents="none" style={[styles.banner, { top: H * 0.26 }]}>
-          {g.banner.baybayin && <BaybayinText size={18} color={COLORS.light}>{g.banner.baybayin}</BaybayinText>}
-          <PixelText size={16} color={COLORS.gold}>
-            {g.banner.text}
-          </PixelText>
-          {g.banner.sub && (
-            <PixelText size={9} color={COLORS.text} style={{ marginTop: 4, maxWidth: W * 0.6, textAlign: 'center' }}>
-              {g.banner.sub}
-            </PixelText>
-          )}
-        </View>
-      )}
+      {g.banner && !tr && <TitleDrop banner={g.banner} age={bannerAge} width={W} top={H * 0.26} />}
 
       {g.titleCard && !g.dialog && (
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
