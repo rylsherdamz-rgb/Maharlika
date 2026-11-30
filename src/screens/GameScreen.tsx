@@ -962,6 +962,15 @@ export default function GameScreen({
             );
           }
           if (f.kind === 'star') return sprite('projectiles_shot_star', f.x, f.y - k * 10, 10, { opacity: 1 - k }, `fx${f.id}`);
+          if (f.kind === 'muzzle') {
+            // the flash at a gun's mouth: big on the first frame, gone in a blink
+            const deg = ((f.angle ?? 0) * 180) / Math.PI;
+            return sprite('fx_muzzle', f.x, f.y, 14 * (1.2 - k * 0.6), { transform: [{ rotate: `${deg}deg` }], opacity: 1 - k * 0.5 }, `fx${f.id}`);
+          }
+          if (f.kind === 'smoke') {
+            // powder smoke: a grey puff that swells, drifts up and thins out
+            return sprite(`fx_poof_${Math.min(2, Math.floor(k * 3))}`, f.x, f.y - k * 8, 12 + k * 10, { tintColor: '#c9c4b8', opacity: 0.7 * (1 - k) }, `fx${f.id}`);
+          }
           const n = FX_FRAMES[f.kind];
           const size = f.kind === 'poof' ? 18 : f.kind === 'heal' ? 10 : 8;
           return sprite(`fx_${f.kind}_${Math.min(n - 1, Math.floor(k * n))}`, f.x, f.y - (f.kind === 'heal' ? k * 8 : 0), size, undefined, `fx${f.id}`);

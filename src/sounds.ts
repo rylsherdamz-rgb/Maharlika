@@ -12,6 +12,7 @@ export const SOUNDS = {
   sfx_defeat: require('../assets/sounds/sfx_defeat.wav'),
   sfx_dodge: require('../assets/sounds/sfx_dodge.wav'),
   sfx_gong: require('../assets/sounds/sfx_gong.wav'),
+  sfx_gun: require('../assets/sounds/sfx_gun.wav'),
   sfx_heal: require('../assets/sounds/sfx_heal.wav'),
   sfx_hit: require('../assets/sounds/sfx_hit.wav'),
   sfx_hurt: require('../assets/sounds/sfx_hurt.wav'),

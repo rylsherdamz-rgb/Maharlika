@@ -239,6 +239,15 @@ def sfx():
     return s
 
 
+def later_sfx():
+    s = {}
+    # a black-powder shot: the crack of the charge over a low thump, and a hiss of smoke after
+    crack = shape(highpass(noise(0.09), 1800), 0.0005, 7)
+    s["gun"] = mix(mix(shape(lowpass(noise(0.3), 4200, 260), 0.001, 4.5), crack, 0, 0.8),
+                   shape(tone(92, 0.24, "sine", f_end=38), 0.001, 4), 0, 0.9)
+    return s
+
+
 # ---------------------------------------------------------------- music
 def wrap(x, length):
     """Fold anything that rings past the loop point back onto the start, so the loop is seamless."""
@@ -310,6 +319,10 @@ def main():
     write("music_islands", music_islands(), 0.6, tail=False)
     write("music_bakunawa", music_bakunawa(), 0.6, tail=False)
     names += ["music_islands", "music_bakunawa"]
+    # added later: made after everything else so the shared noise stream stays the same for the rest
+    for name, x in later_sfx().items():
+        write("sfx_" + name, x)
+        names.append("sfx_" + name)
     write_registry(names)
     print(f"generated {len(names)} sounds")
 

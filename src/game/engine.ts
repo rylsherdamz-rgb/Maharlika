@@ -186,7 +186,7 @@ export interface Gong {
 export type SoundId =
   | 'slash' | 'bow' | 'orb' | 'dart' | 'hit' | 'kill' | 'hurt' | 'dodge' | 'skill' | 'coin' | 'light' | 'heal'
   | 'boon' | 'sail' | 'roar' | 'splash' | 'burst' | 'shot' | 'bite' | 'slam' | 'wave' | 'summon' | 'gong'
-  | 'stun' | 'defeat' | 'victory' | 'lose' | 'click' | 'relic' | 'chest' | 'levelup' | 'crit';
+  | 'stun' | 'defeat' | 'victory' | 'lose' | 'click' | 'relic' | 'chest' | 'levelup' | 'crit' | 'gun';
 
 export interface Bullet {
   id: number;
@@ -226,7 +226,7 @@ export interface Stop {
 }
 
 /** A visual flourish from an ultimate or an explosion. */
-export type FxKind = 'bolt' | 'boom' | 'star' | 'ring' | 'dust' | 'hit' | 'poof' | 'sparkle' | 'heal' | 'rally' | 'cast';
+export type FxKind = 'bolt' | 'boom' | 'star' | 'ring' | 'dust' | 'hit' | 'poof' | 'sparkle' | 'heal' | 'rally' | 'cast' | 'muzzle' | 'smoke';
 export interface Fx {
   id: number;
   kind: FxKind;
@@ -235,6 +235,7 @@ export interface Fx {
   t: number;
   max: number;
   color?: string; // tint, for the hero-colored cast burst
+  angle?: number; // which way it points (a muzzle flash)
 }
 
 /** Something on the ground that goes off: a cursed jar, a venom pool, a thrown boulder, a falling shell. */
@@ -1773,8 +1774,28 @@ function updateHazards(g: Game, dt: number) {
   g.hazards = keep;
 }
 
-export function addFx(g: Game, kind: Fx['kind'], x: number, y: number, t: number, color?: string) {
-  g.fx.push({ id: g.nextId++, kind, x, y, t, max: t, color });
+export function addFx(g: Game, kind: Fx['kind'], x: number, y: number, t: number, color?: string, angle?: number) {
+  g.fx.push({ id: g.nextId++, kind, x, y, t, max: t, color, angle });
+}
+
+/**
+ * A firearm going off, felt in proportion to its weight: a flash at the muzzle always; smoke, a
+ * shove back and a harder shake for the long guns; and for the culverin a beat of held time.
+ * The shake moves the camera, the shove moves the hero (a small, real step back).
+ */
+const GUN_FEEL = {
+  light: { shake: 0.05, kick: 0, smoke: false, stop: 0 },
+  heavy: { shake: 0.14, kick: 4, smoke: true, stop: 0 },
+  cannon: { shake: 0.3, kick: 9, smoke: true, stop: 0.05 },
+} as const;
+
+function gunFeel(g: Game, h: Hero, tier: keyof typeof GUN_FEEL, mx: number, my: number) {
+  const f = GUN_FEEL[tier];
+  addFx(g, 'muzzle', mx, my, tier === 'light' ? 0.07 : 0.1, undefined, h.aim);
+  if (f.smoke) addFx(g, 'smoke', mx + Math.cos(h.aim) * 4, my + Math.sin(h.aim) * 4, 0.5);
+  if (f.kick) moveBody(g, h, -Math.cos(h.aim) * f.kick, -Math.sin(h.aim) * f.kick, 5);
+  g.shake = Math.max(g.shake, f.shake);
+  if (f.stop) g.hitstop = Math.max(g.hitstop, f.stop);
 }
 
 export function addHazard(g: Game, kind: Hazard['kind'], x: number, y: number, r: number, t: number, dmg: number, owner?: number) {
@@ -2024,7 +2045,8 @@ function updateHero(g: Game, h: Hero, input: Input, dt: number) {
         b.hold = w.hold;
         if (w.seek) b.homing = 5;
       }
-      sfx(g, w.sprite === 'shot_arrow' ? 'bow' : w.sprite === 'shot_spirit' ? 'orb' : w.sprite === 'shot_ball' ? 'burst' : 'dart');
+      if (w.gun) gunFeel(g, h, w.gun, h.x + Math.cos(h.aim) * 10, h.y + 3 + Math.sin(h.aim) * 10);
+      sfx(g, w.gun === 'cannon' ? 'burst' : w.gun ? 'gun' : w.sprite === 'shot_arrow' || w.sprite === 'shot_fire' ? 'bow' : w.sprite === 'shot_spirit' ? 'orb' : w.sprite === 'shot_ball' ? 'burst' : 'dart');
     }
     h.atkCd = w.rate * (forge?.rate ?? 1) * m.rate * (h.rally > 0 ? 0.7 : 1);
     h.atkAnim = Math.min(0.2, h.atkCd);

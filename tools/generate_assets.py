@@ -1946,7 +1946,7 @@ def boss_props():
 
 
 # ---------------------------------------------------------------- forged weapons
-# Every weapon also comes forged in five metals, found as loot: 21 weapons x 5 forges = 105 more.
+# Every weapon also comes forged in five metals, found as loot: 30 weapons x 5 forges = 150 more.
 # Metal parts are recast in the forge's colour; wood, bamboo and cord take a little of it too, so even
 # a bow or a blowgun reads as gold or star-iron. The three rarest glow.
 FORGES = {
@@ -3460,6 +3460,107 @@ PROJECTILES.update({
     "shot_net": ["w.w.w...", ".www....", "wwWww...", ".www....", "w.w.w...", ""],
 })
 
+# ---------------------------------------------------------------- the gunsmiths of Tondo, and more blades
+# Five centuries without a conqueror, and the islands cast their own guns: the lantaka's bronze-founders
+# also made the luthang (matchlock), pistols, bell-mouthed escopeta and the long kulebrina (culverin).
+# The sumpak is a village pipe gun. All point right, like every weapon.
+WEAPONS.update({
+    "sundang": [
+        "", "", "", "", "",
+        "..........SSS...",
+        ".nnNy..SSSSSWS..",
+        ".nnNySSSSSSSSWS.",
+        "......SSSSSSSS..",
+    ],
+    "gunong": [
+        "", "", "", "", "",
+        "..y.............",
+        ".yNNNyySSSSSW...",
+        "..y...ysssss....",
+    ],
+    "tungkod": [
+        "", "", "", "", "", "", "",
+        "sNNNNNNNNNNNNNNs",
+        "snnnnnnnnnnnnnns",
+    ],
+    "pana_apoy": [
+        "", "",
+        "....nN..........",
+        "...n..N.........",
+        "..n....N........",
+        "..n.....N....O..",
+        ".n......N...OYO.",
+        ".wNNNNNNNNNNyYW.",
+        ".n......N...OYO.",
+        "..n.....N....O..",
+        "..n....N........",
+        "...n..N.........",
+        "....nN..........",
+    ],
+    "pistola": [
+        "", "", "", "",
+        "....s...........",
+        "....sSSSSSSSSSS.",
+        "...NNNNNNNyy....",
+        "..NNN.y.........",
+        ".nNN............",
+        ".nn.............",
+    ],
+    "luthang": [
+        "", "", "", "",
+        "....R...........",
+        "....yX..........",
+        "..NNNNSSSSSSSSSS",
+        ".nNNNNNNNNNNNs..",
+        "nnNN.y..........",
+        "nn..............",
+    ],
+    "escopeta": [
+        "", "", "", "",
+        ".............sS.",
+        "...yySSSSSSSSSS.",
+        ".nNNNNNNNNNNNsS.",
+        "nnN.y........sS.",
+        "nn..............",
+    ],
+    "sumpak": [
+        "", "", "", "",
+        "...sssssssssss..",
+        "..SSSSSSSSSSSSS.",
+        "...ssss.R.......",
+        "...NN...........",
+        "..nNN...........",
+        "..nn............",
+    ],
+    "kulebrina": [
+        "", "", "", "",
+        "..yyy...........",
+        ".yAAAyyyyyyyyyyy",
+        "kyAAAAAAAAAAAAAY",
+        ".yAAAyyyyyyyyyyy",
+        "..yyy...........",
+        "...nn......nn...",
+    ],
+})
+
+PROJECTILES.update({
+    "shot_bullet": ["", "", "", ".AYYW...", ".AYYW...", ""],
+    "shot_pellet": ["", "", "", "...SW...", "...sS...", ""],
+    "shot_cannon": ["..kkkk..", ".kSssskA", "kSWsssk.", "kSssssk.", "kssssKk.", ".kssKk..", "..kkkk.."],
+})
+
+# the flash at a gun's mouth, pointing right (the game turns it along the aim)
+MUZZLE = [
+    "...O..O.",
+    "....YO..",
+    ".AYWWYYA",
+    "AYWWWWYY",
+    ".AYWWYYA",
+    "....YO..",
+    "...O..O.",
+]
+
+
 # ---------------------------------------------------------------- effects: dust, sparks, puffs, glints
 def dust_fx(f):
     """Footstep / roll dust: a puff that grows and thins out (8x8)."""
@@ -4023,6 +4124,7 @@ def main():
         save(slash_fx(f), f"sprites/fx/slash_{f}.png", 4)
         save(fx_boom(f), f"sprites/fx/boom_{f}.png", 4)
     save(fx_bolt(), "sprites/fx/bolt.png", 4)
+    save(rows_to_img(MUZZLE, 8, 8, outline=False), "sprites/fx/muzzle.png")
     for f in range(2):
         save(hit_fx(f), f"sprites/fx/hit_{f}.png")
         save(sparkle_fx(f), f"sprites/fx/sparkle_{f}.png")

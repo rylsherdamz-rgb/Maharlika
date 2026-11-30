@@ -18,6 +18,7 @@ const TRACKS: Record<Track, number> = {
 const VOLUME: Partial<Record<SoundId, number>> = {
   hit: 0.45,
   shot: 0.3,
+  gun: 0.5,
   bow: 0.5,
   dart: 0.45,
   orb: 0.45,
@@ -27,7 +28,7 @@ const VOLUME: Partial<Record<SoundId, number>> = {
   dodge: 0.6,
 };
 /** Sounds that can fire many times a second get a few players so they overlap instead of cutting off. */
-const POOLED: SoundId[] = ['hit', 'shot', 'bow', 'dart', 'orb', 'slash', 'coin', 'light'];
+const POOLED: SoundId[] = ['hit', 'shot', 'gun', 'bow', 'dart', 'orb', 'slash', 'coin', 'light'];
 const MIN_GAP_MS = 45;
 /** Effects from generate_audio.py that the older set lacks. */
 const EXTRA: Partial<Record<SoundId, number>> = {

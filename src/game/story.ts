@@ -638,6 +638,15 @@ export const WEAPON_LORE: Record<WeaponId, string> = {
   barong: 'The leaf-shaped blade of the Tausug of Sulu, short and heavy, made for one decisive cut.',
   talibong: 'A long, single-edged Visayan blade with a slight curve, both a tool and a weapon.',
   lambat: 'The fisher\'s throwing net, weighted with stones or lead along its edge.',
+  sundang: 'The Visayan bolo: broad near the tip, heavy enough to fell a sapling, carried to the fields and to war alike.',
+  gunong: 'A small straight dagger of the Maranao and Tausug, worn tucked at the waist and drawn for close work.',
+  tungkod: 'A long staff. Arnis teaches the staff before the blade, and a kamagong staff is as hard as iron.',
+  pana_apoy: 'Fire arrows, their heads wrapped in abaka fibre soaked in resin, were shot at the thatch of enemy forts.',
+  pistola: 'The islands cast guns long before any foreign fleet came close; in this history the gunsmiths of Tondo kept going.',
+  luthang: 'A Cebuano word that first meant a small cannon and came to mean muskets and matchlocks, which were made in the islands.',
+  escopeta: 'A short gun with a flared mouth that scatters its shot: hard to miss with, from the deck of a boat.',
+  sumpak: 'A pipe gun made in a village forge from a length of steel pipe and a carved wooden grip.',
+  kulebrina: 'A long cannon. Panday Pira, the great cannon-founder of Manila, cast guns like it for the rajahs of the bay.',
 };
 
 export const DEITY_SOURCE = 'Tagalog mythology';

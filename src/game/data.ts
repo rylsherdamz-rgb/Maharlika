@@ -1,7 +1,9 @@
 export type HeroId = 'kidlat' | 'liksi' | 'mayumi' | 'amihan' | 'banog' | 'alon' | 'dalisay' | 'hiraya' | 'lamang' | 'urduja';
 export type WeaponId =
   | 'kampilan' | 'pana' | 'agimat' | 'sumpit' | 'sibat' | 'lantaka' | 'kris' | 'itak' | 'tirador' | 'agung' | 'bagakay' | 'panabas' | 'balaraw'
-  | 'bangkaw' | 'lingganay' | 'baston' | 'buntot_pagi' | 'barang' | 'barong' | 'talibong' | 'lambat';
+  | 'bangkaw' | 'lingganay' | 'baston' | 'buntot_pagi' | 'barang' | 'barong' | 'talibong' | 'lambat'
+  | 'sundang' | 'gunong' | 'tungkod' | 'pana_apoy'
+  | 'pistola' | 'luthang' | 'escopeta' | 'sumpak' | 'kulebrina';
 export type BossType = 'aswang' | 'mambabarang' | 'bungisngis' | 'oryol' | 'berberoka' | 'bakunawa';
 export type EnemyType = 'duwende' | 'manananggal' | 'tikbalang' | 'kapre' | 'sigbin' | 'santelmo' | 'tiyanak' | BossType;
 export type BulletSprite =
@@ -19,7 +21,10 @@ export type BulletSprite =
   | 'shot_spear'
   | 'shot_chime'
   | 'shot_beetle'
-  | 'shot_net';
+  | 'shot_net'
+  | 'shot_bullet'
+  | 'shot_pellet'
+  | 'shot_cannon';
 export type BoonId =
   | 'apolaki'
   | 'mayari'
@@ -226,6 +231,8 @@ export interface WeaponDef {
   seek?: boolean; // ranged: shots turn toward the nearest creature
   crit?: number; // chance a blow lands for double
   hold?: number; // seconds a struck creature is held fast
+  /** Firearms: how hard the shot lands on the senses (flash, smoke, recoil, shake). */
+  gun?: 'light' | 'heavy' | 'cannon';
   /** Coins at the tindahan; 0 = every hero starts with it. */
   price: number;
 }
@@ -251,6 +258,15 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
   barang: { id: 'barang', name: 'Barang', desc: 'Spirit beetles that seek out foes and poison them.', melee: false, damage: 2, rate: 0.42, speed: 120, spread: 0.3, sprite: 'shot_beetle', radius: 3, pierce: false, poison: 2, seek: true, price: 950 },
   barong: { id: 'barong', name: 'Barong', desc: 'Leaf-shaped Tausug blade. One cut in four lands twice as hard.', melee: true, damage: 6, rate: 0.34, speed: 0, spread: 0, radius: 24, pierce: true, arc: 70, crit: 0.25, price: 1100 },
   talibong: { id: 'talibong', name: 'Talibong', desc: 'Long Visayan blade. Wide reach, and its cuts bleed.', melee: true, damage: 5, rate: 0.36, speed: 0, spread: 0, radius: 32, pierce: true, arc: 70, poison: 1.8, price: 1200 },
+  sundang: { id: 'sundang', name: 'Sundang', desc: 'The Visayan work bolo, broad and heavy at the tip. Wide, quick chops.', melee: true, damage: 5, rate: 0.28, speed: 0, spread: 0, radius: 24, pierce: true, arc: 95, price: 450 },
+  gunong: { id: 'gunong', name: 'Gunong', desc: 'A Moro thrusting dagger. Short and very fast; one stab in three finds the gap.', melee: true, damage: 3, rate: 0.16, speed: 0, spread: 0, radius: 17, pierce: true, arc: 40, crit: 0.35, price: 800 },
+  tungkod: { id: 'tungkod', name: 'Tungkod', desc: 'A long staff of hard kamagong wood. Wide sweeps that throw foes back.', melee: true, damage: 4, rate: 0.34, speed: 0, spread: 0, radius: 34, pierce: true, arc: 120, knock: 26, price: 650 },
+  pana_apoy: { id: 'pana_apoy', name: 'Pana ng Apoy', desc: 'Arrows wrapped in burning abaka. They burst into flame and the burn lingers.', melee: false, damage: 3, rate: 0.4, speed: 240, spread: 0.04, sprite: 'shot_fire', radius: 3, pierce: false, splash: 16, poison: 1.2, price: 1050 },
+  pistola: { id: 'pistola', name: 'Pistola', desc: 'A flintlock pistol from the Tondo gunsmiths. Quick, straight shots.', melee: false, damage: 4, rate: 0.26, speed: 380, spread: 0.05, sprite: 'shot_bullet', radius: 2, pierce: false, gun: 'light', price: 900 },
+  luthang: { id: 'luthang', name: 'Luthang', desc: 'The long matchlock musket. Slow to load; the ball goes through a line of foes.', melee: false, damage: 10, rate: 0.75, speed: 440, spread: 0.01, sprite: 'shot_bullet', radius: 2.5, pierce: true, gun: 'heavy', price: 1300 },
+  escopeta: { id: 'escopeta', name: 'Escopeta', desc: 'A bell-mouthed blunderbuss. A wide blast of shot, deadly up close.', melee: false, damage: 2, rate: 0.7, speed: 270, spread: 0.36, sprite: 'shot_pellet', radius: 2, pierce: false, count: 6, gun: 'heavy', price: 1100 },
+  sumpak: { id: 'sumpak', name: 'Sumpak', desc: 'A pipe gun built in a village forge. Three slugs at once, quick to reload.', melee: false, damage: 3, rate: 0.45, speed: 300, spread: 0.14, sprite: 'shot_pellet', radius: 2.5, pierce: false, count: 3, gun: 'light', price: 700 },
+  kulebrina: { id: 'kulebrina', name: 'Kulebrina', desc: 'A long bronze culverin, carried by the strong. Every ball is a small earthquake.', melee: false, damage: 14, rate: 1.2, speed: 210, spread: 0.01, sprite: 'shot_cannon', radius: 4.5, pierce: false, splash: 34, gun: 'cannon', price: 1500 },
   lambat: { id: 'lambat', name: 'Lambat', desc: 'Weighted fishing net. Holds what it lands on for a moment.', melee: false, damage: 2, rate: 0.6, speed: 150, spread: 0.04, sprite: 'shot_net', radius: 5, pierce: true, hold: 0.9, price: 1000 },
 };
 

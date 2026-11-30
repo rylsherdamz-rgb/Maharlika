@@ -950,7 +950,7 @@ test('every great spirit leaves a forged weapon behind', () => {
   }
 });
 
-test('all 105 forged weapons have their art', () => {
+test('all 150 forged weapons have their art', () => {
   const registry = require('node:fs').readFileSync(require('node:path').join(__dirname, '../../src/assets.ts'), 'utf8');
   let n = 0;
   for (const w of Object.keys(WEAPONS))
@@ -958,8 +958,25 @@ test('all 105 forged weapons have their art', () => {
       assert.ok(registry.includes(`weapons_${w}_${f}:`), `no art for ${weaponName(w, f)}`);
       n++;
     }
-  assert.equal(n, 105);
+  assert.equal(n, 150);
   assert.equal(FORGE_IDS.length, Object.keys(FORGES).length);
+});
+
+test('guns flash at the muzzle; the long guns smoke and kick the shooter back, the culverin holds time', () => {
+  for (const [w, kicks] of [['pistola', false], ['luthang', true], ['escopeta', true], ['sumpak', false], ['kulebrina', true]]) {
+    const g = island();
+    const h = g.heroes[0];
+    h.weapon = w;
+    h.aim = 0;
+    g.wave = g.waves = 99;
+    const x0 = h.x;
+    E.update(g, [{ ...idle(), attack: true }], 1 / 60);
+    assert.ok(g.fx.some((f) => f.kind === 'muzzle'), `${w}: no muzzle flash`);
+    assert.equal(g.fx.some((f) => f.kind === 'smoke'), kicks, `${w}: smoke`);
+    assert.equal(h.x < x0, kicks, `${w}: recoil`);
+    assert.equal(g.bullets.filter((b) => b.fromHero).length, WEAPONS[w].count ?? 1, `${w}: shot count`);
+    if (w === 'kulebrina') assert.ok(g.hitstop > 0, 'the culverin should hold time a beat');
+  }
 });
 
 console.log(`${passed} passed`);
