@@ -174,6 +174,26 @@ export const VOICE: Record<HeroId, { arrive: string[]; boss: string; shop: strin
     boss: 'Single combat, then. I have never lost one.',
     shop: 'A princess pays her debts. Name your price.',
   },
+  aliguyon: {
+    arrive: ['My father taught me the spear on the terraces. The terraces taught me patience.', 'Pumbakhayon and I fought for three years. You will not last three breaths.', 'The Hudhud will need a new verse after this.'],
+    boss: 'I have fought a better enemy than you, and he became my brother. You will not.',
+    shop: 'Rice I can grow. Iron I have to buy.',
+  },
+  sulayman: {
+    arrive: ['Kurita, Tarabusaw, Pah. I have cut down worse than you.', 'My brother planted a sapling the day I left. While it lives, so do I.', 'Mindanao was free once. I will free it again.'],
+    boss: 'The last great bird fell on me when it died. Fall somewhere else.',
+    shop: 'A king\'s brother still pays for his whetstones.',
+  },
+  tuwaang: {
+    arrive: ['I came on the lightning. I will leave on it too.', 'I have walked among the dead. These ones do not frighten me.', 'Kuaman sends its greetings, and its blade.'],
+    boss: 'I went down to the underworld once and came back. I know the way to send you there.',
+    shop: 'Quickly. The lightning does not wait.',
+  },
+  pira: {
+    arrive: ['Powder dry, match lit. Point me at something.', 'My grandmother\'s grandmother cast the guns of Manila. I brought one.', 'The forge never cools. Neither do I.'],
+    boss: 'Big target. Good. I hate wasting shot.',
+    shop: 'I could make that better. I will buy it anyway.',
+  },
 };
 
 const portraitOf = (h: HeroId) => `portraits_${h}` as ImgKey;

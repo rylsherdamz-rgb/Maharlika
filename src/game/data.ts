@@ -1,4 +1,6 @@
-export type HeroId = 'kidlat' | 'liksi' | 'mayumi' | 'amihan' | 'banog' | 'alon' | 'dalisay' | 'hiraya' | 'lamang' | 'urduja';
+export type HeroId =
+  | 'kidlat' | 'liksi' | 'mayumi' | 'amihan' | 'banog' | 'alon' | 'dalisay' | 'hiraya' | 'lamang' | 'urduja'
+  | 'aliguyon' | 'sulayman' | 'tuwaang' | 'pira';
 export type WeaponId =
   | 'kampilan' | 'pana' | 'agimat' | 'sumpit' | 'sibat' | 'lantaka' | 'kris' | 'itak' | 'tirador' | 'agung' | 'bagakay' | 'panabas' | 'balaraw'
   | 'bangkaw' | 'lingganay' | 'baston' | 'buntot_pagi' | 'barang' | 'barong' | 'talibong' | 'lambat'
@@ -213,6 +215,66 @@ export const HEROES: HeroDef[] = [
     ult: { name: 'Unos ng Talim', desc: 'A storm of blades around her for 3 seconds, cutting down shots and foes' },
     color: '#d6463a',
     unlock: { ginto: 400 },
+  },
+  {
+    id: 'aliguyon',
+    name: 'Aliguyon',
+    title: 'Hero of the Hudhud',
+    home: 'Hannanga, Ifugao',
+    lore: 'Son of Amtalao. He fought Pumbakhayon for three years and neither could win; the war ended in friendship, and each married the other\'s sister.',
+    hp: 7,
+    armor: 5,
+    speed: 76,
+    weapon: 'bangkaw',
+    skill: { name: 'Paikot', desc: 'Spin like a top, spear out: cut all around and turn shots aside' },
+    ult: { name: 'Pumbakhayon', desc: 'His old rival comes to fight at his side, hurling spears for 8 seconds' },
+    color: '#5a9a3a',
+    unlock: { chapter: 6, price: 1600 },
+  },
+  {
+    id: 'sulayman',
+    name: 'Sulayman',
+    title: 'Brother of Indarapatra',
+    home: 'Mantapuli',
+    lore: 'Sent by his brother the king to free Mindanao of Kurita, Tarabusaw and Pah. He fell beneath the great bird\'s wing, and was raised again by his brother\'s hand.',
+    hp: 7,
+    armor: 5,
+    speed: 78,
+    weapon: 'panabas',
+    skill: { name: 'Lipad', desc: 'Fly through the air and land where you aim, striking and staggering all around' },
+    ult: { name: 'Apat na Halimaw', desc: 'Cut down the four strongest creatures, one after another, like the monsters of Mindanao' },
+    color: '#d0a040',
+    unlock: { price: 1500 },
+  },
+  {
+    id: 'tuwaang',
+    name: 'Tuwaang',
+    title: 'Hero of the Manobo Epic',
+    home: 'Kuaman, Mindanao',
+    lore: 'Rides the lightning wherever he is needed. He has been down to the underworld and come back, which is more than Sitan would like.',
+    hp: 6,
+    armor: 4,
+    speed: 80,
+    weapon: 'gunong',
+    skill: { name: 'Sakay sa Kidlat', desc: 'Ride the lightning a short way along your aim; it strikes where you leave and where you land' },
+    ult: { name: 'Pagbaba', desc: 'Go down among the dead for 5 seconds: untouchable and swift, and your passing strikes' },
+    color: '#6a7ad8',
+    unlock: { price: 1700 },
+  },
+  {
+    id: 'pira',
+    name: 'Pira',
+    title: 'Heir of Panday Pira',
+    home: 'Tondo',
+    lore: 'Descended from Panday Pira, who cast cannon for the rajahs of Manila bay. Five hundred years on, her family forge has never once gone cold.',
+    hp: 6,
+    armor: 5,
+    speed: 72,
+    weapon: 'luthang',
+    skill: { name: 'Lantakang Bantay', desc: 'Set down a swivel gun that fires at the nearest creature for 7 seconds' },
+    ult: { name: 'Paputok', desc: 'Every gun in the forge at once: a great fan of shot, and shells on the creatures in sight' },
+    color: '#e06a3a',
+    unlock: { price: 2000 },
   },
 ];
 

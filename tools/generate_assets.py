@@ -3292,6 +3292,139 @@ HEROES["urduja"] = {
     "legs": ["....FF....FF....", ".....FF..FF....."],
 }
 
+# ---------------------------------------------------------------- legends from the epics, and the gunsmith
+# Aliguyon of the Ifugao Hudhud: red headband with a white feather, bare chest, brass armlets, a striped wanoh.
+HEROES["aliguyon"] = {
+    "body": [
+        ".........w......",
+        ".........ww.....",
+        "....DDDDDDw.....",
+        "...DRRRRRRD.....",
+        "....DFFFFFFD....",
+        "....FEFFFEFf....",
+        "....FFFFFFFf....",
+        ".....FFffFF.....",
+        "......FFFF......",
+        "...FFFFFFFFF....",
+        "..FyFFFFFFFyF...",
+        "..F.FFFffFF.F...",
+        "....RRbRRbRR....",
+        "....RRRbbRRR....",
+    ],
+    "legs": ["....FF....FF....", ".....FF..FF....."],
+}
+# Sulayman of Mantapuli, brother of Indarapatra: a gold-edged red turban and a royal purple jacket.
+HEROES["sulayman"] = {
+    "body": [
+        "................",
+        ".....YYYYYY.....",
+        "....YRRRRRRY....",
+        "...YRRYRRYRRY...",
+        "....DFFFFFFD....",
+        "....FEFFFEFf....",
+        "....FFFFFFFf....",
+        ".....FDDDDF.....",
+        "......FFFF......",
+        "...MMMYMMMMM....",
+        "..MMMYMMMMMMM...",
+        "..FMMYYYYYMMF...",
+        "...MMMMMMMMM....",
+        "....yyyyyyy.....",
+    ],
+    "legs": ["....bb....bb....", ".....bb..bb....."],
+}
+# Tuwaang of Kuaman: a red Manobo headcloth, a black jacket embroidered in red, lightning at his side.
+HEROES["tuwaang"] = {
+    "body": [
+        "................",
+        ".....rrrrrr.....",
+        "....rRRRRRRr....",
+        "...rRRrRRrRR.C..",
+        "....DFFFFFFD.C..",
+        "....FEFFFEFf.C..",
+        "....FFFFFFFf....",
+        ".....FFffFF.....",
+        "......FFFF......",
+        "...DDRDDRDDD....",
+        "..DDRDDRDDRDD...",
+        "..FDDDCCDDDDF...",
+        "...DDDDDDDDD....",
+        "....RRRRRRR.....",
+    ],
+    "legs": ["....DD....DD....", ".....DD..DD....."],
+}
+# Pira, heir of Panday Pira: an orange headscarf, a smith's leather apron over a white shirt.
+HEROES["pira"] = {
+    "body": [
+        "................",
+        ".....OOOOOO.....",
+        "....OOOOOOOO....",
+        "...OODDDDDDOO...",
+        "...ODFFFFFFDO...",
+        "....FEFFFEFf....",
+        "....FFFFFFFf....",
+        ".....FFMMFF.....",
+        "......FFFF......",
+        "...wwNNNNNww....",
+        "..wwNNNNNNNww...",
+        "..FwNNyNNNNwF...",
+        "...wNNNNNNNw....",
+        "....nnnnnnn.....",
+    ],
+    "legs": ["....nn....nn....", ".....nn..nn....."],
+}
+SKILL_ICONS.update({
+    "aliguyon": [  # Paikot: a spinning top (trumpo), with the wind of its spin
+        "",
+        "......nn........",
+        ".....NNNN.......",
+        "....NyNNyN......",
+        "...NNNNNNNN.....",
+        "..WNyNNNNyNW....",
+        "...NNNNNNNN.....",
+        "....NNNNNN......",
+        ".....NNNN.......",
+        "......SS........",
+        "......S.........",
+        "..W.......W.....",
+    ],
+    "sulayman": [  # Lipad: a wing over a golden blade
+        "",
+        "..........WW....",
+        "........WWWW....",
+        "......WWWWW.....",
+        "....WWWWWW......",
+        "..WWWWWWW.......",
+        ".WWWWWW.........",
+        "..WWWW..YY......",
+        "...WW..YY.......",
+        "......YY........",
+        ".....YYYYY......",
+    ],
+    "tuwaang": [  # Sakay sa Kidlat: the bolt he rides
+        "",
+        "........YY......",
+        ".......YYC......",
+        "......YYC.......",
+        ".....YYYYY......",
+        ".......YYC......",
+        "......YYC.......",
+        ".....YYC........",
+        "....YC..........",
+        "...Y............",
+    ],
+    "pira": [  # Lantakang Bantay: a swivel gun on its post
+        "", "", "",
+        "...........y....",
+        "..yyyyyyyyyyy...",
+        ".yAAAAAAAAAAAY..",
+        "..yyyyyyyyyyy...",
+        "......nn........",
+        ".....nNNn.......",
+        "....nn..nn......",
+    ],
+})
+
 # ---------------------------------------------------------------- guardian animation
 # Every guardian gets a full set of poses built from the same pixel map, so the
 # moves stay on-model: idle breathing, a 4-step walk, a two-beat attack, a tucked
@@ -3931,6 +4064,75 @@ BIG.update({
 })
 
 
+# Apayao: the river forests of the north, Benguet pines and ferns, clear green shallows
+ISLANDS["apayao"] = {"ground": (54, 86, 56), "grass": (76, 122, 70), "sand": (150, 140, 110), "deco": "pako", "big": "pine",
+                     "shallows": (70, 150, 160, 90)}
+DECO["pako"] = [
+    "", "", "", "",
+    "....g.....g.....",
+    "...gG.g..gG.....",
+    "..gG.gGg.G.g....",
+    ".gG.gG.GgG..g...",
+    "..g.G..gG.......",
+    "......gg........",
+]
+BIG["pine"] = [
+    ".......g........",
+    "......gGg.......",
+    ".....gGGGg......",
+    "......gGg.......",
+    "....gGGGGGg.....",
+    "...gGGGGGGGg....",
+    ".....gGGGg......",
+    "...gGGGGGGGg....",
+    "..gGGGGGGGGGg...",
+    "......nn........",
+    "......nn........",
+    "....ssnnss......",
+]
+
+
+def panel_apayao():
+    """Chapter 6: the river of Apayao running uphill, and the black gate behind the falls."""
+    img = Image.new("RGBA", (320, 180), (0, 0, 0, 255))
+    dither_gradient(img, (10, 14, 30), (30, 40, 56), 0, 120)
+    stars(img, 40, 66, 70)
+    d = ImageDraw.Draw(img)
+    d.polygon([(0, 120), (70, 40), (130, 90), (190, 30), (260, 80), (320, 50), (320, 180), (0, 180)], fill=(20, 32, 30))
+    for x in range(10, 320, 26):  # pines along the ridge
+        base = 120 + (x * 7) % 18
+        d.polygon([(x, base - 30), (x - 9, base), (x + 9, base)], fill=(16, 40, 30))
+    d.rectangle([144, 40, 176, 130], fill=(16, 14, 20))             # the gate, behind the falls
+    d.rectangle([150, 46, 170, 130], fill=(4, 2, 6))
+    d.line([(160, 46), (160, 130)], fill=(150, 30, 40))              # open a hand's width: red light
+    for i in range(6):                                               # backward baybayin on the lintel
+        d.rectangle([146 + i * 5, 42, 148 + i * 5, 44], fill=(120, 100, 80))
+    for x in range(138, 184, 3):                                     # the falls, pouring UP
+        for y in range(40, 132, 6):
+            d.line([(x, y + (x % 4)), (x, y + 3 + (x % 4))], fill=(140, 200, 210, 160))
+    sea(img, 132, (40, 80, 90), (16, 30, 40), 9, glint=(160, 220, 220))
+    for x, y in ((60, 60), (90, 40), (250, 50)):                     # wakwak against the sky
+        d.line([(x - 6, y), (x, y + 3), (x + 6, y)], fill=(8, 6, 10), width=2)
+    return img
+
+
+def panel_kasamaan():
+    """The omens: Sitan's gate under the red water, his four servants kneeling before it."""
+    img = Image.new("RGBA", (320, 180), (0, 0, 0, 255))
+    dither_gradient(img, (24, 4, 10), (6, 2, 6), 0, 180)
+    glow_disc(img, 160, 70, 24, (200, 30, 40), ((30, 20), (18, 40), (8, 70)))
+    d = ImageDraw.Draw(img)
+    d.rectangle([120, 30, 200, 150], fill=(10, 8, 12))
+    d.rectangle([132, 42, 188, 150], fill=(2, 0, 2))
+    d.ellipse([150, 70, 156, 74], fill=(255, 76, 56))                # Sitan's eyes in the dark
+    d.ellipse([164, 70, 170, 74], fill=(255, 76, 56))
+    d.rectangle([0, 150, 320, 180], fill=(14, 6, 10))
+    for x, c in ((70, (120, 60, 140)), (110, (70, 120, 60)), (210, (200, 90, 40)), (250, (150, 150, 150))):
+        d.ellipse([x - 7, 128, x + 7, 142], fill=c)                  # four servants, heads bowed
+        d.polygon([(x - 12, 152), (x + 12, 152), (x + 8, 136), (x - 8, 136)], fill=c)
+    return img
+
+
 def island_theme_fx(img, g, theme):
     """Per-theme touches drawn over a rendered island: terrace walls, turquoise shallows."""
     def land(x, y):
@@ -4358,8 +4560,14 @@ def main():
     save(portrait(PAL["F"], PAL["f"], PAL["D"], PAL["Q"], "short", ("leaf",)), "portraits/hiraya.png")
     save(portrait(PAL["F"], PAL["f"], PAL["D"], PAL["B"], "short", ("putong", "feather", "vest")), "portraits/lamang.png")
     save(portrait(PAL["F"], PAL["f"], PAL["D"], PAL["R"], "long", ("circlet", "earrings")), "portraits/urduja.png")
+    save(portrait(PAL["F"], PAL["f"], PAL["D"], PAL["R"], "short", ("putong", "feather", "beads")), "portraits/aliguyon.png")
+    save(portrait(PAL["F"], PAL["f"], PAL["D"], PAL["M"], "short", ("circlet", "earrings")), "portraits/sulayman.png")
+    save(portrait(PAL["f"], PAL["n"], PAL["D"], PAL["r"], "long", ("putong", "earrings")), "portraits/tuwaang.png")
+    save(portrait(PAL["F"], PAL["f"], PAL["D"], PAL["N"], "bun", ("earrings", "blush")), "portraits/pira.png")
     for name, fn in CHAPTER_PANELS.items():
         save(fn(), f"story/{name}.png", SCREEN_SCALE)
+    save(panel_apayao(), "story/c6.png", SCREEN_SCALE)
+    save(panel_kasamaan(), "story/kasamaan.png", SCREEN_SCALE)
     for name, rows in CHARMS.items():
         save(rows_to_img(rows), f"ui/charm_{name}.png")
     for name, fn in EMBLEMS.items():
@@ -4392,6 +4600,10 @@ def main():
             plan.append((f"c{ch}_{n}", "combat", theme, 500 + ch * 10 + n))
         if ch < 5:
             plan.append((f"c{ch}_5", "arena", theme, 560 + ch))
+    # chapter six: the river country of Apayao, and the Berberoka's pool at the source
+    for n in range(1, 5):
+        plan.append((f"c6_{n}", "combat", "apayao", 600 + n))
+    plan.append(("c6_5", "arena", "apayao", 606))
     for name, kind, theme, seed in plan:
         g = make_island(seed, kind)
         layouts[name] = {"kind": kind, "grid": g}

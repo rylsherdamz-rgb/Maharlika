@@ -134,7 +134,12 @@ export default function App() {
         const { part, then } = screen;
         content = (
           <StoryScreen
-            panels={[{ art: ch.art, title: `${ch.n}. ${ch.title}`, text: part === 'intro' ? ch.intro : ch.outro }]}
+            panels={
+              part === 'intro'
+                ? [{ art: ch.art, title: `${ch.n}. ${ch.title}`, text: ch.intro }]
+                : // after the outro, the thread under the whole campaign: what the crew glimpses in the dark
+                  [{ art: ch.art, title: `${ch.n}. ${ch.title}`, text: ch.outro }, { art: 'story_kasamaan', title: ch.omen.title, text: ch.omen.text }]
+            }
             doneLabel={part === 'intro' ? 'CHOOSE CREW' : 'CONTINUE'}
             onDone={() => {
               markSeen(`${part}:${ch.n}`);

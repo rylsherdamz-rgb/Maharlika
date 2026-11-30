@@ -857,11 +857,11 @@ test('the Berberoka drinks: its breath draws the crew in', () => {
   assert.ok(Math.hypot(h.x - e.x, h.y - e.y) < d0 - 15, 'the hero was not drawn in');
 });
 
-test('the Berberoka fights in the boss rush (on the terraces, before the Bakunawa) and in the watch', () => {
+test('the Berberoka fights in the boss rush (at its pool in Apayao, before the Bakunawa) and in the watch', () => {
   const g = E.newGame([defaultLoadout('kidlat')], { mode: 'bossrush' }, 1);
   const bosses = g.route.map((s) => s.boss);
   assert.deepEqual(bosses, ['aswang', 'mambabarang', 'bungisngis', 'oryol', 'berberoka', 'bakunawa']);
-  assert.equal(g.route[4].room, 'ifugao_a');
+  assert.equal(g.route[4].room, 'c6_5');
   assert.equal(g.route[5].room, 'shore', 'the Bakunawa lost its shore');
   const w = E.newGame([defaultLoadout('kidlat')], { mode: 'endless' }, 1);
   w.dialog = null;
@@ -1117,6 +1117,78 @@ test('found weapons carry a bisa more often the rarer their metal, and swaps kee
   assert.equal(h.bisa, 'kidlat');
   const left = g2.pickups.find((p) => p.kind === 'weapon');
   assert.equal(left.bisa, 'apoy', 'the old weapon should keep its bisa');
+});
+
+test('chapter six: Apayao, its creatures and the Berberoka; every chapter ends on an omen', () => {
+  const { CHAPTERS, levelById } = require('../../.sim/game/campaign.js');
+  assert.equal(CHAPTERS.length, 6);
+  const ch = CHAPTERS[5];
+  assert.equal(ch.boss, 'berberoka');
+  assert.deepEqual(ch.reward, { kind: 'hero', id: 'aliguyon' });
+  for (const lv of ch.levels) assert.ok(rooms.rooms[lv.room], `${lv.id} has no map ${lv.room}`);
+  for (const c of CHAPTERS) assert.ok(c.omen.title && c.omen.text.length > 80, `chapter ${c.n} has no omen`);
+  const g = E.newGame([defaultLoadout('kidlat')], { mode: 'campaign', level: '6-5' }, 1);
+  assert.ok(g.enemies.some((e) => e.type === 'berberoka') || g.route.at(-1).boss === 'berberoka');
+  assert.ok(levelById('6-2').pool.includes('wakwak'));
+});
+
+test('the four new legends: their skills and ultimates do what they say', () => {
+  const play = (hero) => {
+    const g = island(hero);
+    g.wave = g.waves = 99;
+    return g;
+  };
+  // Aliguyon: the top spins, and Pumbakhayon throws spears at his side
+  let g = play('aliguyon');
+  let h = g.heroes[0];
+  h.light = 999;
+  E.update(g, [{ ...idle(), skill: true }], 1 / 60);
+  assert.ok(h.storm > 0, 'Paikot should spin');
+  h.ult = 100;
+  creature(g, 'kapre', 80, 999);
+  E.update(g, [{ ...idle(), ult: true }], 1 / 60);
+  for (let t = 0; t < 1; t += 1 / 60) E.update(g, [idle()], 1 / 60);
+  assert.ok(g.bullets.some((b) => b.sprite === 'shot_spear' && b.fromHero), 'Pumbakhayon threw nothing');
+  // Sulayman: leaps where he aims and staggers what is there
+  g = play('sulayman');
+  h = g.heroes[0];
+  h.aim = 0;
+  h.light = 999;
+  const x0 = h.x;
+  const near = creature(g, 'kapre', 70, 999);
+  E.update(g, [{ ...idle(), skill: true }], 1 / 60);
+  assert.ok(h.x > x0 + 30, 'Lipad should carry him forward');
+  assert.ok(near.hp < 999 && near.stun > 0, 'the landing should strike and stagger');
+  // ...and his ultimate cuts the strongest down first
+  const big = creature(g, 'amomongo', -60, 5000);
+  h.ult = 100;
+  E.update(g, [{ ...idle(), ult: true }], 1 / 60);
+  assert.ok(big.hp < 5000, 'the strongest was not struck');
+  // Tuwaang: rides the lightning, then walks among the dead, untouchable
+  g = play('tuwaang');
+  h = g.heroes[0];
+  h.aim = 0;
+  h.light = 999;
+  const tx = h.x;
+  E.update(g, [{ ...idle(), skill: true }], 1 / 60);
+  assert.ok(h.x > tx + 40, 'the lightning should carry him');
+  h.ult = 100;
+  h.invuln = 0;
+  E.update(g, [{ ...idle(), ult: true }], 1 / 60);
+  assert.ok(h.shade > 0);
+  const hp = h.hp;
+  h.invuln = 0;
+  E.hurtHero(g, h, 3);
+  assert.equal(h.hp, hp, 'a shade cannot be hurt');
+  // Pira: the swivel gun fires on its own
+  g = play('pira');
+  h = g.heroes[0];
+  h.light = 999;
+  E.update(g, [{ ...idle(), skill: true }], 1 / 60);
+  assert.ok(h.turret, 'no lantaka');
+  creature(g, 'duwende', 90, 999);
+  for (let t = 0; t < 1; t += 1 / 60) E.update(g, [idle()], 1 / 60);
+  assert.ok(g.bullets.some((b) => b.sprite === 'shot_bullet' && b.fromHero), 'the lantaka never fired');
 });
 
 console.log(`${passed} passed`);

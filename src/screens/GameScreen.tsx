@@ -520,12 +520,16 @@ export default function GameScreen({
       if (p.rise > 0) nodes.push(sprite(`fx_sparkle_${Math.floor(g.time * 6) % 2}`, p.x, p.y - 15, 8, undefined, `${k}ri`));
       const bx = p.x + (look?.dx ?? 0);
       const by = p.y + (look?.dy ?? 0);
-      const bodyAlpha = blink ? 0.35 : dodge === 'blink' ? 0.15 : p.dash > 0 || p.dagit > 0 ? 0.55 : 1;
+      const bodyAlpha = blink ? 0.35 : dodge === 'blink' ? 0.15 : p.dash > 0 || p.dagit > 0 ? 0.55 : p.shade > 0 ? 0.45 + 0.15 * Math.sin(g.time * 12) : 1;
+      if (p.shade > 0) {
+        // Tuwaang among the dead: a cold aura and a trail of wisps where he passes
+        nodes.push(<View key={`${k}sd`} style={{ position: 'absolute', left: (p.x - 12) * s, top: (p.y + 2) * s, width: 24 * s, height: 10 * s, borderRadius: 12 * s, backgroundColor: 'rgba(130,150,255,0.25)' }} />);
+      }
       nodes.push(
         sprite(`heroes_${p.def.id}_${pose}`, bx, by, 16, {
           transform: [{ rotate: `${look?.rotate ?? 0}deg` }, { scaleX: p.facing * (look?.sx ?? 1) }, { scaleY: look?.sy ?? 1 }],
           opacity: bodyAlpha,
-          tintColor: p.slow > 0 && Math.floor(g.time * 6) % 2 === 0 ? '#ff8ad8' : undefined,
+          tintColor: p.shade > 0 ? '#9aa8ff' : p.slow > 0 && Math.floor(g.time * 6) % 2 === 0 ? '#ff8ad8' : undefined,
         }, `${k}b`),
       );
       // the weapon is put away for a moment while a hero casts with both hands
@@ -558,6 +562,32 @@ export default function GameScreen({
       );
     }
     layers.push({ y: p.y, node: nodes });
+    if (p.ally > 0 && !p.down) {
+      // Pumbakhayon at his brother's shoulder: the same build, in the green of his own house
+      const ax = p.x - p.facing * 14;
+      const ay = p.y - 4 + Math.sin(g.time * 4) * 1.5;
+      layers.push({
+        y: ay,
+        node: [
+          shadow(ax, ay + 8, 9, `${k}as`),
+          sprite(`heroes_aliguyon_${Math.floor(g.time * 6) % 2 ? 'attack_1' : 'idle_0'}`, ax, ay, 16, { transform: [{ scaleX: p.facing }], tintColor: '#9be36d', opacity: Math.min(1, p.ally * 2) * 0.85 }, `${k}al`),
+        ],
+      });
+    }
+    if (p.turret) {
+      // Pira's swivel gun on its post, turned toward whatever it is shooting at
+      const tu = p.turret;
+      const target = g.enemies.filter((e) => e.hp > 0).sort((a, b) => Math.hypot(a.x - tu.x, a.y - tu.y) - Math.hypot(b.x - tu.x, b.y - tu.y))[0];
+      const ta = target ? Math.atan2(target.y - tu.y, target.x - tu.x) : p.aim;
+      layers.push({
+        y: tu.y,
+        node: [
+          shadow(tu.x, tu.y + 5, 8, `${k}ts`),
+          <View key={`${k}tp`} style={{ position: 'absolute', left: (tu.x - 1.5) * s, top: (tu.y - 1) * s, width: 3 * s, height: 6 * s, backgroundColor: '#5c3820' }} />,
+          sprite('weapons_lantaka', tu.x, tu.y - 3, 14, { transform: [{ rotate: `${(ta * 180) / Math.PI}deg` }, { scaleY: Math.cos(ta) < 0 ? -1 : 1 }], opacity: tu.t < 1 ? tu.t : 1 }, `${k}tu`),
+        ],
+      });
+    }
     if (p.dog) {
       // Lam-ang's white dog
       const dg = p.dog;

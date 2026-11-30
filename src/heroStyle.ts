@@ -39,6 +39,10 @@ export const DODGE_STYLE: Record<HeroId, DodgeStyle> = {
   mayumi: 'blink',
   amihan: 'blink',
   dalisay: 'blink',
+  aliguyon: 'roll',
+  sulayman: 'dash',
+  tuwaang: 'blink',
+  pira: 'roll',
 };
 
 const bumpOf = (k: number) => Math.sin(k * Math.PI); // 0 → 1 → 0 across the cast

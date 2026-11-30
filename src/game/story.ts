@@ -89,6 +89,14 @@ export const EPILOGUE: Record<HeroId, string> = {
     'Lam-ang went home to Nalbuan and told the tale at his own feast. The rooster said he left out the best parts.',
   urduja:
     'Urduja returned to Tawalisi and was asked again to marry. She offered single combat again. Still nobody won.',
+  aliguyon:
+    'Aliguyon went home up the terraces and told Pumbakhayon everything. They argued for a week about who would have won. They are still arguing.',
+  sulayman:
+    'Sulayman sailed back to Mantapuli and found his brother\'s sapling taller than the palace roof. Indarapatra had watered it every morning.',
+  tuwaang:
+    'Tuwaang rode the lightning home to Kuaman before anyone could thank him, which, the Manobo say, is exactly like him.',
+  pira:
+    'Pira took the bent barrels home to Tondo and recast them into a bell for the barangay. It is the loudest bell in the bay.',
 };
 
 export interface Bio {
@@ -286,6 +294,83 @@ export const GUARDIAN_BIOS: Record<HeroId, Bio> = {
     ],
     quote: 'Line up. I will take you one at a time, or all together.',
     source: 'Pangasinan tradition',
+  },
+  aliguyon: {
+    id: 'aliguyon',
+    name: 'Aliguyon',
+    epithet: 'Hero of the Hudhud',
+    sprite: 'heroes_aliguyon_0',
+    portrait: 'portraits_aliguyon',
+    facts: [
+      ['From', 'The Hudhud of the Ifugao'],
+      ['Home', 'Hannanga, Ifugao'],
+      ['Weapon', 'Bangkaw (throwing spear)'],
+      ['Joins', 'After the Berberoka, chapter 6'],
+    ],
+    story: [
+      'The Hudhud are the chanted epics of the Ifugao, sung at harvest and at funerals; UNESCO counts them among the masterpieces of humanity\'s oral heritage. Their best-known hero is Aliguyon, son of Amtalao, who went to war with Pumbakhayon, son of his father\'s enemy.',
+      'They fought for three years and neither could beat the other. Their respect turned into friendship, the feud ended, and each married the other\'s sister. Here he still fights with a spinning spear, and his old rival comes when he calls.',
+    ],
+    quote: 'I fought a better enemy than you for three years. He became my brother.',
+    source: 'Ifugao Hudhud',
+  },
+  sulayman: {
+    id: 'sulayman',
+    name: 'Sulayman',
+    epithet: 'Brother of Indarapatra',
+    sprite: 'heroes_sulayman_0',
+    portrait: 'portraits_sulayman',
+    facts: [
+      ['From', 'Indarapatra at Sulayman (Maranao)'],
+      ['Home', 'Mantapuli'],
+      ['Weapon', 'Panabas'],
+      ['Foes of old', 'Kurita, Tarabusaw, Pah, the seven-headed bird'],
+      ['Joins', 'At the tindahan'],
+    ],
+    story: [
+      'King Indarapatra of Mantapuli sent his brother Sulayman to free Mindanao of its monsters. On Mount Kabalalan he killed Kurita, many-limbed, of land and sea; on Mount Matutum the giant Tarabusaw; on Mount Bita the bird Pah, whose wings darkened the sun. But Pah\'s great wing fell on him as it died.',
+      'At home, the sapling Indarapatra had planted withered. The king flew to Mindanao, found his brother\'s bones beneath the wing, and brought him back to life. Then Indarapatra killed the last monster, the seven-headed bird of Mount Gurayn, himself.',
+    ],
+    quote: 'While my brother\'s sapling lives, so do I.',
+    source: 'Maranao epic',
+  },
+  tuwaang: {
+    id: 'tuwaang',
+    name: 'Tuwaang',
+    epithet: 'He who rides the lightning',
+    sprite: 'heroes_tuwaang_0',
+    portrait: 'portraits_tuwaang',
+    facts: [
+      ['From', 'The Manobo epic of Tuwaang'],
+      ['Home', 'Kuaman, Mindanao'],
+      ['Weapon', 'Gunong (Moro dagger)'],
+      ['Joins', 'At the tindahan'],
+    ],
+    story: [
+      'Tuwaang is the hero of a long epic sung by the Manobo of Mindanao: a leader of his people, a smith, and a warrior who travels on lightning. In "Tuwaang Attends a Wedding" he fights the Young Man of Sakadna, follows him down into the underworld, and comes back.',
+      'A hero who has already walked out of the land of the dead is exactly who you want at the gate of Kasamaan.',
+    ],
+    quote: 'I have been down among the dead. I know the way back.',
+    source: 'Manobo epic',
+  },
+  pira: {
+    id: 'pira',
+    name: 'Pira',
+    epithet: 'Heir of Panday Pira',
+    sprite: 'heroes_pira_0',
+    portrait: 'portraits_pira',
+    facts: [
+      ['Ancestor', 'Panday Pira (1488-1576), cannon-founder'],
+      ['Home', 'Tondo'],
+      ['Weapon', 'Luthang (matchlock musket)'],
+      ['Joins', 'At the tindahan'],
+    ],
+    story: [
+      'Panday Pira was a real gunsmith and cannon-founder of the 1500s, often called the first Filipino cannon-maker, who cast guns for Rajah Sulayman of Manila. In our history his foundry was taken over by conquerors.',
+      'In this one it never was. His descendants kept the forge in Tondo for five centuries, and Pira is the latest of them, with powder on her sleeves and a musket she bored herself.',
+    ],
+    quote: 'Powder dry, match lit. Point me at something.',
+    source: 'Historical figure (ancestor); Pira is invented',
   },
 };
 

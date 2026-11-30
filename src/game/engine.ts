@@ -120,7 +120,10 @@ export interface Hero {
   lv: number; // antas: level on this run
   xp: number; // toward the next level
   rally: number; // Urduja's war cry: seconds left of +40% damage and faster attacks
-  storm: number; // Urduja's blade storm: seconds left
+  storm: number; // Urduja's blade storm (and Aliguyon's spinning spear): seconds left
+  ally: number; // Aliguyon's Pumbakhayon, fighting at his side: seconds left
+  shade: number; // Tuwaang among the dead: seconds left, untouchable, his passing strikes
+  turret: { x: number; y: number; t: number; cd: number } | null; // Pira's lantaka, while it fires
   rise: number; // Lam-ang's rooster: seconds in which a killing blow raises him instead
   dog: { x: number; y: number; t: number; bite: number } | null; // Lam-ang's white dog, while it hunts
   sakto: boolean; // this roll already slipped a blow (a perfect dodge pays once per roll)
@@ -531,6 +534,9 @@ function makeHero(lo: Loadout, slot: number): Hero {
     xp: 0,
     rally: 0,
     storm: 0,
+    ally: 0,
+    shade: 0,
+    turret: null,
     rise: 0,
     dog: null,
     sakto: false,
@@ -605,8 +611,8 @@ export function buildRoute(run: Run): Stop[] {
     case 'endless':
       return [{ room: pick(ARENAS), kind: 'endless', label: 'BANTAY', title: 'ANG BANTAY', baybayin: 'ᜊᜈ᜔ᜆᜌ᜔', line: 'Hold the island. They will not stop coming.', pool: CREATURES, waves: 0, tier: 1 }];
     case 'bossrush':
-      // each great spirit fights where its chapter ends; the Berberoka, which has no chapter, on the
-      // terraces of the north
+      // each great spirit fights where its chapter ends (a spirit with no chapter of its own would
+      // fight at its RUSH_ARENA)
       return BOSSES.map((boss, i) => {
         const ch = CHAPTERS.find((c) => c.boss === boss);
         const where = ch ? { room: ch.levels[4].room, baybayin: ch.baybayin, line: ch.levels[4].line } : RUSH_ARENA[boss]!;
@@ -1252,7 +1258,7 @@ export function hurtHero(g: Game, h: Hero, dmg: number) {
     sfx(g, 'dodge');
     return;
   }
-  if (h.down || h.invuln > 0 || h.dash > 0 || h.dagit > 0 || g.result) return;
+  if (h.down || h.invuln > 0 || h.dash > 0 || h.dagit > 0 || h.shade > 0 || g.result) return;
   if (h.shield > 0) {
     // the kalasag turns the blow aside
     addText(g, h.x, h.y - 10, 'HARANG', '#82eed6');
@@ -2137,7 +2143,8 @@ function updateHero(g: Game, h: Hero, input: Input, dt: number) {
     moveBody(g, h, h.dashDx * 240 * dt, h.dashDy * 240 * dt, 5);
   } else {
     const slow = h.slow > 0 ? 0.5 : 1;
-    moveBody(g, h, mx * h.def.speed * m.speed * slow * dt, my * h.def.speed * m.speed * slow * dt, 5);
+    const swift = h.shade > 0 ? 1.6 : 1; // a shade among the dead moves like smoke
+    moveBody(g, h, mx * h.def.speed * m.speed * slow * swift * dt, my * h.def.speed * m.speed * slow * swift * dt, 5);
   }
   h.moving = mag > 0.15 || h.dash > 0;
   if (h.moving) h.walk += dt;
@@ -2285,6 +2292,38 @@ function castUlt(g: Game, h: Hero) {
       targets.forEach((e, i) => addHazard(g, 'shell', e.x, e.y, 26, 0.25 + i * 0.09, 16, h.slot));
       break;
     }
+    case 'aliguyon': // Pumbakhayon answers: his old rival fights beside him
+      h.ally = 8;
+      addText(g, h.x - 14, h.y - 24, 'KAPATID!', '#9be36d');
+      break;
+    case 'sulayman': { // the four monsters of Mindanao: the four strongest creatures, cut down in turn
+      const prey = g.enemies
+        .filter((e) => e.hp > 0 && e.spawn <= 0 && !(e.boss && bossHidden(e.boss)) && e.lb?.mode !== 'gone')
+        .sort((a, b) => b.hp - a.hp)
+        .slice(0, 4);
+      prey.forEach((e, i) => {
+        addFx(g, 'bolt', e.x, e.y, 0.3 + i * 0.12, h.def.color);
+        sparks(g, e.x, e.y - 4, -Math.PI / 2, 8, '#ffe8a0');
+        e.stun = Math.max(e.stun, 0.8);
+        damageEnemy(g, e, ENEMIES[e.type].boss ? 22 : 30, h);
+      });
+      h.invuln = Math.max(h.invuln, 0.6);
+      break;
+    }
+    case 'tuwaang': // down among the dead: untouchable and swift, and his passing strikes
+      h.shade = 5;
+      break;
+    case 'pira': { // every gun in the forge at once
+      for (let i = 0; i < 18; i++) {
+        const b = shoot(g, h.x, h.y + 2, h.aim + (i / 17 - 0.5) * 2.1, 360, 6, true, 'shot_bullet', 2.5, true);
+        b.owner = h.slot;
+        b.skill = true;
+      }
+      const targets = g.enemies.filter((e) => e.hp > 0 && !(e.boss && bossHidden(e.boss))).slice(0, 4);
+      targets.forEach((e, i) => addHazard(g, 'shell', e.x, e.y, 24, 0.35 + i * 0.12, 12, h.slot));
+      gunFeel(g, h, 'cannon', h.x + Math.cos(h.aim) * 10, h.y + 3 + Math.sin(h.aim) * 10);
+      break;
+    }
   }
 }
 
@@ -2327,6 +2366,51 @@ function updatePowers(g: Game, h: Hero, dt: number) {
     if (h.fxCd <= 0) {
       h.fxCd = 0.15;
       slash(g, h, 0, 50 * h.mods.reach, Math.PI + 0.01, 5);
+    }
+  }
+  if (h.ally > 0) {
+    // Pumbakhayon keeps behind his brother's shoulder and hurls spears at whatever is closest
+    // (a throw every 0.35 s of the time left, on its own beat, apart from any other power)
+    const was = h.ally;
+    h.ally -= dt;
+    if (Math.floor(was / 0.35) !== Math.floor(h.ally / 0.35)) {
+      const ax = h.x - h.facing * 14;
+      const ay = h.y - 4;
+      const t = nearestCreature(g, ax, ay, 200);
+      if (t) {
+        const b = shoot(g, ax, ay, Math.atan2(t.y - ay, t.x - ax), 250, 8, true, 'shot_spear', 3, true);
+        b.owner = h.slot;
+        b.skill = true;
+      }
+    }
+  }
+  if (h.shade > 0) {
+    // among the dead he passes through them, and they feel it
+    const was = h.shade;
+    h.shade -= dt;
+    if (Math.floor(was / 0.25) !== Math.floor(h.shade / 0.25)) {
+      for (const e of [...g.enemies]) {
+        if (e.hp <= 0 || dist(e.x, e.y, h.x, h.y) > radiusOf(e) + 14 || (e.boss && bossHidden(e.boss))) continue;
+        damageEnemy(g, e, 6, h);
+      }
+    }
+  }
+  const tur = h.turret;
+  if (tur) {
+    tur.t -= dt;
+    tur.cd -= dt;
+    const t = nearestCreature(g, tur.x, tur.y, 220);
+    if (t && tur.cd <= 0) {
+      tur.cd = 0.4;
+      const a = Math.atan2(t.y - tur.y, t.x - tur.x);
+      const b = shoot(g, tur.x, tur.y - 2, a, 300, 4, true, 'shot_bullet', 2);
+      b.owner = h.slot;
+      addFx(g, 'muzzle', tur.x + Math.cos(a) * 8, tur.y - 2 + Math.sin(a) * 8, 0.07, undefined, a);
+      sfx(g, 'gun');
+    }
+    if (tur.t <= 0) {
+      addFx(g, 'poof', tur.x, tur.y, 0.36);
+      h.turret = null;
     }
   }
   const dog = h.dog;
@@ -2435,6 +2519,46 @@ function castSkill(g: Game, h: Hero) {
         b.skill = true;
       }
       g.shake = 0.2;
+      break;
+    case 'aliguyon': // the top spins: his spear sweeps all around for a moment
+      h.storm = 1.3;
+      h.invuln = Math.max(h.invuln, 0.3);
+      break;
+    case 'sulayman': { // he flies, as he flew to Mindanao, and lands where he aims
+      const from = { x: h.x, y: h.y };
+      moveBody(g, h, Math.cos(h.aim) * 70, Math.sin(h.aim) * 70, 5);
+      addFx(g, 'dust', from.x, from.y + 6, 0.3);
+      addFx(g, 'ring', h.x, h.y, 0.4);
+      addFx(g, 'dust', h.x - 6, h.y + 6, 0.3);
+      addFx(g, 'dust', h.x + 6, h.y + 6, 0.3);
+      for (const e of [...g.enemies]) {
+        if (e.hp <= 0 || dist(e.x, e.y, h.x, h.y) > 42 + radiusOf(e) || (e.boss && bossHidden(e.boss))) continue;
+        e.stun = Math.max(e.stun, 0.8);
+        damageEnemy(g, e, 12, h);
+      }
+      h.invuln = Math.max(h.invuln, 0.35);
+      g.shake = 0.25;
+      sfx(g, 'slam');
+      break;
+    }
+    case 'tuwaang': { // the lightning carries him; it strikes where he leaves and where he lands
+      const ends = [{ x: h.x, y: h.y }];
+      moveBody(g, h, Math.cos(h.aim) * 80, Math.sin(h.aim) * 80, 5);
+      ends.push({ x: h.x, y: h.y });
+      for (const p of ends) {
+        addFx(g, 'bolt', p.x, p.y, 0.35);
+        for (const e of [...g.enemies]) {
+          if (e.hp <= 0 || dist(e.x, e.y, p.x, p.y) > 28 + radiusOf(e) || (e.boss && bossHidden(e.boss))) continue;
+          e.stun = Math.max(e.stun, 1);
+          damageEnemy(g, e, 8, h);
+        }
+      }
+      h.invuln = Math.max(h.invuln, 0.3);
+      break;
+    }
+    case 'pira': // a swivel gun set down on the spot
+      h.turret = { x: h.x + Math.cos(h.aim) * 10, y: h.y + 4, t: 7, cd: 0 };
+      addFx(g, 'dust', h.turret.x, h.turret.y + 4, 0.3);
       break;
   }
 }
@@ -2702,11 +2826,18 @@ function updateEnemies(g: Game, dt: number) {
           }
         } else {
           // the dive slides along anything it grazes, and ends when it runs out or hits a wall square
-          if (ai.t <= 0 || !fly(ai.dx * 230, ai.dy * 230)) {
+          if (ai.t <= 0) {
             ai.mode = 'walk';
             ai.t = rand(2, 3);
             ai.dx = 1e9;
             ai.dy = 0;
+          } else if (!fly(ai.dx * 230, ai.dy * 230)) {
+            // the dive struck rock: it beats away somewhere at random and comes round again
+            const a = rand(0, Math.PI * 2);
+            ai.mode = 'flutter';
+            ai.t = 0.5;
+            ai.dx = Math.cos(a);
+            ai.dy = Math.sin(a);
           }
         }
         break;
