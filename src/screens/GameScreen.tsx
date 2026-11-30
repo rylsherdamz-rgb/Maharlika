@@ -5,7 +5,7 @@ import { IMG, ImgKey } from '../assets';
 import { initAudio, isMuted, playMusic, playSound, setMuted } from '../audio';
 import { landBossFrame, landBossGuard, SALT_R } from '../game/bosses';
 import type { Run } from '../game/campaign';
-import { BoonId, BOONS, ENEMIES, EnemyType, ForgeId, FORGES, LIGHT_MAX, Loadout, ULT_MAX, WeaponId, weaponName, WEAPONS } from '../game/data';
+import { BISA, BoonId, BOONS, ENEMIES, EnemyType, ForgeId, FORGES, LIGHT_MAX, Loadout, ULT_MAX, WeaponId, weaponName, WEAPONS } from '../game/data';
 import {
   advanceDialog,
   ARRIVE_TIME,
@@ -849,6 +849,15 @@ export default function GameScreen({
     });
   }
 
+  for (const j of g.jars) {
+    // a banga: it wobbles on its base after a blow
+    const wob = j.shake > 0 ? Math.sin(j.shake * 60) * 14 * (j.shake / 0.25) : 0;
+    layers.push({
+      y: j.y,
+      node: [shadow(j.x, j.y + 6, 9, `js${j.id}`), sprite('deco_banga', j.x, j.y - 2, 15, { transform: [{ rotate: `${wob}deg` }] }, `j${j.id}`)],
+    });
+  }
+
   for (const p of g.pickups) {
     // loot pops out in a little arc when it drops, then sits bobbing
     const k = Math.min(1, p.t / POP_TIME);
@@ -868,7 +877,30 @@ export default function GameScreen({
         const beam = 0.25 + 0.15 * Math.sin(g.time * 3 + p.id);
         nodes.push(<View key={`pb${p.id}`} style={{ position: 'absolute', left: (p.x - 2) * s, top: (p.y - 34) * s, width: 4 * s, height: 36 * s, backgroundColor: rgba(f!.color, beam) }} />);
       }
+      if (p.bisa && p.armed) {
+        // a weapon with a bisa breathes its power: a ring in the bisa's colour, pulsing
+        const r = 9 + 2 * Math.sin(g.time * 4 + p.id);
+        nodes.push(<View key={`pr${p.id}`} style={{ position: 'absolute', left: (p.x - r) * s, top: (p.y + 4 - r * 0.4) * s, width: r * 2 * s, height: r * 0.8 * s, borderRadius: r * s, borderWidth: s, borderColor: BISA[p.bisa].color, opacity: 0.8 }} />);
+      }
       nodes.push(sprite(weaponSprite(p.weapon!, p.forge), p.x, p.y + bob, 15 * grow, { transform: [{ rotate: '-30deg' }] }, `p${p.id}`));
+      // close by, it says what it is, and how it compares with what you carry
+      const near = g.heroes.find((o) => !o.down && Math.hypot(o.x - p.x, o.y - p.y) < 34);
+      if (near && p.armed && k >= 1) {
+        const mine = WEAPONS[near.weapon].damage * (near.forge ? FORGES[near.forge].dmg : 1);
+        const theirs = WEAPONS[p.weapon!].damage * (p.forge ? FORGES[p.forge].dmg : 1);
+        const delta = Math.round((theirs / WEAPONS[p.weapon!].rate - mine / WEAPONS[near.weapon].rate) * 10) / 10;
+        const nameColor = p.bisa ? BISA[p.bisa].color : f?.color ?? COLORS.light;
+        nodes.push(
+          <View key={`pl${p.id}`} pointerEvents="none" style={{ position: 'absolute', left: p.x * s - 70, width: 140, top: (p.y - 26) * s, alignItems: 'center' }}>
+            <PixelText size={Math.max(6, 2.6 * s)} color={nameColor} style={{ textAlign: 'center' }}>
+              {weaponName(p.weapon!, p.forge, p.bisa).toUpperCase()}
+            </PixelText>
+            <PixelText size={Math.max(5, 2.2 * s)} color={delta > 0 ? '#9be36d' : delta < 0 ? '#ff8a7a' : COLORS.light} style={{ textAlign: 'center' }}>
+              {`${delta > 0 ? '+' : ''}${delta} LAKAS/SEG${p.bisa ? ` · ${BISA[p.bisa].short.toUpperCase()}` : ''}`}
+            </PixelText>
+          </View>,
+        );
+      }
       layers.push({ y: p.y - 4, node: nodes });
       continue;
     }
@@ -1163,7 +1195,7 @@ export default function GameScreen({
           <View style={styles.lamp}>
             <Sprite name={weaponSprite(h.weapon, h.forge) as ImgKey} size={16} />
             <PixelText size={7} color={h.forge ? FORGES[h.forge].color : COLORS.light}>
-              {`${weaponName(h.weapon, h.forge).toUpperCase()}${h.weaponLv ? ` +${h.weaponLv}` : ''}`}
+              {`${weaponName(h.weapon, h.forge, h.bisa).toUpperCase()}${h.weaponLv ? ` +${h.weaponLv}` : ''}`}
             </PixelText>
           </View>
           {h.boons.length > 0 && (

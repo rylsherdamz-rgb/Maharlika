@@ -378,8 +378,32 @@ export const FORGE_IDS = Object.keys(FORGES) as ForgeId[];
 const FORGED_AS: Record<ForgeId, string> = { tanso: 'Tansong', pilak: 'Pilak na', ginto: 'Gintong', bulalakaw: 'Bulalakaw na', diwata: 'Pinagpalang' };
 
 /** A weapon's name as found: "Gintong Kampilan", "Pilak na Kris", or plainly "Kampilan". */
-export function weaponName(w: WeaponId, forge?: ForgeId) {
-  return forge ? `${FORGED_AS[forge]} ${WEAPONS[w].name}` : WEAPONS[w].name;
+/**
+ * Bisa: the power some found weapons carry, named the way a blade earns a name, "ng Kidlat",
+ * "of Lightning". Rarer metals carry one more often.
+ */
+export type BisaId = 'kidlat' | 'apoy' | 'dugo' | 'hangin' | 'swerte';
+export interface BisaDef {
+  name: string;
+  suffix: string;
+  desc: string;
+  short: string; // a few words, for the label over a weapon on the ground
+  color: string;
+}
+export const BISA: Record<BisaId, BisaDef> = {
+  kidlat: { name: 'Kidlat', suffix: 'ng Kidlat', desc: 'One blow in five leaps as lightning to another creature.', short: 'leaping lightning', color: '#8fd3ff' },
+  apoy: { name: 'Apoy', suffix: 'ng Apoy', desc: 'Every blow sets the creature burning.', short: 'burns', color: '#ff8a3a' },
+  dugo: { name: 'Dugo', suffix: 'ng Dugo', desc: 'Every sixth creature it banishes mends 1 health.', short: 'mends on kills', color: '#ff5a64' },
+  hangin: { name: 'Hangin', suffix: 'ng Hangin', desc: 'Light as the wind: strikes 15% faster.', short: '15% faster', color: '#c8f0e8' },
+  swerte: { name: 'Swerte', suffix: 'ng Swerte', desc: 'Lucky: every creature it banishes drops another barya.', short: '+1 barya a kill', color: '#ffe066' },
+};
+export const BISA_IDS = Object.keys(BISA) as BisaId[];
+/** The chance a found weapon carries a bisa, by its forge (plain first). */
+export const BISA_CHANCE: Record<ForgeId | 'plain', number> = { plain: 0.08, tanso: 0.15, pilak: 0.25, ginto: 0.45, bulalakaw: 0.6, diwata: 0.75 };
+
+export function weaponName(w: WeaponId, forge?: ForgeId, bisa?: BisaId) {
+  const base = forge ? `${FORGED_AS[forge]} ${WEAPONS[w].name}` : WEAPONS[w].name;
+  return bisa ? `${base} ${BISA[bisa].suffix}` : base;
 }
 
 /** Silver bites the night creatures of the old stories harder. */

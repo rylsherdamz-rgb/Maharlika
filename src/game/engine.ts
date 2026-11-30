@@ -2,6 +2,10 @@ import { bindWorld, bossProps, LandBoss, landBossDefeated, landBossGuard, landBo
 import { CENTER, dist, pick, rand, ROOM_H, ROOM_W, TILE } from './geometry';
 import { approachRooms, CHAPTERS, levelById, Run } from './campaign';
 import {
+  BISA,
+  BISA_CHANCE,
+  BISA_IDS,
+  BisaId,
   BoonId,
   BOONS,
   BOSSES,
@@ -88,6 +92,8 @@ export interface Hero {
   skillHits: number; // skill-burst shots that may still strike the Bakunawa this cast
   weapon: WeaponId;
   forge?: ForgeId; // the metal it was forged in, for a weapon found as loot
+  bisa?: BisaId; // the power a found weapon carries
+  bisaKills: number; // creatures banished with a bisa of dugo, toward the next mend
   ult: number; // the ultimate meter, 0..ULT_MAX
   charge: number; // how fast light and the ultimate fill (the liwanag perk)
   shield: number; // Banog's kalasag: seconds left, blocks all harm
@@ -269,6 +275,7 @@ export interface Pickup {
   t: number;
   weapon?: WeaponId;
   forge?: ForgeId;
+  bisa?: BisaId;
   /** false for a weapon a hero just put down, until every hero steps away from it */
   armed?: boolean;
 }
@@ -344,6 +351,15 @@ export interface Tale {
   scenes?: boolean;
 }
 
+/** A banga: a clay jar standing on an island, full of whatever someone left in it. */
+export interface Jar {
+  id: number;
+  x: number;
+  y: number;
+  hp: number;
+  shake: number; // seconds of wobble after a blow
+}
+
 export interface Game {
   heroes: Hero[];
   diff: Difficulty;
@@ -360,6 +376,7 @@ export interface Game {
   enemies: Enemy[];
   bullets: Bullet[];
   pickups: Pickup[];
+  jars: Jar[];
   texts: FloatText[];
   shrine: { x: number; y: number } | null;
   boat: { x: number; y: number } | null;
@@ -505,6 +522,7 @@ function makeHero(lo: Loadout, slot: number): Hero {
     revive: 0,
     gone: false,
     weaponLv: 0,
+    bisaKills: 0,
     atkAnim: 0,
     cast: 0,
     castUlt: false,
@@ -621,6 +639,7 @@ export function newGame(loadouts: Loadout[], run: Run = { mode: 'voyage' }, diff
     enemies: [],
     bullets: [],
     pickups: [],
+    jars: [],
     texts: [],
     shrine: null,
     boat: null,
@@ -675,6 +694,7 @@ function resetRoom(g: Game) {
   g.enemies = [];
   g.bullets = [];
   g.pickups = [];
+  g.jars = [];
   g.shrine = null;
   g.boat = null;
   g.chest = null;
@@ -749,8 +769,10 @@ function enterRoom(g: Game, stage: number) {
     g.wave = g.waves = 1;
   } else if (stop.kind === 'survive') {
     g.waves = 1;
+    placeJars(g);
     spawnWave(g);
   } else {
+    placeJars(g);
     spawnWave(g);
     // the island's local meets the crew on the beach, once per island a run
     const theme = themeOf(g.room);
@@ -1139,7 +1161,7 @@ export function addText(g: Game, x: number, y: number, text: string, color: stri
   g.texts.push({ id: g.nextId++, x, y, text, color, t: big ? 1.1 : 0.8, vx: rand(-14, 14), big: big || undefined });
 }
 
-function dropPickup(g: Game, kind: PickupKind, x: number, y: number, weapon?: WeaponId, forge?: ForgeId) {
+function dropPickup(g: Game, kind: PickupKind, x: number, y: number, weapon?: WeaponId, forge?: ForgeId, bisa?: BisaId) {
   if (kind === 'potion_health' && sworn(g, 'gutom')) kind = 'energy_orb';
   let px = x + rand(-4, 4);
   let py = y + rand(-4, 4);
@@ -1147,7 +1169,7 @@ function dropPickup(g: Game, kind: PickupKind, x: number, y: number, weapon?: We
   // the rock would sit where no hero can stand, so it rolls out to open floor (coins and light fly
   // to the crew on their own)
   if (kind !== 'coin' && kind !== 'energy_orb' && !boxFree(g, px, py, 5)) ({ x: px, y: py } = floorNear(g, px, py, []));
-  g.pickups.push({ id: g.nextId++, kind, x: px, y: py, t: 0, weapon, forge, armed: true });
+  g.pickups.push({ id: g.nextId++, kind, x: px, y: py, t: 0, weapon, forge, bisa, armed: true });
 }
 
 /**
@@ -1169,11 +1191,13 @@ function dropLoot(g: Game, x: number, y: number, luck: number, forged = false) {
   const weapon = pick(loot.length ? loot : (Object.keys(WEAPONS) as WeaponId[]));
   let forge = rollForge(g, luck);
   while (forged && !forge) forge = rollForge(g, luck);
-  dropPickup(g, 'weapon', x, y, weapon, forge);
+  const bisa = Math.random() < BISA_CHANCE[forge ?? 'plain'] + luck * 0.08 ? pick(BISA_IDS) : undefined;
+  dropPickup(g, 'weapon', x, y, weapon, forge, bisa);
   if (forge && forge !== 'tanso') {
     addText(g, x, y - 18, `${FORGES[forge].rarity}!`, FORGES[forge].color, true);
     addFx(g, 'sparkle', x, y - 6, 0.7, FORGES[forge].color);
   }
+  if (bisa) addText(g, x, y - (forge && forge !== 'tanso' ? 28 : 18), `MAY BISA: ${BISA[bisa].name.toUpperCase()}`, BISA[bisa].color);
 }
 
 /** Open a kaban: barya, fireflies, maybe herbs, and a weapon or a whetstone (a great one holds both). */
@@ -1318,11 +1342,79 @@ export function damageEnemy(g: Game, e: Enemy, dmg: number, by?: Hero) {
   }
   // every blow from a hero rocks a small creature back a little
   if (by && !ENEMIES[e.type].boss && e.hp > 0) push(g, e, by.x, by.y + 3, e.elite ? 1.5 : 3);
+  if (by?.bisa) bisaStrike(g, e, d, by);
   if (e.hp <= 0) {
     killEnemy(g, e, by);
     if (e.boss) bossDefeated(g, e);
     else if (e.lb) landBossDefeated(g, e);
     else sfx(g, 'kill');
+  }
+}
+
+/** Three to five banga on every island the crew fights on, away from the landing. */
+function placeJars(g: Game) {
+  const n = 3 + Math.floor(Math.random() * 3);
+  const taken: Point[] = [ENTRY];
+  for (let i = 0; i < n; i++) {
+    const p = randomFloor(g, 50, taken);
+    taken.push(p);
+    g.jars.push({ id: g.nextId++, x: p.x, y: p.y, hp: 2, shake: 0 });
+  }
+}
+
+/**
+ * A blow on a banga: it wobbles, and the second one breaks it. Out spills barya, light, maybe herbs,
+ * now and then a whetstone or a weapon, and once in a while a duwende who was sleeping in it.
+ */
+export function strikeJar(g: Game, j: Jar, kick = false) {
+  if (j.hp <= 0) return;
+  j.hp -= kick ? 2 : 1;
+  j.shake = 0.25;
+  if (j.hp > 0) {
+    sparks(g, j.x, j.y - 4, -Math.PI / 2, 2, '#c98a52');
+    sfx(g, 'hit');
+    return;
+  }
+  sparks(g, j.x, j.y - 4, -Math.PI / 2, 10, '#b0683a');
+  addFx(g, 'poof', j.x, j.y, 0.3);
+  sfx(g, 'slam');
+  const r = Math.random();
+  const coins = 1 + Math.floor(Math.random() * 3);
+  for (let i = 0; i < coins; i++) dropPickup(g, 'coin', j.x, j.y);
+  if (Math.random() < 0.45) for (let i = 0; i < 2; i++) dropPickup(g, 'energy_orb', j.x, j.y);
+  if (r < 0.12) dropPickup(g, 'potion_health', j.x, j.y);
+  else if (r < 0.16) dropPickup(g, 'whetstone', j.x, j.y);
+  else if (r < 0.19) dropLoot(g, j.x, j.y, 0);
+  else if (r > 0.93 && !g.cave) {
+    const e = spawnEnemy(g, 'duwende', j.x, j.y);
+    e.spawn = 0.2;
+    addText(g, j.x, j.y - 14, 'ARAY!', '#ff8a7a');
+  }
+}
+
+function updateJars(g: Game, dt: number) {
+  for (const j of g.jars) {
+    j.shake = Math.max(0, j.shake - dt);
+    // walk into one and you knock it over
+    for (const h of standing(g)) if (j.hp > 0 && dist(h.x, h.y + 3, j.x, j.y) < 8) strikeJar(g, j, true);
+  }
+  g.jars = g.jars.filter((j) => j.hp > 0);
+}
+
+/** What a weapon's bisa does when it lands: lightning that leaps on, or a fire that clings. */
+let chaining = false;
+function bisaStrike(g: Game, e: Enemy, d: number, by: Hero) {
+  if (by.bisa === 'apoy' && e.hp > 0) e.poison = Math.max(e.poison, 1.5);
+  if (by.bisa === 'kidlat' && !chaining && Math.random() < 0.2) {
+    const next = g.enemies
+      .filter((o) => o !== e && o.hp > 0 && o.spawn <= 0 && !(o.boss && bossHidden(o.boss)) && dist(o.x, o.y, e.x, e.y) < 80)
+      .sort((a, b) => dist(a.x, a.y, e.x, e.y) - dist(b.x, b.y, e.x, e.y))[0];
+    if (!next) return;
+    addFx(g, 'bolt', next.x, next.y, 0.3);
+    sparks(g, next.x, next.y - 4, -Math.PI / 2, 4, BISA.kidlat.color);
+    chaining = true; // the leap does not leap again
+    damageEnemy(g, next, Math.max(2, d * 0.6), by);
+    chaining = false;
   }
 }
 
@@ -1400,8 +1492,13 @@ function killEnemy(g: Game, e: Enemy, by?: Hero) {
   }
   if (by) by.ult = Math.min(ULT_MAX, by.ult + 8 * by.charge);
   const def = ENEMIES[e.type];
-  // a golden weapon shakes loose more barya
-  const gold = by?.forge === 'ginto' ? 2 : 0;
+  if (by?.bisa === 'dugo' && ++by.bisaKills % 6 === 0 && by.hp < by.maxHp) {
+    by.hp = Math.min(by.maxHp, by.hp + 1);
+    addText(g, by.x, by.y - 14, '+1', BISA.dugo.color);
+    addFx(g, 'heal', by.x, by.y - 4, 0.4);
+  }
+  // a golden weapon shakes loose more barya, and so does a lucky one
+  const gold = (by?.forge === 'ginto' ? 2 : 0) + (by?.bisa === 'swerte' ? 1 : 0);
   for (let i = 0; i < def.coins * (e.elite ? 5 : 1) + gold; i++) dropPickup(g, 'coin', e.x, e.y);
   const orbs = def.boss ? 10 : e.elite ? 5 : 1 + Math.floor(Math.random() * 2);
   for (let i = 0; i < orbs; i++) dropPickup(g, 'energy_orb', e.x, e.y);
@@ -1555,6 +1652,7 @@ export function update(g: Game, inputs: Input[], dt: number) {
   updateEnemies(g, dt);
   updateBullets(g, dt);
   updatePickups(g, dt);
+  updateJars(g, dt);
   updateShore(g, dt);
   updateHazards(g, dt);
   updateSurvive(g, dt);
@@ -1935,6 +2033,10 @@ function slash(g: Game, h: Hero, aim: number, reach: number, arc: number, dmg: n
   for (const gong of g.gongs) {
     if (dist(h.x, cy, gong.x, gong.y) < reach + 6 && angleDiff(Math.atan2(gong.y - cy, gong.x - h.x), aim) < arc) ringGong(g, gong);
   }
+  for (const j of g.jars) {
+    const d = dist(h.x, cy, j.x, j.y);
+    if (d < reach + 6 && (d < 12 || angleDiff(Math.atan2(j.y - cy, j.x - h.x), aim) < arc)) strikeJar(g, j);
+  }
   // a great spirit's salt sacks and bamboo tubes
   for (const p of bossProps(g)) {
     const d = dist(h.x, cy, p.x, p.y);
@@ -2089,7 +2191,7 @@ function updateHero(g: Game, h: Hero, input: Input, dt: number) {
       if (w.gun) gunFeel(g, h, w.gun, h.x + Math.cos(h.aim) * 10, h.y + 3 + Math.sin(h.aim) * 10);
       sfx(g, w.gun === 'cannon' ? 'burst' : w.gun ? 'gun' : w.sprite === 'shot_arrow' || w.sprite === 'shot_fire' ? 'bow' : w.sprite === 'shot_spirit' ? 'orb' : w.sprite === 'shot_ball' ? 'burst' : 'dart');
     }
-    h.atkCd = w.rate * (forge?.rate ?? 1) * m.rate * (h.rally > 0 ? 0.7 : 1);
+    h.atkCd = w.rate * (forge?.rate ?? 1) * m.rate * (h.rally > 0 ? 0.7 : 1) * (h.bisa === 'hangin' ? 0.85 : 1);
     h.atkAnim = Math.min(0.2, h.atkCd);
   }
 }
@@ -3145,6 +3247,12 @@ function updateBullets(g: Game, dt: number) {
         }
       }
       for (const gong of g.gongs) if (b.life > 0 && near(gong.x, gong.y) < 8 + b.r) ringGong(g, gong);
+      for (const j of g.jars) {
+        if (b.life <= 0 || j.hp <= 0 || b.hit?.has(j.id) || near(j.x, j.y - 3) >= 6 + b.r) continue;
+        strikeJar(g, j);
+        if (b.pierce) b.hit?.add(j.id);
+        else b.life = 0;
+      }
       for (const p of bossProps(g)) {
         if (b.life <= 0 || b.hit?.has(p.id) || near(p.x, p.y - 4) >= 7 + b.r) continue;
         strikeProp(g, p);
@@ -3185,11 +3293,12 @@ function updatePickups(g: Game, dt: number) {
       if (!p.armed && standing(g).every((o) => dist(o.x, o.y, p.x, p.y) > 14)) p.armed = true;
       if (d < 8 && p.armed && !h.down) {
         // swap: the old weapon stays on the ground, in case they change their mind
-        const [old, oldForge] = [h.weapon, h.forge];
+        const [old, oldForge, oldBisa] = [h.weapon, h.forge, h.bisa];
         h.weapon = p.weapon!;
         h.forge = p.forge;
-        keep.push({ id: g.nextId++, kind: 'weapon', x: p.x, y: p.y, t: 0, weapon: old, forge: oldForge, armed: false });
-        addText(g, h.x, h.y - 14, weaponName(h.weapon, h.forge).toUpperCase(), h.forge ? FORGES[h.forge].color : '#ffba48');
+        h.bisa = p.bisa;
+        keep.push({ id: g.nextId++, kind: 'weapon', x: p.x, y: p.y, t: 0, weapon: old, forge: oldForge, bisa: oldBisa, armed: false });
+        addText(g, h.x, h.y - 14, weaponName(h.weapon, h.forge, h.bisa).toUpperCase(), h.bisa ? BISA[h.bisa].color : h.forge ? FORGES[h.forge].color : '#ffba48');
         addFx(g, 'sparkle', h.x, h.y - 6, 0.5);
         sfx(g, 'boon');
         continue;

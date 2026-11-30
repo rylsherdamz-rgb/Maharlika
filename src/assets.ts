@@ -6,6 +6,7 @@ export const IMG = {
   deco_asin_sako: require('../assets/sprites/deco/asin_sako.png'),
   deco_balangay_0: require('../assets/sprites/deco/balangay_0.png'),
   deco_balangay_1: require('../assets/sprites/deco/balangay_1.png'),
+  deco_banga: require('../assets/sprites/deco/banga.png'),
   deco_bumbong_0: require('../assets/sprites/deco/bumbong_0.png'),
   deco_bumbong_1: require('../assets/sprites/deco/bumbong_1.png'),
   deco_bumbong_2: require('../assets/sprites/deco/bumbong_2.png'),

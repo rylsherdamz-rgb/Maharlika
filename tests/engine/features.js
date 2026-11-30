@@ -1033,4 +1033,90 @@ test('a blow throws sparks; a banished creature flashes, flattens and lets its s
   assert.ok(spark.vy > vy0 && spark.y !== y0, 'sparks should fly and fall');
 });
 
+test('banga stand on islands the crew fights on; two blows or a walk-through break one and it spills', () => {
+  const g = island();
+  assert.ok(g.jars.length >= 3 && g.jars.length <= 5, `${g.jars.length} jars`);
+  const [a, b] = g.jars;
+  E.strikeJar(g, a);
+  assert.equal(a.hp, 1, 'one blow only cracks it');
+  const before = g.pickups.length + g.enemies.length;
+  E.strikeJar(g, a);
+  assert.equal(a.hp, 0);
+  assert.ok(g.pickups.length + g.enemies.length > before, 'nothing spilled');
+  const h = g.heroes[0];
+  h.x = b.x;
+  h.y = b.y - 3;
+  g.wave = g.waves = 99;
+  E.update(g, [idle()], 1 / 60);
+  assert.ok(!g.jars.includes(b), 'walking into a banga should knock it over');
+  // the port has none
+  const port = E.newGame([defaultLoadout('kidlat')], { mode: 'voyage' }, 1);
+  assert.equal(port.jars.length, 0);
+});
+
+test('a bisa: kidlat leaps to another creature, apoy burns, hangin quickens, dugo mends, swerte pays', () => {
+  const { BISA_IDS, weaponName } = require('../../.sim/game/data.js');
+  assert.equal(weaponName('kris', 'ginto', 'kidlat'), 'Gintong Kris ng Kidlat');
+  // kidlat: with enough blows, one leaps
+  const g = island();
+  g.wave = g.waves = 99;
+  const h = g.heroes[0];
+  h.bisa = 'kidlat';
+  const a = creature(g, 'kapre', 30, 9999);
+  const b = creature(g, 'kapre', 60, 9999);
+  for (let i = 0; i < 60; i++) E.damageEnemy(g, a, 1, h);
+  assert.ok(b.hp < 9999, 'the lightning never leapt');
+  // apoy
+  h.bisa = 'apoy';
+  const c = creature(g, 'duwende', 30, 99);
+  E.damageEnemy(g, c, 1, h);
+  assert.ok(c.poison > 0, 'apoy should burn');
+  // hangin: quicker strikes
+  const g2 = island();
+  const h2 = g2.heroes[0];
+  g2.wave = g2.waves = 99;
+  E.update(g2, [{ ...idle(), attack: true }], 1 / 60);
+  const plain = h2.atkCd;
+  h2.atkCd = 0;
+  h2.bisa = 'hangin';
+  E.update(g2, [{ ...idle(), attack: true }], 1 / 60);
+  assert.ok(h2.atkCd < plain, 'hangin should strike faster');
+  // dugo: the sixth kill mends
+  const g3 = island();
+  g3.wave = g3.waves = 99;
+  const h3 = g3.heroes[0];
+  h3.bisa = 'dugo';
+  h3.hp = 1;
+  for (let i = 0; i < 6; i++) E.damageEnemy(g3, creature(g3, 'duwende', 30, 1), 5, h3);
+  assert.equal(h3.hp, 2);
+  // swerte: an extra barya from each kill
+  const g4 = island();
+  g4.wave = g4.waves = 99;
+  g4.heroes[0].bisa = 'swerte';
+  E.damageEnemy(g4, creature(g4, 'duwende', 30, 1), 5, g4.heroes[0]);
+  assert.equal(g4.pickups.filter((p) => p.kind === 'coin').length, 2);
+  assert.equal(BISA_IDS.length, 5);
+});
+
+test('found weapons carry a bisa more often the rarer their metal, and swaps keep it', () => {
+  const g = island();
+  let withBisa = 0;
+  for (let i = 0; i < 400; i++) {
+    g.pickups = [];
+    E.damageEnemy(g, E.spawnEnemy(g, 'aswang', E.CENTER.x, E.CENTER.y), 99999, g.heroes[0]);
+    if (g.pickups.find((p) => p.kind === 'weapon')?.bisa) withBisa++;
+    g.enemies = [];
+  }
+  assert.ok(withBisa > 60 && withBisa < 380, `${withBisa}/400 great-spirit weapons had a bisa`);
+  const g2 = island();
+  g2.wave = g2.waves = 99;
+  const h = g2.heroes[0];
+  h.bisa = 'apoy';
+  g2.pickups.push({ id: 999, kind: 'weapon', x: h.x, y: h.y, t: 1, weapon: 'kris', forge: 'pilak', bisa: 'kidlat', armed: true });
+  E.update(g2, [idle()], 1 / 60);
+  assert.equal(h.bisa, 'kidlat');
+  const left = g2.pickups.find((p) => p.kind === 'weapon');
+  assert.equal(left.bisa, 'apoy', 'the old weapon should keep its bisa');
+});
+
 console.log(`${passed} passed`);

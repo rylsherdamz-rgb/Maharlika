@@ -3584,6 +3584,23 @@ PROJECTILES.update({
 })
 
 
+# a banga: the clay water jar of every household, standing on the islands with something inside
+BANGA = [
+    "", "", "",
+    ".....nnnnnn.....",
+    "....nNQQQQNn....",
+    ".....nNNNNn.....",
+    "....nNNNNNNn....",
+    "...nNNyyyyNNn...",
+    "..nNNNNNNNNNNn..",
+    "..nNQNNNNNNNNn..",
+    "..nNNyNNyNNyNn..",
+    "...nNNNNNNNNn...",
+    "....nnNNNNnn....",
+    ".....nnnnnn.....",
+]
+
+
 # ---------------------------------------------------------------- the gunsmiths of Tondo, and more blades
 # Five centuries without a conqueror, and the islands cast their own guns: the lantaka's bronze-founders
 # also made the luthang (matchlock), pistols, bell-mouthed escopeta and the long kulebrina (culverin).
@@ -4276,6 +4293,7 @@ def main():
     for name, rows in ITEMS.items():
         save(rows_to_img(rows), f"sprites/items/{name}.png")
     save(rows_to_img(DAMBANA), "sprites/deco/dambana.png")
+    save(rows_to_img(BANGA), "sprites/deco/banga.png")
     save(rows_to_img(AGUNG), "sprites/deco/agung.png")
     boss_props()
     for f in range(2):
