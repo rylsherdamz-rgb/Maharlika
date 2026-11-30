@@ -66,6 +66,17 @@ noise.
 | The Bakunawa fight: diving and surfacing along the coast, the bite, the tidal wave, the eclipse phase | **Invented** | Game mechanics dressed in the myth: a sea serpent, the moon going dark. |
 | Ringing the three agung to deafen the Bakunawa | **Invented mechanic, folklore root** | Based on the eclipse custom of beating gongs and pots until the serpent gives the moon back. |
 | Music and sound built on agung, kulintang and dabakan | **Material culture** | Gong-chime and drum ensembles of the southern Philippines; synthesized, not sampled. |
+| Sitan, keeper of Kasamaan (the underworld of the wicked), and his four agents: Manggagaway (sickness, posing as a healer), Manisilat (breaks families), Mangkukulam (fire), Hukluban (death, who kills and heals with a raised hand) | **Folklore** | Tagalog, mostly via F. Landa Jocano's *Outline of Philippine Mythology*. Sources disagree on the agents' genders and on Hukluban's place among them. |
+| Sitan's agents standing behind each great spirit, the gate under the sea, and the gate in Apayao | **Invented** | The campaign's through-line, the omen at the end of every chapter. |
+| Wakwak: night bird of the aswang; its cry is loud when it is far and soft when it is near | **Folklore** | Visayan. Some regional accounts describe it differently; the game uses the bird. |
+| Amomongo: hairy white ape with long nails, living in caves below Mount Kanlaon | **Modern folklore** | La Castellana, Negros Occidental (reports from 2008). Locals call it a wild animal, not a spirit. |
+| Nuno sa punso: the "grandfather of the mound" who curses those who disturb it | **Folklore** | Tagalog. The duwende he calls up and the curses he throws are game mechanics. |
+| Siyokoy: scaled mermen with webbed hands and fins | **Folklore** | Pan-Philippine. |
+| Aliguyon and Pumbakhayon: three years of war that ended in friendship and two marriages | **Epic** | The *Hudhud* of the Ifugao (UNESCO, Masterpiece of the Oral and Intangible Heritage of Humanity). |
+| Sulayman, Indarapatra, and the monsters Kurita (Mt. Kabalalan), Tarabusaw (Mt. Matutum), Pah (Mt. Bita) and the seven-headed bird (Mt. Gurayn) | **Epic** | *Indarapatra at Sulayman*, Maranao. Spellings vary between versions. |
+| Tuwaang: Manobo culture hero who rides the lightning and goes down to the underworld | **Epic** | The Manobo epic cycle, including *Tuwaang Attends a Wedding*. |
+| Panday Pira (1488-1576), cannon-founder of Manila | **History** | Pira, his descendant, is **invented**. |
+| *Luthang* (Cebuano: first a small cannon, later muskets); locally made matchlocks; the sumpak pipe gun | **History / material culture** | The escopeta and kulebrina (culverin) are period guns of the region. |
 
 Myths vary by region and teller. Where versions differ, the game uses the common version and says so.
 
@@ -110,7 +121,7 @@ three dark chambers, a giant guardian, and a great **kaban** (chest).
 
 ### The campaign
 
-Five chapters, each an island region with its own myth. Islands 1-4 are waves, waves, *survive until
+Six chapters, each an island region with its own myth. Islands 1-4 are waves, waves, *survive until
 dawn* and a *champion*; island 5 is the great spirit's ground.
 
 | Chapter | Region | Creatures | Great spirit | Reward |
@@ -120,6 +131,14 @@ dawn* and a *champion*; island 5 is the great spirit's ground.
 | 3. Ang Banahaw | Mount Banahaw | tikbalang, santelmo, sigbin | Bungisngis | Kris |
 | 4. Ang Ibalong | Ibalong | kapre, tikbalang, santelmo, tiyanak, sigbin | Oryol | Alon |
 | 5. Ang Albay | The shore of Albay | all of them | Bakunawa | Halimaw (boss rush) |
+| 6. Ang Apayao | The river country of the north | siyokoy, wakwak, nuno, amomongo, duwende | Berberoka | Aliguyon |
+
+Every chapter ends on an **omen**, a second panel after the outro: what the crew glimpses in the dark.
+Chapters 1-4 each reveal one of Sitan's four servants behind that chapter's great spirit (Manisilat
+behind the Aswang, Manggagaway behind the Mambabarang's plague, the Mangkukulam in Banahaw's fires,
+Hukluban wearing faces under the balete). Chapter 5's omen is Sitan himself: the moon was cover for
+the sound of his gate opening. Chapter 6 finds that gate open behind the falls of Apayao and ends on
+a cliffhanger toward the descent into Kasamaan.
 
 ### The great spirits
 
@@ -211,6 +230,18 @@ The two heroes of the tindahan's premium shelf come from older stories than the 
   warriors and would marry only a man who beat her in single combat. Pangasinan claims her, though
   historians argue over where Tawalisi was. In the game she rallies the crew (the skill) and fights
   in a storm of blades (the ultimate).
+
+### The legends of the epics, and the gunsmith
+
+- **Aliguyon** (*Hudhud*, Ifugao) joins after chapter 6. His skill spins his spear like a top; his
+  ultimate calls Pumbakhayon, the rival who became his brother, to fight beside him.
+- **Sulayman** (*Indarapatra at Sulayman*, Maranao) flies to where he aims and lands with a blow
+  (the skill), and cuts down the four strongest creatures in turn, as he did the monsters of the four
+  mountains (the ultimate).
+- **Tuwaang** (Manobo epic) rides the lightning a short way, striking where he leaves and lands (the
+  skill), and goes down among the dead for five seconds, untouchable (the ultimate).
+- **Pira** (invented), heir of the historical Panday Pira, sets down a lantaka that fires on its own
+  (the skill) and fires every gun in the forge at once (the ultimate).
 
 ## The gods (blessings at the dambana)
 
