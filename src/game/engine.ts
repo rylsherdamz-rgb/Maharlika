@@ -226,7 +226,11 @@ export interface Stop {
 }
 
 /** A visual flourish from an ultimate or an explosion. */
-export type FxKind = 'bolt' | 'boom' | 'star' | 'ring' | 'dust' | 'hit' | 'poof' | 'sparkle' | 'heal' | 'rally' | 'cast' | 'muzzle' | 'smoke';
+export type FxKind =
+  | 'bolt' | 'boom' | 'star' | 'ring' | 'dust' | 'hit' | 'poof' | 'sparkle' | 'heal' | 'rally' | 'cast' | 'muzzle' | 'smoke'
+  | 'spark' // a chip of light thrown off a blow, falling
+  | 'wisp' // the spirit of a banished creature rising away
+  | 'death'; // the creature itself in its last moment: a white flash, flattening into the ground
 export interface Fx {
   id: number;
   kind: FxKind;
@@ -236,6 +240,10 @@ export interface Fx {
   max: number;
   color?: string; // tint, for the hero-colored cast burst
   angle?: number; // which way it points (a muzzle flash)
+  vx?: number; // particles that fly: pixels per second
+  vy?: number;
+  sprite?: string; // a death: which creature, and which way it faced
+  flip?: number;
 }
 
 /** Something on the ground that goes off: a cursed jar, a venom pool, a thrown boulder, a falling shell. */
@@ -537,7 +545,7 @@ function partyScale(g: Game) {
   return 1 + 0.6 * (g.heroes.length - 1);
 }
 
-const CREATURES: EnemyType[] = ['duwende', 'manananggal', 'tikbalang', 'kapre', 'sigbin', 'santelmo', 'tiyanak'];
+const CREATURES: EnemyType[] = ['duwende', 'manananggal', 'tikbalang', 'kapre', 'sigbin', 'santelmo', 'tiyanak', 'wakwak', 'amomongo', 'nuno', 'siyokoy'];
 const ARENAS: RoomName[] = ['c1_5', 'c2_5', 'c3_5', 'c4_5'];
 
 /** Turn a run into its islands. */
@@ -1068,7 +1076,7 @@ export function spawnEnemy(g: Game, type: EnemyType, x: number, y: number, elite
     poisonTick: 0,
     stun: 0,
     elite,
-    ai: { mode: 'walk', t: rand(0.5, 2), dx: 0, dy: 0 },
+    ai: { mode: 'walk', t: rand(0.5, 2), dx: type === 'wakwak' ? 1e9 : 0, dy: 0 },
     boss: type === 'bakunawa' ? newBoss(g, x, y) : undefined,
   };
   if (def.boss && type !== 'bakunawa') e.lb = newLandBoss(type as BossType);
@@ -1275,6 +1283,10 @@ export function hurtHero(g: Game, h: Hero, dmg: number) {
 
 /** `by` is the hero who struck (their blessings apply and they gain light); poison has no striker. */
 export function damageEnemy(g: Game, e: Enemy, dmg: number, by?: Hero) {
+  if (!e.boss && !e.lb && e.hp > 0) {
+    const from = by ?? nearestHero(g, e.x, e.y);
+    sparks(g, e.x, e.y - 2, Math.atan2(e.y - from.y, e.x - from.x), 3, ICHOR[e.type]);
+  }
   if (e.hp <= 0 || (e.boss && bossHidden(e.boss)) || e.lb?.mode === 'gone') return;
   const stunned = e.boss?.mode === 'stun' || e.lb?.mode === 'stun';
   const garlic = by?.charm === 'bawang' && (e.type === 'aswang' || e.type === 'manananggal' || e.type === 'tiyanak') ? 1.4 : 1;
@@ -1356,6 +1368,13 @@ function chainKill(g: Game, e: Enemy, by?: Hero) {
 function killEnemy(g: Game, e: Enemy, by?: Hero) {
   g.kills++;
   addFx(g, 'poof', e.x, e.y, 0.36);
+  if (!ENEMIES[e.type].boss) {
+    // the creature flashes, flattens into the ground, and its spirit rises out of it
+    g.fx.push({ id: g.nextId++, kind: 'death', x: e.x, y: e.y, t: 0.32, max: 0.32, sprite: e.type, flip: -e.facing, color: e.elite ? 'elite' : undefined });
+    const n = e.elite ? 6 : 2;
+    for (let i = 0; i < n; i++) g.fx.push({ id: g.nextId++, kind: 'wisp', x: e.x + rand(-5, 5), y: e.y - 4, t: 0.7 + i * 0.08, max: 0.9, vx: rand(-10, 10), vy: rand(-36, -22), color: ICHOR[e.type] });
+    sparks(g, e.x, e.y - 2, -Math.PI / 2, e.elite ? 12 : 6, ICHOR[e.type]);
+  }
   const tier = chainKill(g, e, by);
   gainXp(g, Math.ceil((e.maxHp / (3 * partyScale(g))) * (1 + 0.15 * tier)));
   // the world catches its breath on a kill: a heartbeat for a creature, longer for a champion
@@ -1739,7 +1758,14 @@ function updateSurvive(g: Game, dt: number) {
 
 /** Jars, venom pools, boulders and falling shells. */
 function updateHazards(g: Game, dt: number) {
-  for (const f of g.fx) f.t -= dt;
+  for (const f of g.fx) {
+    f.t -= dt;
+    if (f.vx !== undefined) {
+      f.x += f.vx * dt;
+      f.y += f.vy! * dt;
+      if (f.kind === 'spark') f.vy! += 220 * dt; // sparks fall; wisps keep rising
+    }
+  }
   g.fx = g.fx.filter((f) => f.t > 0);
   const keep: Hazard[] = [];
   for (const z of g.hazards) {
@@ -1797,6 +1823,21 @@ function gunFeel(g: Game, h: Hero, tier: keyof typeof GUN_FEEL, mx: number, my: 
   g.shake = Math.max(g.shake, f.shake);
   if (f.stop) g.hitstop = Math.max(g.hitstop, f.stop);
 }
+
+/** A spray of sparks thrown away from a blow (`angle` points away from the attacker). */
+export function sparks(g: Game, x: number, y: number, angle: number, n: number, color = '#ffe8a0') {
+  for (let i = 0; i < n; i++) {
+    const a = angle + rand(-0.7, 0.7);
+    const v = rand(50, 110);
+    g.fx.push({ id: g.nextId++, kind: 'spark', x, y, t: rand(0.2, 0.35), max: 0.35, color, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40 });
+  }
+}
+
+/** What each creature bleeds when struck: the colour of its sparks. */
+const ICHOR: Partial<Record<EnemyType, string>> = {
+  duwende: '#ffd27a', manananggal: '#ff6b6b', tikbalang: '#ffe8a0', kapre: '#ffb26b', sigbin: '#c7b8ff',
+  santelmo: '#ffcf4a', tiyanak: '#ff8aa0', wakwak: '#ff4c56', amomongo: '#f2efe2', nuno: '#9be36d', siyokoy: '#82eed6',
+};
 
 export function addHazard(g: Game, kind: Hazard['kind'], x: number, y: number, r: number, t: number, dmg: number, owner?: number) {
   g.hazards.push({ id: g.nextId++, kind, x, y, r, t, max: t, dmg, owner });
@@ -2489,6 +2530,149 @@ function updateEnemies(g: Game, dt: number) {
         if (e.cd <= 0 && d < 200) {
           for (let i = 0; i < 6; i++) shoot(g, e.x, e.y, (i / 6) * Math.PI * 2 + e.t, 65, 1, false, 'shot_fire', 3);
           e.cd = rand(2.2, 3);
+        }
+        break;
+      }
+      case 'wakwak': {
+        // circles the crew out of reach, then swoops along a line it marks first. Its cry is the
+        // old warning: loud while it is far off, softer and softer as it closes in
+        // it flies: water is nothing to it, only rock and trees turn it (and it keeps to the island)
+        const fly = (vx: number, vy: number) => {
+          const x0 = e.x;
+          const y0 = e.y;
+          const nx = Math.max(TILE / 2, Math.min(ROOM_W - TILE / 2, e.x + vx * sdt));
+          const ny = Math.max(TILE / 2, Math.min(ROOM_H - TILE / 2, e.y + vy * sdt));
+          if (!shotBlocked(g, nx, e.y)) e.x = nx;
+          if (!shotBlocked(g, e.x, ny)) e.y = ny;
+          return e.x !== x0 || e.y !== y0;
+        };
+        if (ai.mode === 'walk') {
+          // with the crew out of sight (round a rock, deep in a cave) it follows the paths in,
+          // like everything else; only in the open does it circle and dive
+          const seen = lineOfSight(g, e.x, e.y, h.x, h.y);
+          const orbit = d < 60 ? -0.6 : 0;
+          const closing = !seen || d > 90;
+          const moved = closing
+            ? fly(ux * def.speed, uy * def.speed)
+            : fly((ux * orbit - uy) * def.speed, (uy * orbit + ux) * def.speed);
+          // wedged against rock: straight at the crew, then along whichever wall is in the way
+          if (!moved && !fly((dx / d) * def.speed, (dy / d) * def.speed)) fly(-(dy / d) * def.speed, (dx / d) * def.speed);
+          // closing in but getting no nearer (caught in a corner of rock and water): it flutters
+          // off somewhere at random for a moment and tries again. ai.dx is its best distance so far,
+          // ai.dy how long since it last improved
+          if (closing) {
+            ai.dy += sdt;
+            if (d < ai.dx - 4) {
+              ai.dx = d;
+              ai.dy = 0;
+            } else if (ai.dy > 1.2) {
+              const a = rand(0, Math.PI * 2);
+              ai.mode = 'flutter';
+              ai.t = 0.5;
+              ai.dx = Math.cos(a);
+              ai.dy = Math.sin(a);
+            }
+          }
+          if (e.cd <= 0) {
+            const loud = Math.min(1, d / 160);
+            addText(g, e.x, e.y - 12, 'wak wak', `rgba(255,120,130,${(0.25 + 0.75 * loud).toFixed(2)})`);
+            e.cd = rand(1.6, 2.4);
+          }
+          if (ai.mode === 'walk' && ai.t <= 0 && d < 150 && seen) {
+            ai.mode = 'aim';
+            ai.t = 0.45;
+            ai.dx = dx / d;
+            ai.dy = dy / d;
+            addMark(g, 'line', e.x, e.y, e.x + ai.dx * (d + 30), e.y + ai.dy * (d + 30), 8, 0.45);
+          }
+        } else if (ai.mode === 'aim') {
+          if (ai.t <= 0) {
+            ai.mode = 'swoop';
+            ai.t = (d + 30) / 230;
+          }
+        } else if (ai.mode === 'flutter') {
+          fly(ai.dx * def.speed * 1.5, ai.dy * def.speed * 1.5);
+          if (ai.t <= 0) {
+            ai.mode = 'walk';
+            ai.t = rand(0.5, 1);
+            ai.dx = 1e9;
+            ai.dy = 0;
+          }
+        } else {
+          // the dive slides along anything it grazes, and ends when it runs out or hits a wall square
+          if (ai.t <= 0 || !fly(ai.dx * 230, ai.dy * 230)) {
+            ai.mode = 'walk';
+            ai.t = rand(2, 3);
+            ai.dx = 1e9;
+            ai.dy = 0;
+          }
+        }
+        break;
+      }
+      case 'amomongo': {
+        // the white ape of Kanlaon lumbers in, crouches, and leaps onto the spot it marked
+        if (ai.mode === 'leap') {
+          moveBody(g, e, ai.dx * sdt, ai.dy * sdt, hw);
+          if (ai.t <= 0) {
+            ai.mode = 'walk';
+            ai.t = rand(2.2, 3.2);
+            addFx(g, 'dust', e.x - 6, e.y + 6, 0.3);
+            addFx(g, 'dust', e.x + 6, e.y + 6, 0.3);
+            g.shake = Math.max(g.shake, 0.12);
+            sfx(g, 'slam');
+            for (const o of g.heroes) if (dist(o.x, o.y, e.x, e.y) < 24) hurtHero(g, o, def.contact * (e.elite ? 2 : 1));
+          }
+        } else if (ai.mode === 'crouch') {
+          if (ai.t <= 0) {
+            ai.mode = 'leap';
+            ai.t = 0.45;
+          }
+        } else {
+          moveBody(g, e, ux * def.speed * sdt, uy * def.speed * sdt, hw);
+          if (ai.t <= 0 && d < 110 && d > 30) {
+            ai.mode = 'crouch';
+            ai.t = 0.55;
+            // where it will land, and the speed to get there in the leap's 0.45 s
+            ai.dx = dx / 0.45;
+            ai.dy = dy / 0.45;
+            addMark(g, 'ring', h.x, h.y, h.x, h.y, 24, 1.0);
+          }
+        }
+        break;
+      }
+      case 'nuno': {
+        // the old one of the mound barely moves. It lays curses that drift after you, and calls
+        // the small folk up out of the earth to defend its punso
+        if (d > 60) moveBody(g, e, ux * def.speed * sdt, uy * def.speed * sdt, hw);
+        if (e.cd <= 0 && d < 220) {
+          for (const off of [-0.5, 0, 0.5]) {
+            const b = shoot(g, e.x, e.y, aim + off, 45, 1, false, 'shot_curse', 3);
+            b.homing = 1.2;
+            b.life = 4;
+          }
+          e.cd = rand(2.4, 3.2);
+        }
+        if (ai.t <= 0) {
+          ai.t = rand(6, 8);
+          const kin = g.enemies.filter((o) => o.type === 'duwende' && o.hp > 0).length;
+          if (kin < 3) {
+            const p = floorNear(g, e.x + rand(-20, 20), e.y + rand(-20, 20), []);
+            spawnEnemy(g, 'duwende', p.x, p.y);
+            addFx(g, 'dust', p.x, p.y + 4, 0.3);
+            addText(g, e.x, e.y - 14, 'TABI!', '#9be36d');
+          }
+        }
+        break;
+      }
+      case 'siyokoy': {
+        // the merman of the rivers keeps its distance and spits water, three jets at a time
+        const seen = lineOfSight(g, e.x, e.y, h.x, h.y);
+        const want = !seen || d > 110 ? 1 : d < 70 ? -1 : 0;
+        const side = Math.sin(e.t * 1.7);
+        moveBody(g, e, (ux * want - uy * side * 0.5) * def.speed * sdt, (uy * want + ux * side * 0.5) * def.speed * sdt, hw);
+        if (e.cd <= 0 && d < 210 && seen) {
+          for (const off of [-0.18, 0, 0.18]) shoot(g, e.x, e.y + 2, aim + off, 110, 1, false, 'shot_water', 3);
+          e.cd = rand(1.8, 2.4);
         }
         break;
       }

@@ -5,7 +5,10 @@ export type WeaponId =
   | 'sundang' | 'gunong' | 'tungkod' | 'pana_apoy'
   | 'pistola' | 'luthang' | 'escopeta' | 'sumpak' | 'kulebrina';
 export type BossType = 'aswang' | 'mambabarang' | 'bungisngis' | 'oryol' | 'berberoka' | 'bakunawa';
-export type EnemyType = 'duwende' | 'manananggal' | 'tikbalang' | 'kapre' | 'sigbin' | 'santelmo' | 'tiyanak' | BossType;
+export type EnemyType =
+  | 'duwende' | 'manananggal' | 'tikbalang' | 'kapre' | 'sigbin' | 'santelmo' | 'tiyanak'
+  | 'wakwak' | 'amomongo' | 'nuno' | 'siyokoy'
+  | BossType;
 export type BulletSprite =
   | 'shot_arrow'
   | 'shot_spirit'
@@ -24,7 +27,9 @@ export type BulletSprite =
   | 'shot_net'
   | 'shot_bullet'
   | 'shot_pellet'
-  | 'shot_cannon';
+  | 'shot_cannon'
+  | 'shot_water'
+  | 'shot_curse';
 export type BoonId =
   | 'apolaki'
   | 'mayari'
@@ -378,7 +383,7 @@ export function weaponName(w: WeaponId, forge?: ForgeId) {
 }
 
 /** Silver bites the night creatures of the old stories harder. */
-export const SILVER_BANE: EnemyType[] = ['aswang', 'manananggal', 'tiyanak'];
+export const SILVER_BANE: EnemyType[] = ['aswang', 'manananggal', 'tiyanak', 'wakwak'];
 
 export function defaultLoadout(hero: HeroId): Loadout {
   return { hero, weapon: HEROES.find((h) => h.id === hero)!.weapon, perks: { ...NO_PERKS } };
@@ -405,6 +410,10 @@ export const ENEMIES: Record<EnemyType, EnemyDef> = {
   sigbin: { name: 'Sigbin', hp: 9, speed: 34, radius: 6, contact: 1, size: 16, coins: 2 },
   santelmo: { name: 'Santelmo', hp: 8, speed: 24, radius: 5, contact: 1, size: 16, coins: 2, flies: true },
   tiyanak: { name: 'Tiyanak', hp: 4, speed: 58, radius: 4, contact: 1, size: 14, coins: 1 },
+  wakwak: { name: 'Wakwak', hp: 7, speed: 46, radius: 5, contact: 1, size: 16, coins: 2, flies: true },
+  amomongo: { name: 'Amomongo', hp: 22, speed: 22, radius: 7, contact: 1, size: 18, coins: 3 },
+  nuno: { name: 'Nuno sa Punso', hp: 14, speed: 10, radius: 6, contact: 1, size: 16, coins: 3 },
+  siyokoy: { name: 'Siyokoy', hp: 11, speed: 28, radius: 6, contact: 1, size: 16, coins: 2 },
   aswang: { name: 'Aswang', hp: 360, speed: 40, radius: 11, contact: 2, size: 32, coins: 20, boss: { title: 'ASWANG', phases: ['ANG KAPITBAHAY', 'ANG HALIMAW'] } },
   mambabarang: { name: 'Mambabarang', hp: 380, speed: 0, radius: 10, contact: 1, size: 32, coins: 22, boss: { title: 'MAMBABARANG', phases: ['ANG KULAM', 'ANG PUGAD'] } },
   bungisngis: { name: 'Bungisngis', hp: 460, speed: 22, radius: 13, contact: 2, size: 32, coins: 25, boss: { title: 'BUNGISNGIS', phases: ['ANG HALAKHAK', 'ANG POOT'] } },

@@ -5,7 +5,7 @@ import { IMG, ImgKey } from '../assets';
 import { initAudio, isMuted, playMusic, playSound, setMuted } from '../audio';
 import { landBossFrame, landBossGuard, SALT_R } from '../game/bosses';
 import type { Run } from '../game/campaign';
-import { BoonId, BOONS, ENEMIES, ForgeId, FORGES, LIGHT_MAX, Loadout, ULT_MAX, WeaponId, weaponName, WEAPONS } from '../game/data';
+import { BoonId, BOONS, ENEMIES, EnemyType, ForgeId, FORGES, LIGHT_MAX, Loadout, ULT_MAX, WeaponId, weaponName, WEAPONS } from '../game/data';
 import {
   advanceDialog,
   ARRIVE_TIME,
@@ -72,6 +72,8 @@ function heroPose(h: Hero, time: number) {
 }
 /** Frames in each effect's sprite strip. */
 const FX_FRAMES = { dust: 3, hit: 2, poof: 3, sparkle: 2, heal: 2 } as const;
+/** Creatures that fire: they swell and glow a beat before each shot, so it can be dodged. */
+const SHOOTERS: EnemyType[] = ['tikbalang', 'kapre', 'santelmo', 'nuno', 'siyokoy'];
 
 /** A row of diamond beads: filled up to `value`, empty up to `max`. */
 function Pips({ value, max, full, empty }: { value: number; max: number; full: ImgKey; empty: ImgKey }) {
@@ -747,8 +749,18 @@ export default function GameScreen({
         <View key={`el${e.id}`} style={{ position: 'absolute', left: (e.x - size * 0.45) * s, top: (e.y + size * 0.35) * s, width: size * 0.9 * s, height: 5 * s, borderRadius: 3 * s, borderWidth: s, borderColor: COLORS.gold }} />,
       );
     }
-    let name = `enemies_${e.type}_${anim}`;
+    // each creature walks its own four-step cycle, out of step with the rest of the pack
+    const step = Math.floor(g.time * (def.flies ? 10 : 7) + e.id * 0.37) % 4;
+    let name = `enemies_${e.type}_${e.type === 'amomongo' && e.ai.mode === 'crouch' ? 'crouch' : step}`;
     let flip = -e.facing;
+    // the tell before an attack: shooters swell and glow as they draw breath; chargers shiver
+    const tell =
+      !e.lb && !spawning && e.stun <= 0 &&
+      (e.ai.mode === 'aim' || e.ai.mode === 'crouch' || (SHOOTERS.includes(e.type) && e.cd < 0.35 && e.cd > 0));
+    const shiver = tell && (e.ai.mode === 'aim' || e.ai.mode === 'crouch') ? Math.sin(g.time * 70) * 0.8 : 0;
+    // a leaping amomongo rises in an arc; a swooping wakwak stretches out along its dive
+    const lift = e.type === 'amomongo' && e.ai.mode === 'leap' ? Math.sin((1 - Math.max(0, e.ai.t) / 0.45) * Math.PI) * 18 : 0;
+    const swoop = e.ai.mode === 'swoop' || e.ai.mode === 'charge';
     if (e.lb) {
       // the great spirits on land: frames follow what they are doing
       const f = landBossFrame(e.lb, anim);
@@ -761,12 +773,23 @@ export default function GameScreen({
         }
       }
     }
+    if (spawning && !e.lb) {
+      // it climbs up out of the ground inside a ring of dust
+      const r = size * (0.5 + 0.3 * Math.sin(g.time * 12));
+      nodes.push(<View key={`sp${e.id}`} style={{ position: 'absolute', left: (e.x - r) * s, top: (e.y + size * 0.35 - r * 0.3) * s, width: r * 2 * s, height: r * 0.6 * s, borderRadius: r * s, borderWidth: s, borderColor: `rgba(210,190,150,${0.4 + e.spawn * 0.5})` }} />);
+    }
+    const rise = spawning && !e.lb ? Math.min(1, 1 - e.spawn / 0.7) : 1;
+    const hitK = Math.min(1, e.flash / 0.1);
     nodes.push(
-      sprite(name, e.x, e.y, size, {
-        // squash on a hit (wide and low), springing back as the flash fades
-        transform: [{ scaleX: flip * (1 + 0.25 * Math.min(1, e.flash / 0.1)) }, { scaleY: 1 - 0.2 * Math.min(1, e.flash / 0.1) }, { scale: spawning ? 1 - e.spawn * 0.6 : 1 }],
-        opacity: spawning ? 0.4 + 0.4 * Math.sin(g.time * 30) : e.lb?.mode === 'tele' && (e.lb.move === 'shift' || e.lb.move === 'blink') ? 0.5 : 1,
-        tintColor: tint,
+      sprite(name, e.x + shiver, e.y - lift + (1 - rise) * size * 0.5, size, {
+        // squash on a hit (wide and low), springing back as the flash fades; stretch along a dive;
+        // swell before a shot; and grow up out of the ground while spawning
+        transform: [
+          { scaleX: flip * (1 + 0.25 * hitK + (swoop ? 0.18 : 0) + (tell && !shiver ? 0.12 : 0)) },
+          { scaleY: (1 - 0.2 * hitK - (swoop ? 0.12 : 0) + (tell && !shiver ? 0.12 : 0)) * (0.2 + 0.8 * rise) },
+        ],
+        opacity: e.lb?.mode === 'tele' && (e.lb.move === 'shift' || e.lb.move === 'blink') ? 0.5 : 1,
+        tintColor: tint ?? (tell && Math.floor(g.time * 16) % 2 === 0 ? '#ffd27a' : undefined),
       }, `e${e.id}`),
     );
     layers.push({ y: e.y, node: nodes });
@@ -962,6 +985,23 @@ export default function GameScreen({
             );
           }
           if (f.kind === 'star') return sprite('projectiles_shot_star', f.x, f.y - k * 10, 10, { opacity: 1 - k }, `fx${f.id}`);
+          if (f.kind === 'spark') {
+            // a chip of light: a tiny square that shrinks as it falls
+            const z = (2.2 - k * 1.4) * s;
+            return <View key={`fx${f.id}`} style={{ position: 'absolute', left: f.x * s - z / 2, top: f.y * s - z / 2, width: z, height: z, backgroundColor: f.color, opacity: 1 - k * 0.7 }} />;
+          }
+          if (f.kind === 'wisp') {
+            // the creature's spirit leaving: a soft glow that rises, sways and thins away
+            const z = (3 + k * 3) * s;
+            const sway = Math.sin(k * 9 + f.id) * 2 * s;
+            return <View key={`fx${f.id}`} style={{ position: 'absolute', left: f.x * s - z / 2 + sway, top: f.y * s - z / 2, width: z, height: z, borderRadius: z, backgroundColor: f.color, opacity: 0.75 * (1 - k) }} />;
+          }
+          if (f.kind === 'death') {
+            // its last moment: a white flash, then it flattens into the ground and fades
+            const big = f.color === 'elite' ? 1.5 : 1;
+            const z = ENEMIES[f.sprite as EnemyType].size * big;
+            return sprite(`enemies_${f.sprite}_0`, f.x, f.y + k * z * 0.3, z, { transform: [{ scaleX: (f.flip ?? 1) * (1 + k * 0.5) }, { scaleY: 1 - k * 0.85 }], tintColor: k < 0.45 ? '#ffffff' : undefined, opacity: 1 - k * 0.8 }, `fx${f.id}`);
+          }
           if (f.kind === 'muzzle') {
             // the flash at a gun's mouth: big on the first frame, gone in a blink
             const deg = ((f.angle ?? 0) * 180) / Math.PI;
@@ -971,7 +1011,7 @@ export default function GameScreen({
             // powder smoke: a grey puff that swells, drifts up and thins out
             return sprite(`fx_poof_${Math.min(2, Math.floor(k * 3))}`, f.x, f.y - k * 8, 12 + k * 10, { tintColor: '#c9c4b8', opacity: 0.7 * (1 - k) }, `fx${f.id}`);
           }
-          const n = FX_FRAMES[f.kind];
+          const n = FX_FRAMES[f.kind as keyof typeof FX_FRAMES];
           const size = f.kind === 'poof' ? 18 : f.kind === 'heal' ? 10 : 8;
           return sprite(`fx_${f.kind}_${Math.min(n - 1, Math.floor(k * n))}`, f.x, f.y - (f.kind === 'heal' ? k * 8 : 0), size, undefined, `fx${f.id}`);
         })}

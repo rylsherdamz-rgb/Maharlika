@@ -400,6 +400,50 @@ export const CREATURE_BIOS: Record<EnemyType, Bio> = {
     ],
     source: 'Tagalog folklore',
   },
+  wakwak: {
+    id: 'wakwak',
+    name: 'Wakwak',
+    epithet: 'The cry that comes closer',
+    sprite: 'enemies_wakwak_0',
+    facts: [['Found', 'Apayao, the night sky'], ['Behavior', 'Circles, marks a line, swoops'], ['Weakness', 'Silver']],
+    story: [
+      'A great night bird tied to the aswang and the witches who keep it. It is named for its cry, "wak-wak", and the old warning is in the cry itself: it is loud while the bird is far away and grows softer as it comes closer. When you can barely hear it, it is already above you.',
+    ],
+    source: 'Visayan folklore',
+  },
+  amomongo: {
+    id: 'amomongo',
+    name: 'Amomongo',
+    epithet: 'The white ape of Kanlaon',
+    sprite: 'enemies_amomongo_0',
+    facts: [['Found', 'Negros, below Mount Kanlaon'], ['Behavior', 'Crouches, then leaps onto you']],
+    story: [
+      'People of La Castellana in Negros Occidental describe a hairy white ape about as tall as a man, with long sharp nails, living in the caves at the foot of the volcano Kanlaon. They say it is no witch and no spirit, only a wild thing, and that is what makes it frightening.',
+    ],
+    source: 'Negrense folklore',
+  },
+  nuno: {
+    id: 'nuno',
+    name: 'Nuno sa Punso',
+    epithet: 'Grandfather of the mound',
+    sprite: 'enemies_nuno_0',
+    facts: [['Found', 'Punso Fields, Apayao'], ['Behavior', 'Lays curses, calls up duwende'], ['Courtesy', '"Tabi-tabi po"']],
+    story: [
+      'The old one who lives inside the earth mound people mistake for an anthill. Step on his punso or wet it without asking and he curses you: a swollen foot, a fever that will not break. That is why you say "tabi-tabi po" as you pass. He was never evil, only proud, and someone has made him angry.',
+    ],
+    source: 'Tagalog folklore',
+  },
+  siyokoy: {
+    id: 'siyokoy',
+    name: 'Siyokoy',
+    epithet: 'The scaled ones of the river',
+    sprite: 'enemies_siyokoy_0',
+    facts: [['Found', 'Rivers and reefs'], ['Behavior', 'Keeps its distance, spits water']],
+    story: [
+      'Mermen with green-brown scales, webbed hands and fins along their arms, the darker cousins of the sirena. Fishermen say they drag swimmers under. In Apayao they have come up out of the river, which they never do.',
+    ],
+    source: 'Pan-Philippine folklore',
+  },
   aswang: {
     id: 'aswang',
     name: 'Aswang',
@@ -663,19 +707,19 @@ export interface StageInfo {
 /** Islands that can take a leg's place on a voyage: Sulu for Siquijor, Ifugao for Banahaw. */
 export const STAGE_ALTS: Record<number, StageInfo[]> = {
   0: [{ title: 'CHOCOLATE HILLS', baybayin: 'ᜊᜓᜑᜓᜎ᜔', line: 'Bohol. Hundreds of round hills, and something walking backward between them.', pool: ['sigbin', 'sigbin', 'duwende', 'duwende', 'santelmo'], theme: 'bohol' }],
-  1: [{ title: 'SULU SEA', baybayin: 'ᜐᜓᜎᜓ', line: 'Stilt houses over the reef. Fires drift on the water, and nobody is fishing.', pool: ['santelmo', 'santelmo', 'manananggal', 'sigbin', 'duwende'], theme: 'sulu' }],
+  1: [{ title: 'SULU SEA', baybayin: 'ᜐᜓᜎᜓ', line: 'Stilt houses over the reef. Fires drift on the water, and nobody is fishing.', pool: ['santelmo', 'santelmo', 'manananggal', 'sigbin', 'duwende', 'siyokoy'], theme: 'sulu' }],
   2: [
     { title: 'IFUGAO TERRACES', baybayin: 'ᜁᜉᜓᜄᜏ᜔', line: 'The bulul guard the rice. Tonight something walks the terrace walls.', pool: ['tikbalang', 'tiyanak', 'duwende', 'duwende', 'sigbin'], theme: 'ifugao' },
     { title: 'BULKANG TAAL', baybayin: 'ᜆᜀᜎ᜔', line: 'A volcano inside a lake. Ash falls, the vents hiss, and fires drift over the water.', pool: ['santelmo', 'santelmo', 'tikbalang', 'tikbalang', 'duwende'], theme: 'taal' },
   ],
-  3: [{ title: 'PALAWAN', baybayin: 'ᜉᜎᜏᜈ᜔', line: 'Limestone towers over an emerald lagoon. The forest here is very old.', pool: ['kapre', 'manananggal', 'tiyanak', 'tiyanak', 'duwende'], theme: 'palawan' }],
+  3: [{ title: 'PALAWAN', baybayin: 'ᜉᜎᜏᜈ᜔', line: 'Limestone towers over an emerald lagoon. The forest here is very old.', pool: ['kapre', 'manananggal', 'tiyanak', 'tiyanak', 'duwende', 'amomongo'], theme: 'palawan' }],
 };
 
 export const CAVE = { title: 'YUNGIB', baybayin: 'ᜌᜓᜅᜒᜊ᜔', line: 'A cave under the island. Something laughs in the dark below.' };
 
 export const STAGES: StageInfo[] = [
-  { title: 'PUNSO FIELDS', baybayin: 'ᜉᜓᜈ᜔ᜐᜓ', line: 'Tabi-tabi po. The duwende do not want to be stepped on tonight.', pool: ['duwende', 'duwende', 'duwende', 'manananggal'] },
-  { title: 'SIQUIJOR', baybayin: 'ᜐᜒᜃᜒᜑᜓᜇ᜔', line: 'Salt and ash in every pocket. The manananggal fly here.', pool: ['manananggal', 'manananggal', 'duwende', 'duwende'] },
+  { title: 'PUNSO FIELDS', baybayin: 'ᜉᜓᜈ᜔ᜐᜓ', line: 'Tabi-tabi po. The duwende do not want to be stepped on tonight.', pool: ['duwende', 'duwende', 'duwende', 'manananggal', 'nuno'] },
+  { title: 'SIQUIJOR', baybayin: 'ᜐᜒᜃᜒᜑᜓᜇ᜔', line: 'Salt and ash in every pocket. The manananggal fly here.', pool: ['manananggal', 'manananggal', 'duwende', 'duwende', 'wakwak'] },
   { title: 'MOUNT BANAHAW', baybayin: 'ᜊᜈᜑᜏ᜔', line: 'Shirts inside out. The tikbalang are leading travelers astray.', pool: ['tikbalang', 'tikbalang', 'duwende', 'manananggal'] },
   { title: 'IBALONG FORESTS', baybayin: 'ᜁᜊᜎᜓᜅ᜔', line: 'Cigar smoke drifts from the old balete. The kapre are awake.', pool: ['kapre', 'kapre', 'tikbalang', 'manananggal', 'duwende'] },
 ];

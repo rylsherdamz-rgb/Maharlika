@@ -166,7 +166,7 @@ test('voyages visit Sulu and Ifugao some of the time', () => {
 
 test('creatures reach a hero on every map (no one stuck on water or a corner)', () => {
   // walkers and fliers that close in (kapre and tikbalang keep their distance on purpose)
-  for (const type of ['duwende', 'manananggal']) {
+  for (const type of ['duwende', 'manananggal', 'wakwak', 'amomongo']) {
     for (const room of Object.keys(rooms.rooms)) {
       for (let i = 0; i < 2; i++) {
         const g = island();
@@ -977,6 +977,60 @@ test('guns flash at the muzzle; the long guns smoke and kick the shooter back, t
     assert.equal(g.bullets.filter((b) => b.fromHero).length, WEAPONS[w].count ?? 1, `${w}: shot count`);
     if (w === 'kulebrina') assert.ok(g.hitstop > 0, 'the culverin should hold time a beat');
   }
+});
+
+test('the nuno calls duwende up from the earth (never more than three), and lays drifting curses', () => {
+  const g = island();
+  g.wave = g.waves = 99;
+  const nuno = creature(g, 'nuno', 80, 999);
+  nuno.cd = 0;
+  for (let t = 0; t < 30; t += 1 / 30) {
+    g.heroes[0].invuln = 1;
+    g.heroes[0].hp = g.heroes[0].maxHp;
+    E.update(g, [idle()], 1 / 30);
+  }
+  const kin = g.enemies.filter((e) => e.type === 'duwende');
+  assert.ok(kin.length >= 1 && kin.length <= 3, `${kin.length} duwende`);
+  const g2 = island();
+  g2.wave = g2.waves = 99;
+  const n2 = creature(g2, 'nuno', 80, 999);
+  n2.cd = 0;
+  E.update(g2, [idle()], 1 / 60);
+  const curses = g2.bullets.filter((b) => b.sprite === 'shot_curse');
+  assert.equal(curses.length, 3);
+  assert.ok(curses.every((b) => b.homing > 0), 'curses should drift after the crew');
+});
+
+test('the siyokoy spits three jets of water; the amomongo marks where it will land', () => {
+  const g = island();
+  g.wave = g.waves = 99;
+  const s = creature(g, 'siyokoy', 90, 999);
+  s.cd = 0;
+  E.update(g, [idle()], 1 / 60);
+  assert.equal(g.bullets.filter((b) => b.sprite === 'shot_water').length, 3);
+  const g2 = island();
+  g2.wave = g2.waves = 99;
+  const a = creature(g2, 'amomongo', 70, 999);
+  a.ai.t = 0;
+  E.update(g2, [idle()], 1 / 60);
+  assert.equal(a.ai.mode, 'crouch');
+  assert.ok(g2.marks.some((m) => m.kind === 'ring'), 'no landing mark');
+});
+
+test('a blow throws sparks; a banished creature flashes, flattens and lets its spirit go', () => {
+  const g = island();
+  g.wave = g.waves = 99;
+  const e = creature(g, 'wakwak', 30, 20);
+  E.damageEnemy(g, e, 5, g.heroes[0]);
+  assert.ok(g.fx.filter((f) => f.kind === 'spark').length >= 3, 'no sparks');
+  E.damageEnemy(g, e, 99, g.heroes[0]);
+  assert.ok(g.fx.some((f) => f.kind === 'death' && f.sprite === 'wakwak'), 'no death');
+  assert.ok(g.fx.some((f) => f.kind === 'wisp'), 'no spirit');
+  const spark = g.fx.find((f) => f.kind === 'spark');
+  const y0 = spark.y;
+  const vy0 = spark.vy;
+  for (let i = 0; i < 5; i++) E.update(g, [idle()], 1 / 60);
+  assert.ok(spark.vy > vy0 && spark.y !== y0, 'sparks should fly and fall');
 });
 
 console.log(`${passed} passed`);

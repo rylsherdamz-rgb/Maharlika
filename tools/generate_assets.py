@@ -2049,6 +2049,11 @@ def portrait(skin, shade, hair, outfit, style, extras=()):
         d.point([(9, 8), (22, 8)], fill=PAL["h"])
     if "earrings" in extras:
         d.point([(8, 16), (23, 16)], fill=PAL["A"])
+    if "kumbong" in extras:  # Sulu veil over the hair and shoulders
+        d.rounded_rectangle([6, 2, 25, 10], radius=4, fill=PAL["T"])
+        d.rectangle([6, 8, 8, 26], fill=PAL["T"])
+        d.rectangle([23, 8, 25, 26], fill=PAL["t"])
+        d.line([(9, 9), (22, 9)], fill=PAL["t"])
     if "beard" in extras:
         d.polygon([(11, 17), (20, 17), (19, 23), (15, 26), (12, 23)], fill=PAL["w"])
         d.line([(14, 18), (17, 18)], fill=PAL["h"])
@@ -3460,6 +3465,125 @@ PROJECTILES.update({
     "shot_net": ["w.w.w...", ".www....", "wwWww...", ".www....", "w.w.w...", ""],
 })
 
+# ---------------------------------------------------------------- creatures of Apayao and Negros
+# Four more from the lower mythology (Maximo Ramos's bestiary and the regional accounts):
+# the wakwak night bird, the amomongo ape of Kanlaon, the nuno sa punso, and the river siyokoy.
+# Each has its own four-frame cycle.
+WAKWAK_UP = [
+    "",
+    ".k............k.",
+    ".kD..........Dk.",
+    "..kD...DD...Dk..",
+    "..kDD.DDDD.DDk..",
+    "...kDDXDDXDDk...",
+    "....DDDHHDDD....",
+    ".....DDDHDD.....",
+    ".....DDDDDD.....",
+    "......DrrD......",
+    "......D..D......",
+    ".....HH..HH.....",
+]
+WAKWAK_FLAT = [
+    "", "", "",
+    ".......DD.......",
+    "......DDDD......",
+    ".kkkDDXDDXDDkkk.",
+    "kDDDDDDHHDDDDDDk",
+    ".....DDDHDD.....",
+    ".....DDDDDD.....",
+    "......DrrD......",
+    "......D..D......",
+    ".....HH..HH.....",
+]
+WAKWAK_DOWN = [
+    "", "", "",
+    ".......DD.......",
+    "......DDDD......",
+    "....kDXDDXDk....",
+    "...kDDDHHDDDk...",
+    "..kDD.DDHD.DDk..",
+    ".kD...DDDD...Dk.",
+    ".k....DrrD....k.",
+    "......D..D......",
+    ".....HH..HH.....",
+]
+AMOMONGO = [
+    "",
+    "....hhhhhh......",
+    "...hwwwwwwh.....",
+    "...hwfEffEh.....",
+    "...hwffffwh.....",
+    "...hwfrrfwh.....",
+    "..hhwwwwwwhh....",
+    ".hwwwwwwwwwwh...",
+    "hwwhwwwwwwhwwh..",
+    "hwh.wwwwww.hwh..",
+    "hwh.wwwwww.hwh..",
+    "SSh.hwwwwh.hSS..",
+    "....hww.hww.....",
+    "....hh...hh.....",
+]
+AMOMONGO_B = AMOMONGO[:11] + [".SSh.hwwwwh.hSS.", "....hww..hww....", "...hh.....hh...."]
+# crouched to leap: everything sinks two rows, the arms swing back
+AMOMONGO_CROUCH = ["", "", ""] + AMOMONGO[1:8] + ["hwwhwwwwwwhwwh..", "SSh.wwwwww.hSS..", "...hhww.hwwhh...", "...hh.....hh...."]
+NUNO = [
+    "", "", "",
+    "......FFFF......",
+    ".....FFFFFF.....",
+    ".....FEFFEF.....",
+    ".....FFffFF.....",
+    "....wWWWWWWw..n.",
+    "....wWWWWWWw..n.",
+    "...gwWWWWWWwg.n.",
+    "...ggwWWWWwgg.n.",
+    "....ggwWWwgg..n.",
+    "..nNNNNNNNNNNn..",
+    ".nNNNnNNNnNNNNn.",
+    "nNNnNNNNNNNnNNNn",
+]
+NUNO_B = NUNO[:7] + ["....wWWWWWWw...n", "....wWWWWWWw...n", "...gwWWWWWWwg..n", "...ggWWWWWWgg..n", "....ggwWWwgg...n"] + NUNO[12:]
+SIYOKOY = [
+    "",
+    ".....T.TT.T.....",
+    "......gGGg......",
+    ".....gGGGGg.....",
+    "....gGWEGWEg....",
+    "....gGGGGGGg....",
+    "....TgGrrGgT....",
+    "...T.gGGGGg.T...",
+    "..TG.gGCCGg.GT..",
+    "..G..gGCCGg..G..",
+    "....gGGCCGGg....",
+    ".....gGGGGg.....",
+    "......gGGg......",
+    ".....TTggTT.....",
+    "....TT....TT....",
+]
+SIYOKOY_B = SIYOKOY[:12] + ["......gGGg......", "......TggT......", ".....TT..TT....."]
+ENEMIES.update({
+    "wakwak": [WAKWAK_UP, WAKWAK_FLAT, WAKWAK_DOWN, WAKWAK_FLAT],
+    "amomongo": [AMOMONGO, shift_up(AMOMONGO, 1), AMOMONGO_B, shift_up(AMOMONGO_B, 1)],
+    "nuno": [NUNO, NUNO, NUNO_B, NUNO_B],
+    "siyokoy": [SIYOKOY, shift_up(SIYOKOY, 1), SIYOKOY_B, shift_up(SIYOKOY_B, 1)],
+})
+
+
+def creature_cycle(frames):
+    """Four frames for every creature: drawn four-frame cycles as they are; the older two-frame
+    ones get a step in between, the body risen a pixel on the passing frame, so they bob."""
+    imgs = [rows_to_img(rows) for rows in frames]
+    if len(imgs) == 4:
+        return imgs
+    a, b = imgs
+    return [a, offset(b, 0, -1), a, b]
+
+
+PROJECTILES.update({
+    "shot_water": ["", "..CC....", ".CVWC...", ".CVVCT..", "..CCT...", ""],
+    "shot_curse": ["..g.g...", ".gGXGg..", "gGXXXGg.", ".gGXGg..", "..g.g..."],
+})
+
+
 # ---------------------------------------------------------------- the gunsmiths of Tondo, and more blades
 # Five centuries without a conqueror, and the islands cast their own guns: the lantaka's bronze-founders
 # also made the luthang (matchlock), pistols, bell-mouthed escopeta and the long kulebrina (culverin).
@@ -4108,8 +4232,9 @@ def main():
     for f, rows in enumerate((ASO, ASO_B)):
         save(rows_to_img(rows), f"sprites/heroes/aso_{f}.png")
     for name, frames in ENEMIES.items():
-        for f, rows in enumerate(frames):
-            save(rows_to_img(rows), f"sprites/enemies/{name}_{f}.png")
+        for f, img in enumerate(creature_cycle(frames)):
+            save(img, f"sprites/enemies/{name}_{f}.png")
+    save(rows_to_img(AMOMONGO_CROUCH), "sprites/enemies/amomongo_crouch.png")
     for f in range(3):
         save(bakunawa_head(f), f"sprites/enemies/bakunawa_{f}.png")
     for f in range(2):
