@@ -1088,7 +1088,10 @@ export function spawnEnemy(g: Game, type: EnemyType, x: number, y: number, elite
   const stop = g.route[g.stage];
   // endless creatures toughen with every wave; bosses keep their own health
   const tier = stop.kind === 'endless' ? 1 + g.wave * 0.4 : stop.tier + (g.cave ? 2 * g.cave.depth : 0);
-  const scale = def.boss ? 1 + (stop.kind === 'endless' ? g.wave * 0.04 : 0) : 1 + (tier - 1) * 0.15;
+  // a great spirit keeps its own health, except in the endless watch, and past chapter five, where the
+  // campaign's later acts face it stronger (the Berberoka guarding the gate in Apayao)
+  const lateAct = g.run.mode === 'campaign' ? Math.max(0, stop.tier - 5) * 0.4 : 0;
+  const scale = def.boss ? 1 + (stop.kind === 'endless' ? g.wave * 0.04 : 0) + lateAct : 1 + (tier - 1) * 0.15;
   const hp = Math.round(def.hp * scale * partyScale(g) * g.diff.hp * (elite ? 5 : 1));
   const e: Enemy = {
     id: g.nextId++,

@@ -308,7 +308,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
   kampilan: { id: 'kampilan', name: 'Kampilan', desc: 'Long blade. Cuts through enemy shots.', melee: true, damage: 7, rate: 0.38, speed: 0, spread: 0, radius: 26, pierce: true, price: 0 },
   pana: { id: 'pana', name: 'Pana', desc: 'Bow. Fast, accurate arrows.', melee: false, damage: 3, rate: 0.24, speed: 300, spread: 0.04, sprite: 'shot_arrow', radius: 2.5, pierce: false, price: 0 },
   agimat: { id: 'agimat', name: 'Agimat Rod', desc: 'Spirit orbs that pass through foes.', melee: false, damage: 5, rate: 0.46, speed: 160, spread: 0.02, sprite: 'shot_spirit', radius: 4, pierce: true, price: 0 },
-  sumpit: { id: 'sumpit', name: 'Sumpit', desc: 'Blowgun. Darts poison what they hit.', melee: false, damage: 1, rate: 0.2, speed: 280, spread: 0.06, sprite: 'shot_dart', radius: 2.5, pierce: false, poison: 2.4, price: 0 },
+  sumpit: { id: 'sumpit', name: 'Sumpit', desc: 'Blowgun. Darts poison what they hit.', melee: false, damage: 2, rate: 0.2, speed: 280, spread: 0.06, sprite: 'shot_dart', radius: 2.5, pierce: false, poison: 2.4, price: 0 },
   sibat: { id: 'sibat', name: 'Sibat', desc: 'Spear. A long, narrow thrust that pierces a line of foes.', melee: true, damage: 6, rate: 0.42, speed: 0, spread: 0, radius: 40, pierce: true, arc: 22, price: 600 },
   lantaka: { id: 'lantaka', name: 'Lantaka', desc: 'Bronze swivel cannon. Slow shells that burst.', melee: false, damage: 8, rate: 0.85, speed: 140, spread: 0.02, sprite: 'shot_ball', radius: 3.5, pierce: false, splash: 22, price: 800 },
   kris: { id: 'kris', name: 'Kris', desc: 'Wavy blade. Very fast, short cuts that make foes bleed.', melee: true, damage: 3, rate: 0.2, speed: 0, spread: 0, radius: 19, pierce: true, poison: 1.5, arc: 60, price: 700 },
@@ -322,7 +322,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
   lingganay: { id: 'lingganay', name: 'Lingganay', desc: 'Bronze bell. Rings out three chimes in a fan.', melee: false, damage: 3, rate: 0.5, speed: 170, spread: 0.32, sprite: 'shot_chime', radius: 3.5, pierce: true, count: 3, price: 850 },
   baston: { id: 'baston', name: 'Baston', desc: 'Arnis sticks. Quick strikes that knock foes back.', melee: true, damage: 4, rate: 0.2, speed: 0, spread: 0, radius: 22, pierce: true, arc: 80, knock: 18, price: 550 },
   buntot_pagi: { id: 'buntot_pagi', name: 'Buntot Pagi', desc: 'Stingray-tail whip. A long, narrow lash; the barbs poison.', melee: true, damage: 3, rate: 0.32, speed: 0, spread: 0, radius: 40, pierce: true, arc: 30, poison: 2.4, price: 700 },
-  barang: { id: 'barang', name: 'Barang', desc: 'Spirit beetles that seek out foes and poison them.', melee: false, damage: 2, rate: 0.42, speed: 120, spread: 0.3, sprite: 'shot_beetle', radius: 3, pierce: false, poison: 2, seek: true, price: 950 },
+  barang: { id: 'barang', name: 'Barang', desc: 'Spirit beetles that seek out foes and poison them.', melee: false, damage: 3, rate: 0.36, speed: 150, spread: 0.3, sprite: 'shot_beetle', radius: 3, pierce: false, poison: 2, seek: true, price: 950 },
   barong: { id: 'barong', name: 'Barong', desc: 'Leaf-shaped Tausug blade. One cut in four lands twice as hard.', melee: true, damage: 6, rate: 0.34, speed: 0, spread: 0, radius: 24, pierce: true, arc: 70, crit: 0.25, price: 1100 },
   talibong: { id: 'talibong', name: 'Talibong', desc: 'Long Visayan blade. Wide reach, and its cuts bleed.', melee: true, damage: 5, rate: 0.36, speed: 0, spread: 0, radius: 32, pierce: true, arc: 70, poison: 1.8, price: 1200 },
   sundang: { id: 'sundang', name: 'Sundang', desc: 'The Visayan work bolo, broad and heavy at the tip. Wide, quick chops.', melee: true, damage: 5, rate: 0.28, speed: 0, spread: 0, radius: 24, pierce: true, arc: 95, price: 450 },
@@ -334,7 +334,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
   escopeta: { id: 'escopeta', name: 'Escopeta', desc: 'A bell-mouthed blunderbuss. A wide blast of shot, deadly up close.', melee: false, damage: 2, rate: 0.7, speed: 270, spread: 0.36, sprite: 'shot_pellet', radius: 2, pierce: false, count: 6, gun: 'heavy', price: 1100 },
   sumpak: { id: 'sumpak', name: 'Sumpak', desc: 'A pipe gun built in a village forge. Three slugs at once, quick to reload.', melee: false, damage: 3, rate: 0.45, speed: 300, spread: 0.14, sprite: 'shot_pellet', radius: 2.5, pierce: false, count: 3, gun: 'light', price: 700 },
   kulebrina: { id: 'kulebrina', name: 'Kulebrina', desc: 'A long bronze culverin, carried by the strong. Every ball is a small earthquake.', melee: false, damage: 14, rate: 1.2, speed: 210, spread: 0.01, sprite: 'shot_cannon', radius: 4.5, pierce: false, splash: 34, gun: 'cannon', price: 1500 },
-  lambat: { id: 'lambat', name: 'Lambat', desc: 'Weighted fishing net. Holds what it lands on for a moment.', melee: false, damage: 2, rate: 0.6, speed: 150, spread: 0.04, sprite: 'shot_net', radius: 5, pierce: true, hold: 0.9, price: 1000 },
+  lambat: { id: 'lambat', name: 'Lambat', desc: 'Weighted fishing net. Holds what it lands on for a moment.', melee: false, damage: 4, rate: 0.55, speed: 150, spread: 0.04, sprite: 'shot_net', radius: 5, pierce: true, hold: 0.9, price: 1000 },
 };
 
 /** Whetstones (hasaan) from chests sharpen the carried weapon: +20% damage per level, up to +5. */
