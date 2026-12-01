@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { IMG } from '../assets';
-import { BOONS, CharmId, CHARMS, FORGE_IDS, FORGES, HEROES, RelicId, RELICS, WeaponId, weaponName, WEAPONS } from '../game/data';
+import { BISA, BISA_IDS, BisaId, BOONS, CharmId, CHARMS, FORGE_IDS, FORGES, HEROES, RelicId, RELICS, WeaponId, weaponName, WEAPONS } from '../game/data';
 import { getSave } from '../save';
 import { Bio, CREATURE_BIOS, DEITY_SOURCE, GUARDIAN_BIOS, HALIYA_BIO, PLACE_BIOS, WEAPON_LORE, WORLD_BIOS } from '../game/story';
 import { C, Screen, Scroll, SecondaryButton, Tabs } from '../kit';
@@ -31,6 +31,15 @@ const FORGE_LORE: Record<(typeof FORGE_IDS)[number], string> = {
   diwata: 'A weapon a diwata has blessed. The rarest find of all: it strikes hardest and quickest, and the gods\' light gathers in it faster.',
 };
 
+/** What each bisa is, in the islands' own terms, for the Alamat. */
+const BISA_LORE: Record<BisaId, string> = {
+  kidlat: 'Kidlat is lightning. A blade struck by it, the old smiths said, remembers the strike, and passes it on.',
+  apoy: 'Apoy is fire. Some blades come out of the forge and never quite cool.',
+  dugo: 'Dugo is blood. A weapon with this bisa gives back a little of what it takes.',
+  hangin: 'Hangin is wind. A weapon with this bisa is light in the hand and quick, like the amihan off the sea.',
+  swerte: 'Swerte is luck: the kind a weapon carries from one owner to the next, and is said to keep.',
+};
+
 const ARMS_BIOS: Bio[] = [
   ...(Object.keys(WEAPONS) as WeaponId[]).map((w) => ({
     id: `weapon_${w}`,
@@ -57,6 +66,15 @@ const ARMS_BIOS: Bio[] = [
     sprite: `weapons_kampilan_${f}` as Bio['sprite'],
     facts: [['Rarity', FORGES[f].rarity], ['Effect', FORGES[f].desc], ['For example', weaponName('kampilan', f)]] as [string, string][],
     story: [FORGE_LORE[f]],
+  })),
+  // the powers a found weapon may carry
+  ...BISA_IDS.map((b) => ({
+    id: `bisa_${b}`,
+    name: `Bisa: ${BISA[b].name}`,
+    epithet: 'A power in a found weapon',
+    sprite: `weapons_kris_${b === 'kidlat' ? 'bulalakaw' : b === 'apoy' ? 'tanso' : b === 'dugo' ? 'pilak' : b === 'hangin' ? 'diwata' : 'ginto'}` as Bio['sprite'],
+    facts: [['Effect', BISA[b].desc], ['For example', weaponName('kris', 'ginto', b)], ['Found', 'More often in rarer metals']] as [string, string][],
+    story: [BISA_LORE[b]],
   })),
 ];
 
