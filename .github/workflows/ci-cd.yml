@@ -1,7 +1,11 @@
-# Checks every push and pull request, then ships JavaScript over the air with EAS Update:
+# Checks every push and pull request, then ships with EAS:
 #   pull request -> a preview update, with a QR code commented on the PR
 #   push to main -> an update on the production channel (reaches installed store builds)
+#                   and on the preview channel (reaches installed test APKs),
+#                   plus a fresh test APK queued on EAS (link in the run summary),
+#                   plus a store build sent to Google Play's internal testing track
 # Needs the EXPO_TOKEN repository secret (expo.dev > Settings > Access tokens).
+# The Google Play job runs once the GOOGLE_SERVICE_ACCOUNT_JSON secret exists (store/README.md).
 name: CI/CD
 
 on:
@@ -18,7 +22,15 @@ jobs:
   check:
     name: Lint, typecheck, engine and integration tests
     runs-on: ubuntu-latest
+    outputs:
+      play_ready: ${{ steps.play.outputs.ready }}
     steps:
+      - name: Is Google Play connected?
+        id: play
+        env:
+          PLAY_KEY: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+        run: |
+          if [ -n "$PLAY_KEY" ]; then echo "ready=true"; else echo "ready=false"; fi >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v6
         with:
@@ -73,5 +85,82 @@ jobs:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
       - run: npm ci
-      - name: Publish update
-        run: eas update --channel production --environment production --message "${{ github.event.head_commit.message }}" --non-interactive
+      # The commit message goes through an env var: quotes or backticks in it would
+      # otherwise be interpreted by the shell.
+      - name: Publish update (production channel)
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: eas update --channel production --environment production --message "$MESSAGE" --non-interactive
+      - name: Publish update (preview channel, for test APKs)
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: eas update --channel preview --environment preview --message "$MESSAGE" --non-interactive
+
+  # Queues the build and returns; EAS finishes it in the cloud. Open the link in the run
+  # summary on the phone to install. Each run uses one build from the EAS monthly quota.
+  apk:
+    name: EAS Build (test APK)
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - run: npm ci
+      - name: Queue preview APK
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          eas build --platform android --profile preview --non-interactive --no-wait --json \
+            --message "$(printf '%s' "$MESSAGE" | head -n 1 | cut -c 1-200)" > build.json
+          id=$(jq -r '.[0].id' build.json)
+          test -n "$id" && test "$id" != null
+          echo "Test APK: https://expo.dev/accounts/3x656/projects/maharlika/builds/$id" >> "$GITHUB_STEP_SUMMARY"
+
+  # Store build (AAB, versionCode bumped by EAS) handed to Expo Submit, which uploads it to
+  # Play's internal testing track as a draft release. Queued, not awaited: follow it on EAS.
+  # Skipped until the GOOGLE_SERVICE_ACCOUNT_JSON secret is set.
+  play:
+    name: EAS Build + Google Play (internal testing)
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.check.outputs.play_ready == 'true'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: play-deploy
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - run: npm ci
+      - name: Restore Play service account key
+        env:
+          PLAY_KEY: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+        run: |
+          printf '%s' "$PLAY_KEY" > google-service-account.json
+          jq -e '.type == "service_account"' google-service-account.json > /dev/null \
+            || { echo "GOOGLE_SERVICE_ACCOUNT_JSON is not a service-account key" >&2; exit 1; }
+      - name: Queue store build and Play submission
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          eas build --platform android --profile production --non-interactive --no-wait --auto-submit --json \
+            --message "$(printf '%s' "$MESSAGE" | head -n 1 | cut -c 1-200)" > build.json
+          id=$(jq -r '.[0].id' build.json)
+          test -n "$id" && test "$id" != null
+          echo "Play build: https://expo.dev/accounts/3x656/projects/maharlika/builds/$id" >> "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        run: rm -f google-service-account.json build.json
