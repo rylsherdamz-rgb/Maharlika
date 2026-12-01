@@ -121,7 +121,7 @@ export default function App() {
         content = (
           <StoryScreen
             panels={INTRO}
-            doneLabel={screen.then.name === 'campaign' ? 'TO THE ISLANDS' : 'RETURN'}
+            doneLabel={screen.then.name === 'campaign' ? 'SAIL' : 'RETURN'}
             onDone={() => {
               markSeen('prologue');
               setScreen(screen.then);
