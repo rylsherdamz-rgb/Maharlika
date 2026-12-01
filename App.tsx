@@ -138,7 +138,7 @@ export default function App() {
               part === 'intro'
                 ? [{ art: ch.art, title: `${ch.n}. ${ch.title}`, text: ch.intro }]
                 : // after the outro, the thread under the whole campaign: what the crew glimpses in the dark
-                  [{ art: ch.art, title: `${ch.n}. ${ch.title}`, text: ch.outro }, { art: 'story_kasamaan', title: ch.omen.title, text: ch.omen.text }]
+                  [{ art: ch.art, title: `${ch.n}. ${ch.title}`, text: ch.outro }, { art: 'story_kasamaan', title: ch.omen.title, text: ch.omen.text, music: 'omen' }]
             }
             doneLabel={part === 'intro' ? 'CHOOSE CREW' : 'CONTINUE'}
             onDone={() => {

@@ -4,6 +4,7 @@ export const SOUNDS = {
   music_apayao: require('../assets/sounds/music_apayao.wav'),
   music_bakunawa: require('../assets/sounds/music_bakunawa.wav'),
   music_islands: require('../assets/sounds/music_islands.wav'),
+  music_omen: require('../assets/sounds/music_omen.wav'),
   sfx_bite: require('../assets/sounds/sfx_bite.wav'),
   sfx_boon: require('../assets/sounds/sfx_boon.wav'),
   sfx_bow: require('../assets/sounds/sfx_bow.wav'),

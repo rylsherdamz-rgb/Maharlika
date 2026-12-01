@@ -3,13 +3,14 @@ import { Platform } from 'react-native';
 import type { SoundId } from './game/engine';
 import { SOUNDS } from './sounds';
 
-export type Track = 'title' | 'islands' | 'apayao' | 'cave' | 'boss' | 'bakunawa';
+export type Track = 'title' | 'islands' | 'apayao' | 'cave' | 'boss' | 'bakunawa' | 'omen';
 
 /** Loops for each track: the islands and the serpent from generate_sounds.py, the rest from generate_audio.py. */
 const TRACKS: Record<Track, number> = {
   title: require('../assets/audio/music_title.mp3'),
   islands: SOUNDS.music_islands,
   apayao: SOUNDS.music_apayao,
+  omen: SOUNDS.music_omen,
   cave: require('../assets/audio/music_cave.mp3'),
   boss: require('../assets/audio/music_boss.mp3'),
   bakunawa: SOUNDS.music_bakunawa,

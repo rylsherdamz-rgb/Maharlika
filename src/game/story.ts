@@ -20,6 +20,8 @@ export interface StoryPanel {
   art: ImgKey;
   title?: string;
   text: string;
+  /** Music this panel brings in (the omens' own dark loop); otherwise whatever is already playing. */
+  music?: 'omen';
 }
 
 export const INTRO: StoryPanel[] = [
