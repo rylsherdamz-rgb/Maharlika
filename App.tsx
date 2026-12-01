@@ -99,7 +99,7 @@ export default function App() {
 
   let content: React.ReactNode = null;
   if (!fontsLoaded || !ready) {
-    content = <LoadingScreen />;
+    content = <LoadingScreen fontsReady={fontsLoaded} />;
   } else {
     switch (screen.name) {
       case 'title':
