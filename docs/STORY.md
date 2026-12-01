@@ -66,6 +66,7 @@ noise.
 | The Bakunawa fight: diving and surfacing along the coast, the bite, the tidal wave, the eclipse phase | **Invented** | Game mechanics dressed in the myth: a sea serpent, the moon going dark. |
 | Ringing the three agung to deafen the Bakunawa | **Invented mechanic, folklore root** | Based on the eclipse custom of beating gongs and pots until the serpent gives the moon back. |
 | Music and sound built on agung, kulintang and dabakan | **Material culture** | Gong-chime and drum ensembles of the southern Philippines; synthesized, not sampled. |
+| Chapter six's music on the gangsa | **Material culture** | Flat gongs of the Cordillera, played in interlocking parts by an ensemble; synthesized, not sampled. |
 | Sitan, keeper of Kasamaan (the underworld of the wicked), and his four agents: Manggagaway (sickness, posing as a healer), Manisilat (breaks families), Mangkukulam (fire), Hukluban (death, who kills and heals with a raised hand) | **Folklore** | Tagalog, mostly via F. Landa Jocano's *Outline of Philippine Mythology*. Sources disagree on the agents' genders and on Hukluban's place among them. |
 | Sitan's agents standing behind each great spirit, the gate under the sea, and the gate in Apayao | **Invented** | The campaign's through-line, the omen at the end of every chapter. |
 | Wakwak: night bird of the aswang; its cry is loud when it is far and soft when it is near | **Folklore** | Visayan. Some regional accounts describe it differently; the game uses the bird. |
