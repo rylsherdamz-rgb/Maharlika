@@ -116,6 +116,93 @@ function rgba(hex: string, a: number) {
   return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
 }
 
+/**
+ * The air of each place: a few motes that move on their own. Every one is a pure function of the
+ * clock and its index, so nothing is stored, nothing is synced in co-op, and every player sees the
+ * same night. Kinds: fireflies wander and pulse; ash falls; embers and mist rise; spray drifts.
+ */
+type Mote = { kind: 'firefly' | 'ash' | 'ember' | 'mist' | 'spray' | 'dust'; color: string; n: number };
+const AIR: Record<string, Mote[]> = {
+  port: [{ kind: 'ember', color: '#ffba48', n: 8 }],
+  taal: [{ kind: 'ash', color: '#b8b0a8', n: 18 }, { kind: 'ember', color: '#ff7a3a', n: 8 }],
+  apayao: [{ kind: 'mist', color: '#cfeaf0', n: 10 }, { kind: 'firefly', color: '#d8ff8a', n: 10 }],
+  sulu: [{ kind: 'spray', color: '#ffffff', n: 14 }],
+  shore: [{ kind: 'ember', color: '#ff5a48', n: 16 }, { kind: 'spray', color: '#ffd0c8', n: 8 }],
+  cave: [{ kind: 'dust', color: '#e8d8b0', n: 12 }],
+  palawan: [{ kind: 'firefly', color: '#b8fff0', n: 12 }],
+};
+const DEFAULT_AIR: Mote[] = [{ kind: 'firefly', color: '#e8ff8a', n: 12 }];
+const hash = (i: number, k: number) => {
+  const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453;
+  return x - Math.floor(x);
+};
+const wrap = (v: number, m: number) => ((v % m) + m) % m;
+
+function ambient(room: string, t: number, s: number) {
+  // 'taal_b' -> 'taal', 'c6_3' -> 'c6' (a campaign chapter wears its region's air)
+  const theme = room === 'cave' ? 'cave' : room.replace(/_[a-z0-9]+$/, '');
+  const chapterTheme: Record<string, string> = { c1: 'pulo1', c2: 'pulo2', c3: 'pulo3', c4: 'pulo4', c5: 'shore', c6: 'apayao' };
+  const air = AIR[chapterTheme[theme] ?? theme] ?? DEFAULT_AIR;
+  const nodes: React.ReactNode[] = [];
+  air.forEach((m, mi) => {
+    for (let i = 0; i < m.n; i++) {
+      const a = hash(i, mi);
+      const b = hash(i, mi + 7);
+      const c = hash(i, mi + 13);
+      let x = a * ROOM_W;
+      let y = b * ROOM_H;
+      let size = 1.5;
+      let alpha = 0.7;
+      switch (m.kind) {
+        case 'firefly': // wanders in slow loops and pulses
+          x += Math.sin(t * (0.3 + c * 0.4) + i) * 18;
+          y += Math.cos(t * (0.25 + a * 0.4) + i * 2) * 12;
+          alpha = 0.25 + 0.75 * Math.max(0, Math.sin(t * (1.5 + c) + i * 3));
+          size = 1.6;
+          break;
+        case 'ash': // falls slowly, drifting sideways
+          y = wrap(y + t * (10 + c * 8), ROOM_H);
+          x = wrap(x + Math.sin(t + i) * 6 + t * 4, ROOM_W);
+          alpha = 0.55;
+          size = 1.2;
+          break;
+        case 'ember': // rises, flickers and fades near the top
+          y = wrap(y - t * (12 + c * 14), ROOM_H);
+          x += Math.sin(t * 2 + i) * 4;
+          alpha = (y / ROOM_H) * (0.5 + 0.5 * Math.sin(t * 9 + i));
+          size = 1.3;
+          break;
+        case 'mist': // big soft patches drifting along the river
+          x = wrap(x + t * (4 + c * 3), ROOM_W + 40) - 20;
+          size = 14 + c * 10;
+          alpha = 0.06 + 0.04 * Math.sin(t * 0.5 + i);
+          break;
+        case 'spray': // flecks blown in off the sea
+          x = wrap(x + t * (22 + c * 14), ROOM_W);
+          y += Math.sin(t * 3 + i) * 3;
+          alpha = 0.35 + 0.35 * Math.sin(t * 5 + i);
+          size = 1.1;
+          break;
+        case 'dust': // motes turning in the lantern light
+          x += Math.sin(t * 0.4 + i) * 10;
+          y = wrap(y + Math.cos(t * 0.3 + i) * 8 + t * 2, ROOM_H);
+          alpha = 0.2 + 0.25 * Math.sin(t + i);
+          size = 1;
+          break;
+      }
+      const z = size * s;
+      nodes.push(
+        <View
+          key={`air${mi}_${i}`}
+          pointerEvents="none"
+          style={{ position: 'absolute', left: x * s - z / 2, top: y * s - z / 2, width: z, height: z, borderRadius: m.kind === 'mist' || m.kind === 'firefly' ? z : 0, backgroundColor: m.color, opacity: Math.max(0, alpha) }}
+        />,
+      );
+    }
+  });
+  return nodes;
+}
+
 /** easeOutBack: overshoots a little past 1, then settles. For things that land. */
 const easeBack = (k: number) => {
   const c = 1.9;
@@ -1089,6 +1176,7 @@ export default function GameScreen({
           );
         })()}
         {layers.map((l) => l.node)}
+        {ambient(g.cave ? 'cave' : g.room, g.time, s)}
         {/* shots and numbers stay readable above the cave darkness */}
         {darkness}
         {g.bullets.map((b) => {
