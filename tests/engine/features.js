@@ -213,6 +213,7 @@ test("Lam-ang's dog bites and his rooster raises him once", () => {
   assert.ok(e.hp < 200, 'the dog never bit');
   h.ult = 100;
   E.update(g, [{ ...idle(), ult: true }], 1 / 60);
+  for (let i = 0; i < 20 && !(h.rise > 0); i++) E.update(g, [idle()], 1 / 60); // past any hit-stop
   assert.ok(h.rise > 0);
   h.invuln = 0;
   h.dash = 0;
@@ -684,6 +685,7 @@ const B = require('../../.sim/game/bosses.js');
 function spirit(type, hero = 'kidlat', open = false) {
   const g = island(hero);
   g.wave = g.waves = 99;
+  g.jars = []; // a great spirit's ground has no banga (only islands the crew fights waves on do)
   if (open) g.grid = g.grid.map((row) => row.map(() => 0)); // no rock between the crew and the props
   const e = E.spawnEnemy(g, type, E.CENTER.x, E.CENTER.y);
   e.spawn = 0;
@@ -716,6 +718,11 @@ test('the Aswang: a struck sack spills salt, and crossing it burns her into reel
   assert.equal(e.lb.props.length, 3);
   assert.ok(e.lb.props.every((p) => p.kind === 'sack'));
   const sack = e.lb.props[0];
+  // the sacks fall where they fall; keep the other two out of this one swing's reach
+  e.lb.props.slice(1).forEach((p, i) => {
+    p.x = sack.x + (i ? -1 : 1) * 120;
+    p.y = sack.y;
+  });
   smash(g, h, sack, e);
   assert.equal(sack.hp, 0, 'the sack did not break');
   assert.equal(e.lb.salt.length, 1);
@@ -1163,6 +1170,7 @@ test('the four new legends: their skills and ultimates do what they say', () => 
   const big = creature(g, 'amomongo', -60, 5000);
   h.ult = 100;
   E.update(g, [{ ...idle(), ult: true }], 1 / 60);
+  for (let i = 0; i < 20; i++) E.update(g, [idle()], 1 / 60); // a true blow on landing may hold time a beat
   assert.ok(big.hp < 5000, 'the strongest was not struck');
   // Tuwaang: rides the lightning, then walks among the dead, untouchable
   g = play('tuwaang');
@@ -1189,6 +1197,34 @@ test('the four new legends: their skills and ultimates do what they say', () => 
   creature(g, 'duwende', 90, 999);
   for (let t = 0; t < 1; t += 1 / 60) E.update(g, [idle()], 1 / 60);
   assert.ok(g.bullets.some((b) => b.sprite === 'shot_bullet' && b.fromHero), 'the lantaka never fired');
+});
+
+test('no banga is left standing under the kaban, the dambana, the boat or the wares once an island is cleared', () => {
+  for (let i = 0; i < 20; i++) {
+    const g = island();
+    // crowd the island with jars, everywhere a prop might appear
+    for (let y = 2; y < 12; y++) for (let x = 2; x < 20; x++) g.jars.push({ id: 9000 + y * 30 + x, x: (x + 0.5) * E.TILE, y: (y + 0.5) * E.TILE, hp: 2, shake: 0 });
+    clear(g);
+    const spots = [g.boat, g.shrine, g.chest, g.caveDoor, g.npc, ...(g.shop?.items ?? [])].filter(Boolean);
+    for (const j of g.jars) for (const p of spots) assert.ok(Math.hypot(j.x - p.x, j.y - p.y) > 20, 'a banga sits under a prop');
+  }
+});
+
+test('a press during the freeze after a kill is held and fires when it ends (a co-op tap arrives once)', () => {
+  for (const what of ['skill', 'ult', 'dodge']) {
+    const g = island('kidlat');
+    g.wave = g.waves = 99;
+    const h = g.heroes[0];
+    h.light = 999;
+    h.ult = 100;
+    creature(g, 'kapre', 80, 999);
+    g.hitstop = 0.25; // the longest freeze: a great spirit falling
+    E.update(g, [{ ...idle(), [what]: true }], 1 / 60); // pressed once, mid-freeze, never again
+    for (let i = 0; i < 40; i++) E.update(g, [idle()], 1 / 60);
+    if (what === 'skill') assert.ok(h.light < 999, 'the skill press was lost in the freeze');
+    if (what === 'ult') assert.ok(h.ult < 100, 'the ultimate press was lost in the freeze');
+    if (what === 'dodge') assert.ok(h.dodgeCd > 0, 'the dodge press was lost in the freeze');
+  }
 });
 
 console.log(`${passed} passed`);

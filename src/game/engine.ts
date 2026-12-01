@@ -1363,6 +1363,16 @@ export function damageEnemy(g: Game, e: Enemy, dmg: number, by?: Hero) {
   }
 }
 
+/**
+ * When an island is cleared, its kaban, dambana, boat, local, cave mouth and Aling Nena's wares
+ * appear wherever there is room. A banga standing on one of those spots would be knocked over by
+ * whoever walked up to it, so those jars are gone before anything appears on top of them.
+ */
+function clearJarsUnder(g: Game) {
+  const spots = [g.boat, g.shrine, g.chest, g.caveDoor, g.npc, ...(g.shop?.items ?? [])].filter(Boolean) as Point[];
+  g.jars = g.jars.filter((j) => spots.every((p) => dist(j.x, j.y, p.x, p.y) > 20));
+}
+
 /** Three to five banga on every island the crew fights on, away from the landing. */
 function placeJars(g: Game) {
   const n = 3 + Math.floor(Math.random() * 3);
@@ -1638,7 +1648,17 @@ export function update(g: Game, inputs: Input[], dt: number) {
     return;
   }
   if (g.hitstop > 0) {
-    // inputs stay queued through the freeze, so a tap is never lost
+    // A press made during the freeze is held in the hero's buffer (which does not run down while
+    // the world is still) and fires the moment it ends. A co-op partner's taps arrive only once,
+    // so without this a dodge or skill pressed in the beat after a kill would simply vanish.
+    g.heroes.forEach((h, i) => {
+      const inp = inputs[i];
+      if (!inp) return;
+      if (inp.dodge) h.buf.dodge = INPUT_BUFFER;
+      if (inp.skill) h.buf.skill = INPUT_BUFFER;
+      if (inp.ult) h.buf.ult = INPUT_BUFFER;
+      inp.dodge = inp.skill = inp.ult = false;
+    });
     g.hitstop -= dt;
     return;
   }
@@ -1724,6 +1744,7 @@ export function update(g: Game, inputs: Input[], dt: number) {
       g.chest = { x: spot.x, y: spot.y, open: false, big: stop.kind === 'boss' };
       g.banner = { text: 'TAGUMPAY!', sub: 'Open the kaban, then board the balangay home.', t: 2.6 };
       sfx(g, 'victory');
+      clearJarsUnder(g);
     } else {
       g.boat = { ...DOCK };
       g.shrine = { x: CENTER.x, y: CENTER.y - TILE };
@@ -1741,9 +1762,10 @@ export function update(g: Game, inputs: Input[], dt: number) {
       }
       // Aling Nena sails wherever the fighting is: her stall opens on every other island
       if (g.run.mode === 'voyage' && g.stage % 2 === 0) openShop(g, placed);
+      clearJarsUnder(g);
       g.banner = {
-        text: 'THE ISLAND IS SAFE',
-        sub: cave ? 'Open the kaban, visit the dambana. A cave opens below the island.' : 'Open the kaban, visit the dambana, then sail on.',
+        text: 'LIGTAS ANG ISLA',
+        sub: cave ? 'The island is safe. Open the kaban, visit the dambana; a cave opens below.' : 'The island is safe. Open the kaban, visit the dambana, then sail on.',
         t: 2.6,
       };
     }
