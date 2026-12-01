@@ -189,12 +189,16 @@ test('starting over keeps the settings', () => {
   S.setMusicVolume(0.1);
   S.setMutedSave(true);
   S.setRelay('  wss://relay.example  ');
+  S.setShake(0);
+  S.setFlashing(0);
   S.resetProgress();
   const s = S.getSave();
   assert.equal(s.coins, 0);
   assert.equal(s.music, 0.1);
   assert.equal(s.muted, true);
   assert.equal(s.relay, 'wss://relay.example');
+  assert.equal(s.shake, 0, 'screen shake is a setting, kept');
+  assert.equal(s.flashing, 0, 'the flashing setting is kept: someone who needs it low must not lose it');
 });
 
 run('save').then((failed) => (process.exitCode = failed ? 1 : 0));

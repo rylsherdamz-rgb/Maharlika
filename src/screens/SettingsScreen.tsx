@@ -3,7 +3,7 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import Constants from 'expo-constants';
 import { setMuted, setMusicLevel } from '../audio';
 import { C, Screen, Scroll, SecondaryButton, Tabs } from '../kit';
-import { resetProgress, setMusicVolume, setMutedSave, setRelay, setShake, useSave } from '../save';
+import { resetProgress, setFlashing, setMusicVolume, setMutedSave, setRelay, setShake, useSave } from '../save';
 import { PixelText } from '../ui';
 
 function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
@@ -70,6 +70,16 @@ export default function SettingsScreen({ onBack, onHelp, onCredits }: { onBack: 
             ]}
             value={String(save.shake)}
             onChange={(v) => setShake(Number(v))}
+          />
+        </Row>
+        <Row label="Flashing" hint="LOW turns blinking effects into steady colours">
+          <Tabs
+            items={[
+              ['1', 'FULL'],
+              ['0', 'LOW'],
+            ]}
+            value={String(save.flashing)}
+            onChange={(v) => setFlashing(Number(v))}
           />
         </Row>
         <Row label="Online server" hint="For online co-op. Ask whoever hosts your relay.">

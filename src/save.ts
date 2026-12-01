@@ -23,6 +23,7 @@ export interface SaveData {
   seen: string[]; // chapter cutscenes already shown ("intro:2", "outro:2")
   music: number; // 0..1
   shake: number; // screen shake strength, 0 (off) .. 1 (full)
+  flashing: number; // 1: effects may strobe; 0: strobing becomes a steady tint (photosensitivity)
   ginto: number; // the premium coin: from the store, and a little from great victories
   hirap: 0 | 1 | 2; // voyage and endless difficulty (Madali, Katamtaman, Mahirap)
   mahirap: boolean; // Mahirap opens once a voyage is won
@@ -55,6 +56,7 @@ function fresh(): SaveData {
     seen: [],
     music: 0.4,
     shake: 1,
+    flashing: 1,
     ginto: 0,
     hirap: 1,
     mahirap: false,
@@ -130,6 +132,7 @@ export function cleanSave(raw: unknown): SaveData {
     seen: strings(p.seen),
     music: num(p.music, f.music, 0, 1),
     shake: num(p.shake, f.shake, 0, 1),
+    flashing: num(p.flashing, f.flashing, 0, 1),
     mahirap,
     hirap: p.hirap === 0 || p.hirap === 1 || (p.hirap === 2 && mahirap) ? p.hirap : f.hirap,
     vows: mahirap ? known<VowId>(p.vows, VOW_IDS) : [],
@@ -225,9 +228,13 @@ export function setShake(shake: number) {
   commit({ ...data, shake });
 }
 
+export function setFlashing(flashing: number) {
+  commit({ ...data, flashing });
+}
+
 /** Start over: everything back to a fresh save (settings are kept). */
 export function resetProgress() {
-  commit({ ...fresh(), muted: data.muted, relay: data.relay, music: data.music, shake: data.shake });
+  commit({ ...fresh(), muted: data.muted, relay: data.relay, music: data.music, shake: data.shake, flashing: data.flashing });
 }
 
 export function equip(hero: HeroId, weapon: WeaponId) {

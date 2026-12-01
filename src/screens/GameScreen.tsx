@@ -609,6 +609,10 @@ export default function GameScreen({
   const ox = (W - ROOM_W * s) / 2 + shakeAmt * (0.6 * Math.sin(st * 47) + 0.4 * Math.sin(st * 83));
   const oy = (H - ROOM_H * s) / 2 + shakeAmt * (0.6 * Math.sin(st * 59 + 1) + 0.4 * Math.sin(st * 97 + 2));
   const anim = Math.floor(g.time * 5) % 2;
+  // a blinking effect, on/off at `hz`; with flashing set LOW it holds steady on instead, so what it
+  // shows (poisoned, unhurtable, about to strike) still reads but nothing strobes
+  const calm = getSave().flashing === 0;
+  const strobe = (hz: number) => calm || Math.floor(g.time * hz) % 2 === 0;
 
   const img = (key: string, x: number, y: number, w: number, hgt: number, extra?: object, k?: string | number) => (
     <Image
@@ -640,7 +644,7 @@ export default function GameScreen({
     const k = `h${p.slot}`;
     const weapon = WEAPONS[p.weapon];
     const pose = heroPose(p, g.time);
-    const blink = p.invuln > 0 && p.dash <= 0 && Math.floor(g.time * 20) % 2 === 0;
+    const blink = p.invuln > 0 && p.dash <= 0 && (calm ? true : Math.floor(g.time * 20) % 2 === 0);
     const nodes: React.ReactNode[] = [shadow(p.x, p.y + 8, 10, `${k}s`)];
     if (p.down) {
       // fallen: lying on the sand, a ring fills while a teammate helps them up
@@ -686,7 +690,7 @@ export default function GameScreen({
       if (p.rise > 0) nodes.push(sprite(`fx_sparkle_${Math.floor(g.time * 6) % 2}`, p.x, p.y - 15, 8, undefined, `${k}ri`));
       const bx = p.x + (look?.dx ?? 0);
       const by = p.y + (look?.dy ?? 0);
-      const bodyAlpha = blink ? 0.35 : dodge === 'blink' ? 0.15 : p.dash > 0 || p.dagit > 0 ? 0.55 : p.shade > 0 ? 0.45 + 0.15 * Math.sin(g.time * 12) : 1;
+      const bodyAlpha = blink ? (calm ? 0.6 : 0.35) : dodge === 'blink' ? 0.15 : p.dash > 0 || p.dagit > 0 ? 0.55 : p.shade > 0 ? 0.45 + 0.15 * Math.sin(g.time * 12) : 1;
       if (p.shade > 0) {
         // Tuwaang among the dead: a cold aura and a trail of wisps where he passes
         nodes.push(<View key={`${k}sd`} style={{ position: 'absolute', left: (p.x - 12) * s, top: (p.y + 2) * s, width: 24 * s, height: 10 * s, borderRadius: 12 * s, backgroundColor: 'rgba(130,150,255,0.25)' }} />);
@@ -695,7 +699,7 @@ export default function GameScreen({
         sprite(`heroes_${p.def.id}_${pose}`, bx, by, 16, {
           transform: [{ rotate: `${look?.rotate ?? 0}deg` }, { scaleX: p.facing * (look?.sx ?? 1) }, { scaleY: look?.sy ?? 1 }],
           opacity: bodyAlpha,
-          tintColor: p.shade > 0 ? '#9aa8ff' : p.slow > 0 && Math.floor(g.time * 6) % 2 === 0 ? '#ff8ad8' : undefined,
+          tintColor: p.shade > 0 ? '#9aa8ff' : p.slow > 0 && strobe(6) ? '#ff8ad8' : undefined,
         }, `${k}b`),
       );
       // the weapon is put away for a moment while a hero casts with both hands
@@ -849,8 +853,8 @@ export default function GameScreen({
     }
     if (sink < 1) {
       const frame = b.mode === 'roar' || b.mode === 'lunge' ? 2 : b.mode === 'stun' ? 0 : anim;
-      const flash = e.flash > 0 || (b.mode === 'dying' && Math.floor(g.time * 12) % 2 === 0);
-      const tint = flash ? '#ffffff' : e.poison > 0 && Math.floor(g.time * 6) % 2 === 0 ? '#9be36d' : undefined;
+      const flash = e.flash > 0 || (b.mode === 'dying' && !calm && Math.floor(g.time * 12) % 2 === 0);
+      const tint = flash ? '#ffffff' : e.poison > 0 && strobe(6) ? '#9be36d' : undefined;
       const wobble = b.mode === 'stun' ? Math.sin(g.time * 9) * 6 : 0;
       nodes.push(
         sprite(`enemies_bakunawa_${frame}`, e.x, e.y - 8 + sink * 16, 32, {
@@ -937,7 +941,7 @@ export default function GameScreen({
     }
     const def = ENEMIES[e.type];
     const spawning = e.spawn > 0;
-    const tint = e.flash > 0 ? '#ffffff' : e.stun > 0 ? '#ffe882' : e.poison > 0 && Math.floor(g.time * 6) % 2 === 0 ? '#9be36d' : undefined;
+    const tint = e.flash > 0 ? '#ffffff' : e.stun > 0 ? '#ffe882' : e.poison > 0 && strobe(6) ? '#9be36d' : undefined;
     const size = def.size * (e.elite ? (g.cave ? 2 : 1.5) : 1);
     const nodes: React.ReactNode[] = [shadow(e.x, e.y + size / 2, size * 0.6, `es${e.id}`)];
     if (e.elite) {
@@ -985,7 +989,7 @@ export default function GameScreen({
           { scaleY: (1 - 0.2 * hitK - (swoop ? 0.12 : 0) + (tell && !shiver ? 0.12 : 0)) * (0.2 + 0.8 * rise) },
         ],
         opacity: e.lb?.mode === 'tele' && (e.lb.move === 'shift' || e.lb.move === 'blink') ? 0.5 : 1,
-        tintColor: tint ?? (tell && Math.floor(g.time * 16) % 2 === 0 ? '#ffd27a' : undefined),
+        tintColor: tint ?? (tell && strobe(16) ? '#ffd27a' : undefined),
       }, `e${e.id}`),
     );
     layers.push({ y: e.y, node: nodes });
