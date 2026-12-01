@@ -25,7 +25,7 @@ export interface StoryPanel {
 export const INTRO: StoryPanel[] = [
   {
     art: 'story_01_mactan',
-    title: 'Mactan, 27 April 1521',
+    title: 'Mactan, 1521',
     text: 'In the shallows of Mactan, Lapulapu and his warriors met the foreign ships and turned them back. Their captain, Magellan, fell in the surf. In our history, others came after. In this one, no one ever did.',
   },
   {
@@ -35,7 +35,7 @@ export const INTRO: StoryPanel[] = [
   },
   {
     art: 'story_03_legend',
-    title: 'The Seven Moons',
+    title: 'Ang Pitong Buwan',
     text: 'The Visayan elders tell it this way: Bathala hung seven moons in the sky. The Bakunawa, a sea serpent with a mouth as wide as a lake, rose from the deep and swallowed them one by one, until only one was left.',
   },
   {
@@ -45,26 +45,26 @@ export const INTRO: StoryPanel[] = [
   },
   {
     art: 'story_05_eclipse',
-    title: 'The Moon Bleeds',
-    text: 'Tonight the moon is turning red: the Bakunawa is rising for the last one. The creatures of the night have come out with it, duwende from their punso, manananggal from the groves, tikbalang from the mountains, kapre from the balete trees, and they are keeping the people from gathering on the shore.',
+    title: 'Dumudugo ang Buwan',
+    text: 'Tonight the moon is turning red: the Bakunawa is rising for the last one. The creatures of the night have come out with it, duwende from their punso, manananggal from the groves, tikbalang from the mountains, kapre from the balete trees, and they are keeping the people from gathering on the shore. The serpent has risen many times before. It has never risen with help.',
   },
   {
     art: 'story_06_call',
-    title: 'Four Maharlika',
-    text: 'On the docks of Tondo, Haliya calls four warriors. Sail the islands, clear the way, and reach the shore of Albay beneath Mayon. Hold back the serpent while the people make their noise, before the last moon is gone.',
+    title: 'Apat na Maharlika',
+    text: 'On the docks of Tondo, Haliya calls four warriors. Sail the islands, clear the way, and reach the shore of Albay beneath Mayon. Hold back the serpent while the people make their noise, before the last moon is gone. "And watch," she says, "for whoever woke them all at once."',
   },
 ];
 
 export const ENDING: StoryPanel[] = [
   {
     art: 'story_07_noise',
-    title: 'The Noise',
+    title: 'Ang Ingay',
     text: 'With the creatures driven off, the people pour onto the shore of Albay. Gongs, pots, drums and voices: the whole coast roars. Deafened and wounded, the Bakunawa opens its jaws and lets the moon go.',
   },
   {
     art: 'story_08_dawn',
-    title: 'Dawn over Mayon',
-    text: 'The moon climbs back into the sky, whole. By dawn the balangay are sailing home past Mayon, and Haliya, they say, has gone back to the moon to keep watch.',
+    title: 'Bukang-liwayway',
+    text: 'The moon climbs back into the sky, whole. By dawn the balangay are sailing home past Mayon, and Haliya, they say, has gone back to the moon to keep watch. Far under the sea, something is watching back.',
   },
 ];
 
@@ -791,11 +791,11 @@ export interface StageInfo {
 
 /** Islands that can take a leg's place on a voyage: Sulu for Siquijor, Ifugao for Banahaw. */
 export const STAGE_ALTS: Record<number, StageInfo[]> = {
-  0: [{ title: 'CHOCOLATE HILLS', baybayin: 'ᜊᜓᜑᜓᜎ᜔', line: 'Bohol. Hundreds of round hills, and something walking backward between them.', pool: ['sigbin', 'sigbin', 'duwende', 'duwende', 'santelmo'], theme: 'bohol' }],
-  1: [{ title: 'SULU SEA', baybayin: 'ᜐᜓᜎᜓ', line: 'Stilt houses over the reef. Fires drift on the water, and nobody is fishing.', pool: ['santelmo', 'santelmo', 'manananggal', 'sigbin', 'duwende', 'siyokoy'], theme: 'sulu' }],
+  0: [{ title: 'BOHOL', baybayin: 'ᜊᜓᜑᜓᜎ᜔', line: 'The Chocolate Hills. Hundreds of round hills, and something walking backward between them.', pool: ['sigbin', 'sigbin', 'duwende', 'duwende', 'santelmo'], theme: 'bohol' }],
+  1: [{ title: 'SULU', baybayin: 'ᜐᜓᜎᜓ', line: 'The Sulu Sea. Stilt houses over the reef. Fires drift on the water, and nobody is fishing.', pool: ['santelmo', 'santelmo', 'manananggal', 'sigbin', 'duwende', 'siyokoy'], theme: 'sulu' }],
   2: [
-    { title: 'IFUGAO TERRACES', baybayin: 'ᜁᜉᜓᜄᜏ᜔', line: 'The bulul guard the rice. Tonight something walks the terrace walls.', pool: ['tikbalang', 'tiyanak', 'duwende', 'duwende', 'sigbin'], theme: 'ifugao' },
-    { title: 'BULKANG TAAL', baybayin: 'ᜆᜀᜎ᜔', line: 'A volcano inside a lake. Ash falls, the vents hiss, and fires drift over the water.', pool: ['santelmo', 'santelmo', 'tikbalang', 'tikbalang', 'duwende'], theme: 'taal' },
+    { title: 'IFUGAO', baybayin: 'ᜁᜉᜓᜄᜏ᜔', line: 'The rice terraces. The bulul guard the rice. Tonight something walks the terrace walls.', pool: ['tikbalang', 'tiyanak', 'duwende', 'duwende', 'sigbin'], theme: 'ifugao' },
+    { title: 'TAAL', baybayin: 'ᜆᜀᜎ᜔', line: 'A volcano inside a lake. Ash falls, the vents hiss, and fires drift over the water.', pool: ['santelmo', 'santelmo', 'tikbalang', 'tikbalang', 'duwende'], theme: 'taal' },
   ],
   3: [{ title: 'PALAWAN', baybayin: 'ᜉᜎᜏᜈ᜔', line: 'Limestone towers over an emerald lagoon. The forest here is very old.', pool: ['kapre', 'manananggal', 'tiyanak', 'tiyanak', 'duwende', 'amomongo'], theme: 'palawan' }],
 };
@@ -803,14 +803,14 @@ export const STAGE_ALTS: Record<number, StageInfo[]> = {
 export const CAVE = { title: 'YUNGIB', baybayin: 'ᜌᜓᜅᜒᜊ᜔', line: 'A cave under the island. Something laughs in the dark below.' };
 
 export const STAGES: StageInfo[] = [
-  { title: 'PUNSO FIELDS', baybayin: 'ᜉᜓᜈ᜔ᜐᜓ', line: 'Tabi-tabi po. The duwende do not want to be stepped on tonight.', pool: ['duwende', 'duwende', 'duwende', 'manananggal', 'nuno'] },
-  { title: 'SIQUIJOR', baybayin: 'ᜐᜒᜃᜒᜑᜓᜇ᜔', line: 'Salt and ash in every pocket. The manananggal fly here.', pool: ['manananggal', 'manananggal', 'duwende', 'duwende', 'wakwak'] },
-  { title: 'MOUNT BANAHAW', baybayin: 'ᜊᜈᜑᜏ᜔', line: 'Shirts inside out. The tikbalang are leading travelers astray.', pool: ['tikbalang', 'tikbalang', 'duwende', 'manananggal'] },
-  { title: 'IBALONG FORESTS', baybayin: 'ᜁᜊᜎᜓᜅ᜔', line: 'Cigar smoke drifts from the old balete. The kapre are awake.', pool: ['kapre', 'kapre', 'tikbalang', 'manananggal', 'duwende'] },
+  { title: 'PUNSO', baybayin: 'ᜉᜓᜈ᜔ᜐᜓ', line: 'The fields of the earth mounds. Tabi-tabi po: the duwende do not want to be stepped on tonight.', pool: ['duwende', 'duwende', 'duwende', 'manananggal', 'nuno'] },
+  { title: 'SIQUIJOR', baybayin: 'ᜐᜒᜃᜒᜑᜓᜇ᜔', line: 'The island of healers. Salt and ash in every pocket: the manananggal fly here.', pool: ['manananggal', 'manananggal', 'duwende', 'duwende', 'wakwak'] },
+  { title: 'BANAHAW', baybayin: 'ᜊᜈᜑᜏ᜔', line: 'The sacred mountain. Shirts inside out: the tikbalang are leading travelers astray.', pool: ['tikbalang', 'tikbalang', 'duwende', 'manananggal'] },
+  { title: 'IBALONG', baybayin: 'ᜁᜊᜎᜓᜅ᜔', line: 'The old forests of Bicol. Cigar smoke drifts from the balete: the kapre are awake.', pool: ['kapre', 'kapre', 'tikbalang', 'manananggal', 'duwende'] },
 ];
 
-export const PORT = { title: 'PORT OF TONDO', baybayin: 'ᜆᜓᜈ᜔ᜇᜓ', line: 'Haliya waits by the balangay.' };
-export const SHORE = { title: 'SHORE OF ALBAY', baybayin: 'ᜀᜎ᜔ᜊᜌ᜔', line: 'Beneath Mayon, the sea is the color of blood.' };
+export const PORT = { title: 'TONDO', baybayin: 'ᜆᜓᜈ᜔ᜇᜓ', line: 'The port. Haliya waits by the balangay.' };
+export const SHORE = { title: 'ALBAY', baybayin: 'ᜀᜎ᜔ᜊᜌ᜔', line: 'The shore beneath Mayon. The sea is the color of blood.' };
 
 export const HALIYA_LINES = [
   'The balangay will carry you to the first island, maharlika.',

@@ -1129,7 +1129,7 @@ function spawnWave(g: Game) {
     if (g.wave % 5 === 0) {
       const boss = BOSSES[(g.wave / 5 - 1) % BOSSES.length];
       spawnBoss(g, boss);
-      g.banner = { text: `WAVE ${g.wave}: ${ENEMIES[boss].name.toUpperCase()}`, sub: 'A great spirit comes for the watch.', t: 2.5 };
+      g.banner = { text: `ALON ${g.wave}: ${ENEMIES[boss].name.toUpperCase()}`, sub: 'A great spirit comes for the watch.', t: 2.5 };
       return;
     }
     const n = Math.max(2, 3 + Math.floor(g.wave * 1.2) + extra + g.diff.extra);
@@ -1142,7 +1142,7 @@ function spawnWave(g: Game) {
       const p = randomFloor(g, 110);
       spawnEnemy(g, pick(pool), p.x, p.y, true);
     }
-    g.banner = { text: `WAVE ${g.wave}`, t: 1.4 };
+    g.banner = { text: `ALON ${g.wave}`, t: 1.4 };
     return;
   }
   const n = Math.max(2, (stop.kind === 'survive' ? 3 + stop.tier : 3 + stop.tier + (g.wave - 1) + extra) + g.diff.extra);
@@ -1161,7 +1161,7 @@ function spawnWave(g: Game) {
   if (stop.kind === 'elite' && stop.elite && g.wave === 1) {
     const p = randomFloor(g, 110);
     spawnEnemy(g, stop.elite, p.x, p.y, true);
-    g.banner = { text: `CHAMPION ${ENEMIES[stop.elite].name.toUpperCase()}`, sub: stop.line, t: 2.4 };
+    g.banner = { text: `KAMPEON: ${ENEMIES[stop.elite].name.toUpperCase()}`, sub: stop.line, t: 2.4 };
   }
 }
 

@@ -64,7 +64,7 @@ const SPECS: ChapterSpec[] = [
     title: 'Ang Punso',
     baybayin: 'ᜉᜓᜈ᜔ᜐᜓ',
     place: 'Punso Fields, Tagalog lowlands',
-    intro: 'The moon has begun to redden, and the small folk of the earth mounds are angry. Something walks among the farmers at night and smiles at them by day. Haliya sends the crew to the fields.',
+    intro: 'The moon has begun to redden, and the small folk of the earth mounds are angry. Something walks among the farmers at night and smiles at them by day. Haliya sends the crew to the fields, and asks them to watch for whoever is waking the creatures.',
     outro: 'The Aswang flees into the cane fields before dawn finds her. In the morning the farmers find a basket of rice at every punso: the small folk have accepted the apology.',
     omen: {
       title: 'Sa Dilim: Manisilat',
@@ -75,7 +75,7 @@ const SPECS: ChapterSpec[] = [
     reward: { kind: 'weapon', id: 'itak' },
     pools: [['duwende'], ['duwende', 'tiyanak'], ['duwende', 'tiyanak', 'manananggal'], ['duwende', 'tiyanak', 'manananggal']],
     elite: 'manananggal',
-    names: ['Tabi-tabi Po', 'The Crying Grass', 'Until Dawn', 'The Winged One', 'The Neighbor'],
+    names: ['Tabi-tabi Po', 'Iyak sa Damuhan', 'Hanggang Madaling-araw', 'Ang May Pakpak', 'Ang Kapitbahay'],
     lines: [
       'Say "excuse me" to the mounds. Then fight anyway.',
       'Something is crying in the tall grass. Do not follow it.',
@@ -99,7 +99,7 @@ const SPECS: ChapterSpec[] = [
     reward: { kind: 'hero', id: 'banog' },
     pools: [['manananggal', 'duwende'], ['manananggal', 'sigbin'], ['sigbin', 'manananggal', 'tiyanak'], ['sigbin', 'manananggal', 'duwende']],
     elite: 'sigbin',
-    names: ['Salt and Ash', 'Backward Steps', 'The Long Night', 'The Shadow-Eater', 'Barang'],
+    names: ['Asin at Abo', 'Paurong na Hakbang', 'Ang Mahabang Gabi', 'Kumakain ng Anino', 'Barang'],
     lines: [
       'Keep salt in your pocket and your eyes on the sky.',
       'Something walks backward through the coconut groves.',
@@ -123,7 +123,7 @@ const SPECS: ChapterSpec[] = [
     reward: { kind: 'weapon', id: 'kris' },
     pools: [['tikbalang', 'duwende'], ['tikbalang', 'santelmo'], ['santelmo', 'sigbin', 'tikbalang'], ['tikbalang', 'santelmo', 'sigbin']],
     elite: 'tikbalang',
-    names: ['Shirts Inside Out', 'Wandering Fire', 'The Lost Path', 'The Horse Lord', 'Hee Hee Hee'],
+    names: ['Baligtad na Damit', 'Gumagalang Apoy', 'Ang Ligaw na Landas', 'Hari ng Tikbalang', 'Ang Halakhak'],
     lines: [
       'Turn your shirt inside out; the tikbalang lead travelers astray.',
       'Balls of fire drift over the slopes.',
@@ -147,7 +147,7 @@ const SPECS: ChapterSpec[] = [
     reward: { kind: 'hero', id: 'alon' },
     pools: [['kapre', 'tikbalang'], ['kapre', 'santelmo', 'tiyanak'], ['kapre', 'tikbalang', 'santelmo', 'tiyanak'], ['kapre', 'sigbin', 'santelmo']],
     elite: 'kapre',
-    names: ['Cigar Smoke', 'The Balete Grove', "Handyong's Road", 'The Old Giant', 'The Song'],
+    names: ['Usok ng Tabako', 'Gubat ng Balete', 'Daan ni Handyong', 'Ang Matandang Higante', 'Ang Awit'],
     lines: [
       'Smoke curls from the old balete trees.',
       'Spirits and smoke under the great trees.',
@@ -164,14 +164,14 @@ const SPECS: ChapterSpec[] = [
     outro: "The gongs, the pots and the voices of the whole coast drown the serpent's hunger. The Bakunawa lets the moon go and sinks beneath the red sea, and the water turns blue again by dawn.",
     omen: {
       title: 'Sa Dilim: Sitan',
-      text: 'Far under the red water, four servants kneel at a gate of black stone. "The moon is back," says Manisilat. "The moon was never the prize," answers Sitan, keeper of Kasamaan, where the wicked dead go. "The serpent only had to be loud enough to cover the sound of my gate opening." That night, far to the north in Apayao, a river stops, and begins to run uphill.',
+      text: 'Far under the red water, four servants kneel at a gate of black stone. "The moon is back," says Manisilat. "The moon was never the prize," answers Sitan, keeper of Kasamaan, where the wicked dead go. "Bulan is the lock on my gate. While the serpent held it in its jaws, the lock was dark, and a dark lock gives." That night, far to the north in Apayao, a river stops, and begins to run uphill.',
     },
     art: 'story_05_eclipse',
     boss: 'bakunawa',
     reward: { kind: 'hero', id: 'dalisay' },
     pools: [['duwende', 'manananggal', 'tikbalang'], ['kapre', 'santelmo', 'sigbin'], ['tiyanak', 'manananggal', 'santelmo', 'tikbalang'], ['kapre', 'sigbin', 'tikbalang', 'santelmo']],
     elite: 'kapre',
-    names: ['The Red Tide', 'All the Night', 'Hold the Shore', 'The Last Guard', 'Ang Gabi ng Bakunawa'],
+    names: ['Ang Pulang Dagat', 'Ang Buong Gabi', 'Bantay sa Dalampasigan', 'Ang Huling Bantay', 'Ang Gabi ng Bakunawa'],
     lines: [
       'The creatures gather on the shore.',
       'Every spirit of the islands is here.',
@@ -184,7 +184,7 @@ const SPECS: ChapterSpec[] = [
     title: 'Ang Apayao',
     baybayin: 'ᜀᜉᜌᜂ',
     place: 'Apayao, the river country of the north',
-    intro: 'The rivers of Apayao are running backward into the mountains. The siyokoy have crawled out of the dry riverbeds, the wakwak cry over villages that have not slept in a week, and someone has dug up a nuno\'s mound to make him angry. At the source of it all, something is drinking. Haliya cannot follow this far: near the gate of Kasamaan, moonlight dies.',
+    intro: 'The rivers of Apayao are running backward into the mountains. The siyokoy have crawled out of the dry riverbeds, the wakwak cry over villages that have not slept in a week, and someone has dug up a nuno\'s mound to make him angry. At the source of it all, something is drinking. Haliya cannot follow this far: somewhere upriver is the gate Sitan spoke of, and near it moonlight dies.',
     outro: 'The Berberoka bursts like a dam and the rivers rush home. Behind the waterfall where it sat, the crew finds the gate: black stone carved with Baybayin that reads backward. It stands open the width of a hand, and through it comes a voice that knows every one of their names. A young Ifugao who has followed the river down from the terraces, spear in hand, steps up beside them. "Then we close it," says Aliguyon. "Together."',
     omen: {
       title: 'Itutuloy: Ang Kasamaan',
@@ -195,7 +195,7 @@ const SPECS: ChapterSpec[] = [
     reward: { kind: 'hero', id: 'aliguyon' },
     pools: [['siyokoy', 'wakwak'], ['wakwak', 'nuno', 'duwende'], ['siyokoy', 'amomongo', 'wakwak'], ['nuno', 'amomongo', 'siyokoy', 'wakwak']],
     elite: 'nuno',
-    names: ['The River Runs Back', 'Wak-wak', 'Hold the Ford', 'Grandfather of the Mound', 'Ang Berberoka'],
+    names: ['Paurong na Ilog', 'Wakwak', 'Ang Tawiran', 'Nuno sa Punso', 'Ang Berberoka'],
     lines: [
       'The water is climbing the mountain. Nothing else here should be moving.',
       'When the cry goes quiet, look up.',
