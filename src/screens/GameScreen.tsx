@@ -409,7 +409,7 @@ export default function GameScreen({
       }
       // the islands' tune, the cave's in the dark, war drums for a great spirit, silence once the run is decided
       const boss = g.enemies.find((e) => (e.boss || e.lb) && e.hp > 0);
-      playMusic(g.result ? null : boss ? (boss.type === 'bakunawa' ? 'bakunawa' : 'boss') : g.room === 'shore' ? null : g.cave ? 'cave' : 'islands');
+      playMusic(g.result ? null : boss ? (boss.type === 'bakunawa' ? 'bakunawa' : 'boss') : g.room === 'shore' ? null : g.cave ? 'cave' : g.room.startsWith('c6_') ? 'apayao' : 'islands');
       if (g.result && !endRef.current.done) {
         endRef.current.done = true;
         const me = g.heroes[slot] ?? g.heroes[0];
