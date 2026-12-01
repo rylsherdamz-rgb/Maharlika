@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { StoryPanel } from '../game/story';
 import { COLORS, CoverImage, PixelText } from '../ui';
+import { playSound } from '../audio';
 
 const CHARS_PER_SEC = 55;
 
@@ -34,6 +35,7 @@ export default function StoryScreen({
   const next = () => {
     if (shown < full) setShown(full);
     else if (i < panels.length - 1) {
+      playSound('page');
       setShown(0);
       setI(i + 1);
     }

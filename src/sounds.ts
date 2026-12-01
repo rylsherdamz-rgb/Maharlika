@@ -8,6 +8,7 @@ export const SOUNDS = {
   sfx_bow: require('../assets/sounds/sfx_bow.wav'),
   sfx_burst: require('../assets/sounds/sfx_burst.wav'),
   sfx_coin: require('../assets/sounds/sfx_coin.wav'),
+  sfx_cry: require('../assets/sounds/sfx_cry.wav'),
   sfx_dart: require('../assets/sounds/sfx_dart.wav'),
   sfx_defeat: require('../assets/sounds/sfx_defeat.wav'),
   sfx_dodge: require('../assets/sounds/sfx_dodge.wav'),
@@ -20,8 +21,11 @@ export const SOUNDS = {
   sfx_light: require('../assets/sounds/sfx_light.wav'),
   sfx_lose: require('../assets/sounds/sfx_lose.wav'),
   sfx_orb: require('../assets/sounds/sfx_orb.wav'),
+  sfx_page: require('../assets/sounds/sfx_page.wav'),
+  sfx_rare: require('../assets/sounds/sfx_rare.wav'),
   sfx_roar: require('../assets/sounds/sfx_roar.wav'),
   sfx_sail: require('../assets/sounds/sfx_sail.wav'),
+  sfx_shatter: require('../assets/sounds/sfx_shatter.wav'),
   sfx_shot: require('../assets/sounds/sfx_shot.wav'),
   sfx_skill: require('../assets/sounds/sfx_skill.wav'),
   sfx_slam: require('../assets/sounds/sfx_slam.wav'),
@@ -29,8 +33,11 @@ export const SOUNDS = {
   sfx_splash: require('../assets/sounds/sfx_splash.wav'),
   sfx_stun: require('../assets/sounds/sfx_stun.wav'),
   sfx_summon: require('../assets/sounds/sfx_summon.wav'),
+  sfx_tap: require('../assets/sounds/sfx_tap.wav'),
+  sfx_title: require('../assets/sounds/sfx_title.wav'),
   sfx_victory: require('../assets/sounds/sfx_victory.wav'),
   sfx_wave: require('../assets/sounds/sfx_wave.wav'),
+  sfx_zap: require('../assets/sounds/sfx_zap.wav'),
 } as const;
 
 export type SoundKey = keyof typeof SOUNDS;

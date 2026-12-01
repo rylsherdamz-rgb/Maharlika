@@ -6,6 +6,7 @@ import { getSave } from '../save';
 import { Bio, CREATURE_BIOS, DEITY_SOURCE, GUARDIAN_BIOS, HALIYA_BIO, PLACE_BIOS, WEAPON_LORE, WORLD_BIOS } from '../game/story';
 import { C, Screen, Scroll, SecondaryButton, Tabs } from '../kit';
 import { BaybayinText, COLORS, PixelText, Sprite } from '../ui';
+import { playSound } from '../audio';
 
 const BAYBAYIN = /[\u1700-\u171f]/;
 
@@ -113,7 +114,7 @@ export default function CodexScreen({ initial, onBack, onPrologue }: { initial?:
       <View style={styles.body}>
         <Scroll style={styles.list} contentContainerStyle={{ gap: 4 }}>
           {entries.map((e) => (
-            <Pressable key={e.id} onPress={() => setSel(e.id)} style={[styles.item, e.id === bio.id && styles.itemOn]}>
+            <Pressable key={e.id} onPress={() => { playSound('tap'); setSel(e.id); }} style={[styles.item, e.id === bio.id && styles.itemOn]}>
               <Sprite name={e.sprite} size={28} />
               <PixelText size={8} color={e.id === bio.id ? COLORS.light : COLORS.text} style={{ marginLeft: 8, flex: 1 }}>
                 {e.name}

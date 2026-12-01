@@ -4,6 +4,7 @@ import { HEROES } from '../game/data';
 import { C, Coins, IconLink, PrimaryButton } from '../kit';
 import { useSave } from '../save';
 import { CoverImage, PixelText, Sprite, useTicker } from '../ui';
+import { playSound } from '../audio';
 
 /**
  * The title: the painting, the name, and one thing to do: MAGLARO (play). Three quiet links
@@ -41,10 +42,10 @@ export default function TitleScreen({
       </View>
       <View style={styles.top}>
         <Coins />
-        <Pressable onPress={onHelp} hitSlop={10} style={styles.corner}>
+        <Pressable onPress={() => { playSound('tap'); onHelp(); }} hitSlop={10} style={styles.corner}>
           <Sprite name="ui_icon_help" size={20} />
         </Pressable>
-        <Pressable onPress={onSettings} hitSlop={10} style={styles.corner}>
+        <Pressable onPress={() => { playSound('tap'); onSettings(); }} hitSlop={10} style={styles.corner}>
           <Sprite name="ui_icon_settings" size={20} />
         </Pressable>
       </View>

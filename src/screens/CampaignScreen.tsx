@@ -6,6 +6,7 @@ import { ENEMIES, HEROES, WEAPONS } from '../game/data';
 import { levelOpen, useSave } from '../save';
 import { C, PrimaryButton, Screen } from '../kit';
 import { BaybayinText, PixelText, Sprite, useTicker } from '../ui';
+import { playSound } from '../audio';
 
 const KIND: Record<LevelDef['kind'], string> = {
   waves: 'Clear the island',
@@ -70,7 +71,7 @@ export default function CampaignScreen({ onPlay, onBack }: { onPlay: (level: str
           {CHAPTERS.map((c) => {
             const unlocked = levelOpen(c.levels[0].id);
             return (
-              <Pressable key={c.n} disabled={!unlocked} onPress={() => pick(c.n)} style={[styles.chapterTab, c.n === chapter && styles.chapterOn, !unlocked && { opacity: 0.4 }]}>
+              <Pressable key={c.n} disabled={!unlocked} onPress={() => { playSound('tap'); pick(c.n); }} style={[styles.chapterTab, c.n === chapter && styles.chapterOn, !unlocked && { opacity: 0.4 }]}>
                 <Sprite name={`enemies_${c.boss}_0` as ImgKey} size={26} />
                 <PixelText size={8} color={c.n === chapter ? C.gold : C.dim}>
                   {`${c.n}`}
@@ -114,7 +115,7 @@ export default function CampaignScreen({ onPlay, onBack }: { onPlay: (level: str
               const stars = save.levels[l.id]?.stars ?? 0;
               const boss = l.kind === 'boss';
               return (
-                <Pressable key={l.id} onPress={() => setSel(l.id)} style={[styles.node, boss && styles.bossNode, l.id === sel && styles.nodeOn]}>
+                <Pressable key={l.id} onPress={() => { playSound('tap'); setSel(l.id); }} style={[styles.node, boss && styles.bossNode, l.id === sel && styles.nodeOn]}>
                   <View style={[{ alignItems: 'center' }, !isOpen && { opacity: 0.4 }]}>
                     {boss ? (
                       <Sprite name={`enemies_${l.boss}_${isOpen ? t % 2 : 0}` as ImgKey} size={40} />

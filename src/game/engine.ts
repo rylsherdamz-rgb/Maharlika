@@ -195,7 +195,8 @@ export interface Gong {
 export type SoundId =
   | 'slash' | 'bow' | 'orb' | 'dart' | 'hit' | 'kill' | 'hurt' | 'dodge' | 'skill' | 'coin' | 'light' | 'heal'
   | 'boon' | 'sail' | 'roar' | 'splash' | 'burst' | 'shot' | 'bite' | 'slam' | 'wave' | 'summon' | 'gong'
-  | 'stun' | 'defeat' | 'victory' | 'lose' | 'click' | 'relic' | 'chest' | 'levelup' | 'crit' | 'gun';
+  | 'stun' | 'defeat' | 'victory' | 'lose' | 'click' | 'relic' | 'chest' | 'levelup' | 'crit' | 'gun'
+  | 'tap' | 'page' | 'shatter' | 'zap' | 'cry' | 'title' | 'rare';
 
 export interface Bullet {
   id: number;
@@ -765,6 +766,7 @@ function enterRoom(g: Game, stage: number) {
   g.wave = 0;
   g.waves = stop.waves;
   g.banner = { text: stop.title.toUpperCase(), baybayin: stop.baybayin, sub: stop.line, t: 3 };
+  sfx(g, 'title');
   if (stop.kind === 'port') {
     g.boat = { ...DOCK };
     g.npc = { x: 5.5 * TILE, y: 6.2 * TILE, talking: false, line: HALIYA_LINES[0], sprite: 'npc_haliya', name: 'HALIYA' };
@@ -1202,6 +1204,7 @@ function dropLoot(g: Game, x: number, y: number, luck: number, forged = false) {
   if (forge && forge !== 'tanso') {
     addText(g, x, y - 18, `${FORGES[forge].rarity}!`, FORGES[forge].color, true);
     addFx(g, 'sparkle', x, y - 6, 0.7, FORGES[forge].color);
+    if (forge !== 'pilak' || bisa) sfx(g, 'rare');
   }
   if (bisa) addText(g, x, y - (forge && forge !== 'tanso' ? 28 : 18), `MAY BISA: ${BISA[bisa].name.toUpperCase()}`, BISA[bisa].color);
 }
@@ -1383,7 +1386,7 @@ export function strikeJar(g: Game, j: Jar, kick = false) {
   }
   sparks(g, j.x, j.y - 4, -Math.PI / 2, 10, '#b0683a');
   addFx(g, 'poof', j.x, j.y, 0.3);
-  sfx(g, 'slam');
+  sfx(g, 'shatter');
   const r = Math.random();
   const coins = 1 + Math.floor(Math.random() * 3);
   for (let i = 0; i < coins; i++) dropPickup(g, 'coin', j.x, j.y);
@@ -1418,6 +1421,7 @@ function bisaStrike(g: Game, e: Enemy, d: number, by: Hero) {
     if (!next) return;
     addFx(g, 'bolt', next.x, next.y, 0.3);
     sparks(g, next.x, next.y - 4, -Math.PI / 2, 4, BISA.kidlat.color);
+    sfx(g, 'zap');
     chaining = true; // the leap does not leap again
     damageEnemy(g, next, Math.max(2, d * 0.6), by);
     chaining = false;
@@ -2802,6 +2806,7 @@ function updateEnemies(g: Game, dt: number) {
           if (e.cd <= 0) {
             const loud = Math.min(1, d / 160);
             addText(g, e.x, e.y - 12, 'wak wak', `rgba(255,120,130,${(0.25 + 0.75 * loud).toFixed(2)})`);
+            if (loud > 0.5) sfx(g, 'cry'); // and like the old warning, you hear it only from afar
             e.cd = rand(1.6, 2.4);
           }
           if (ai.mode === 'walk' && ai.t <= 0 && d < 150 && seen) {

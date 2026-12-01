@@ -118,7 +118,7 @@ export function Tabs<T extends string>({ items, value, onChange }: { items: [T, 
 /** A selectable card: gold border when chosen, dimmed with a padlock when locked. */
 export function Card({ children, selected, locked, onPress, style }: { children: React.ReactNode; selected?: boolean; locked?: boolean; onPress?: () => void; style?: StyleProp<ViewStyle> }) {
   return (
-    <Pressable onPress={onPress} disabled={!onPress} style={({ pressed }) => [k.card, selected && k.cardOn, pressed && k.pressed, style]}>
+    <Pressable onPress={onPress && (() => { playSound('tap'); onPress(); })} disabled={!onPress} style={({ pressed }) => [k.card, selected && k.cardOn, pressed && k.pressed, style]}>
       <View style={[{ alignItems: 'center' }, locked && { opacity: 0.4 }]}>{children}</View>
       {locked && <Sprite name="ui_lock" size={14} style={k.lock} />}
     </Pressable>

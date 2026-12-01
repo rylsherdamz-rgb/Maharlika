@@ -245,6 +245,28 @@ def later_sfx():
     crack = shape(highpass(noise(0.09), 1800), 0.0005, 7)
     s["gun"] = mix(mix(shape(lowpass(noise(0.3), 4200, 260), 0.001, 4.5), crack, 0, 0.8),
                    shape(tone(92, 0.24, "sine", f_end=38), 0.001, 4), 0, 0.9)
+    # interface: a soft wooden tick for cards and tabs, and a page turning for the story panels
+    s["tap"] = mix(shape(tone(1180, 0.04, "triangle", f_end=900), 0.001, 7), shape(highpass(noise(0.02), 3000), 0.001, 9), 0, 0.25)
+    s["page"] = mix(shaped(highpass(lowpass(noise(0.32), 5000, 1500), 600), arch(int(0.32 * RATE))), chime(midi(79), 0.3), 0.12, 0.25)
+    # a banga breaking: a dull knock, then clay shards scattering
+    shards = silence(0.02)
+    for k in range(6):
+        mix(shards, shape(highpass(noise(0.03), 2500 + 400 * k), 0.001, 8), 0.02 + 0.035 * k, 0.5 - 0.06 * k)
+    s["shatter"] = mix(shape(tone(150, 0.12, "sine", f_end=70), 0.001, 5), shards, 0, 0.8)
+    # a bisa of kidlat leaping: a bright crackle that bends down
+    s["zap"] = mix(shape(tone(1600, 0.18, "square", f_end=300, vib=0.2, vib_rate=60), 0.001, 5), shape(highpass(noise(0.12), 4000), 0.001, 6), 0, 0.5)
+    # the wakwak's cry: two hoarse falling notes, "wak... wak"
+    cry = silence(0.05)
+    for k in range(2):
+        mix(cry, shape(lowpass(tone(560 - k * 60, 0.16, "saw", f_end=380 - k * 40, vib=0.04, vib_rate=30), 2200), 0.01, 4), 0.02 + k * 0.24, 0.6)
+    s["cry"] = cry
+    # an island's name landing: a low drum under a gong's shimmer
+    s["title"] = mix(drum(midi(36), 0.5, 0.2), gong(midi(55), 1.2, bend=0.995), 0.02, 0.35)
+    # rare loot: a rising run of chimes
+    rare = silence(0.05)
+    for k, n in enumerate((72, 76, 79, 84, 88)):
+        mix(rare, chime(midi(n), 0.5), k * 0.06, 0.55)
+    s["rare"] = rare
     return s
 
 

@@ -5,6 +5,7 @@ import { CharmId, CHARMS, HEROES, HeroId, Loadout, WeaponId, WEAPONS } from '../
 import { C, Card, PrimaryButton, Screen, Scroll, SecondaryButton } from '../kit';
 import { equip, equippedWeapon, loadoutFor, ownsHero, useSave, wearCharm } from '../save';
 import { PixelText, Sprite, useTicker } from '../ui';
+import { playSound } from '../audio';
 
 function Stat({ icon, value, color }: { icon: ImgKey; value: number | string; color: string }) {
   return (
@@ -20,7 +21,7 @@ function Stat({ icon, value, color }: { icon: ImgKey; value: number | string; co
 /** A small chip in a loadout row: a weapon or a charm. */
 function Chip({ icon, label, on, disabled, onPress }: { icon?: ImgKey; label: string; on: boolean; disabled?: boolean; onPress: () => void }) {
   return (
-    <Pressable disabled={disabled} onPress={onPress} style={[styles.chip, on && styles.chipOn, disabled && { opacity: 0.3 }]}>
+    <Pressable disabled={disabled} onPress={() => { playSound('tap'); onPress(); }} style={[styles.chip, on && styles.chipOn, disabled && { opacity: 0.3 }]}>
       {icon && <Sprite name={icon} size={22} />}
       <PixelText size={6} color={on ? C.gold : C.dim} shadow={false}>
         {label}
