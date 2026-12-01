@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { StoryPanel } from '../game/story';
 import { COLORS, CoverImage, PixelText } from '../ui';
+import { playMusic, playSound } from '../audio';
 
 const CHARS_PER_SEC = 55;
 
@@ -20,8 +21,14 @@ export default function StoryScreen({
   const panel = panels[i];
   const full = panel.text.length;
 
+  // a panel that brings its own music starts it as the panel opens (the title music returns when the
+  // story screen closes and the app moves on)
   useEffect(() => {
-    setShown(0);
+    if (panel.music) playMusic(panel.music);
+  }, [panel.music]);
+
+  // the text restarts from zero whenever `next` moves to a new panel
+  useEffect(() => {
     const start = Date.now();
     const id = setInterval(() => {
       const n = Math.floor(((Date.now() - start) / 1000) * CHARS_PER_SEC);
@@ -33,7 +40,11 @@ export default function StoryScreen({
 
   const next = () => {
     if (shown < full) setShown(full);
-    else if (i < panels.length - 1) setI(i + 1);
+    else if (i < panels.length - 1) {
+      playSound('page');
+      setShown(0);
+      setI(i + 1);
+    }
     else onDone();
   };
 

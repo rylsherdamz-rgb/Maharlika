@@ -8,12 +8,15 @@
     "userInterfaceStyle": "dark",
     "backgroundColor": "#0e0c1c",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSLocalNetworkUsageDescription": "Maharlika finds and joins your friends' games on the same Wi-Fi or hotspot for co-op."
+      }
     },
     "android": {
       "package": "com.rylsherdamz.maharlika",
       "adaptiveIcon": {
-        "backgroundColor": "#1e1022",
+        "backgroundColor": "#180e22",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -24,7 +27,38 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-font"
-    ]
+      "expo-font",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false
+        }
+      ],
+      "expo-asset",
+      "expo-iap",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 180,
+          "resizeMode": "contain",
+          "backgroundColor": "#0e0c1c"
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "9505e12c-e600-49de-9529-cc2838d0a94b"
+      }
+    },
+    "owner": "3x656",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/9505e12c-e600-49de-9529-cc2838d0a94b"
+    }
   }
 }

@@ -1,0 +1,63 @@
+# Native builds on EAS (needed whenever native code, plugins or app.json change; JS-only
+# changes ship through EAS Update in ci-cd.yml).
+#   tag v*            -> production Android build, submitted to the Play internal track
+#   Actions > Run     -> pick platform, profile and whether to submit
+# Needs the EXPO_TOKEN repository secret. Submitting to Play needs the
+# GOOGLE_SERVICE_ACCOUNT_JSON secret (store/README.md), and iOS needs Apple credentials on EAS.
+name: EAS Build
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Platform
+        type: choice
+        options: [android, ios, all]
+        default: android
+      profile:
+        description: Build profile (eas.json)
+        type: choice
+        options: [preview, production, development]
+        default: preview
+      submit:
+        description: Submit to the store when the build finishes (production only)
+        type: boolean
+        default: false
+
+jobs:
+  build:
+    name: EAS Build
+    runs-on: ubuntu-latest
+    env:
+      PLATFORM: ${{ inputs.platform || 'android' }}
+      PROFILE: ${{ inputs.profile || 'production' }}
+      SUBMIT: ${{ github.event_name == 'push' || inputs.submit }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm run test:engine
+      - name: Restore Play service account key
+        env:
+          PLAY_KEY: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+        run: |
+          if [ -n "$PLAY_KEY" ]; then printf '%s' "$PLAY_KEY" > google-service-account.json; fi
+      - name: Build on EAS
+        run: |
+          if [ "$SUBMIT" = "true" ] && [ "$PROFILE" = "production" ]; then
+            eas build --platform "$PLATFORM" --profile "$PROFILE" --non-interactive --no-wait --auto-submit
+          else
+            eas build --platform "$PLATFORM" --profile "$PROFILE" --non-interactive --no-wait
+          fi
+      - if: always()
+        run: rm -f google-service-account.json

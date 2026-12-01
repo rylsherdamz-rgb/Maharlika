@@ -1,13 +1,16 @@
 import { useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { IMG } from '../assets';
-import { BOONS, HEROES } from '../game/data';
-import { Bio, CREATURE_BIOS, DEITY_SOURCE, GUARDIAN_BIOS, HALIYA_BIO, WORLD_BIOS } from '../game/story';
-import { BaybayinText, COLORS, CoverImage, Panel, PixelButton, PixelText, Sprite } from '../ui';
+import { BISA, BISA_IDS, BisaId, BOONS, CharmId, CHARMS, FORGE_IDS, FORGES, HEROES, RelicId, RELICS, WeaponId, weaponName, WEAPONS } from '../game/data';
+import { getSave } from '../save';
+import { Bio, CREATURE_BIOS, DEITY_SOURCE, GUARDIAN_BIOS, HALIYA_BIO, PLACE_BIOS, WEAPON_LORE, WORLD_BIOS } from '../game/story';
+import { C, Screen, Scroll, SecondaryButton, Tabs } from '../kit';
+import { BaybayinText, COLORS, PixelText, Sprite } from '../ui';
+import { playSound } from '../audio';
 
 const BAYBAYIN = /[\u1700-\u171f]/;
 
-type Tab = 'guardians' | 'creatures' | 'gods' | 'world';
+type Tab = 'guardians' | 'creatures' | 'gods' | 'places' | 'arms' | 'mutya' | 'world';
 
 const DEITY_BIOS: Bio[] = Object.values(BOONS).map((b) => ({
   id: b.id,
@@ -19,66 +22,127 @@ const DEITY_BIOS: Bio[] = Object.values(BOONS).map((b) => ({
   source: DEITY_SOURCE,
 }));
 
+/** A line on each forge, for the Alamat. */
+const FORGE_LORE: Record<(typeof FORGE_IDS)[number], string> = {
+  tanso: 'Bronze, the old metal of the agung and the lantaka. Any weapon can be found cast in it, a little heavier and a little harder-hitting.',
+  pilak: 'Silver. The old stories say it burns the aswang and everything that walks with her at night; a silvered blade or shot strikes them half again as hard.',
+  ginto: 'Gold, the metal of the old datus, found in the hoards of the islands. A golden weapon hits hard, and the creatures it fells shake loose more barya.',
+  bulalakaw: 'Bulalakaw is a falling star. Iron that came down from the sky is forged rarely, and lands true blows more often than any other.',
+  diwata: 'A weapon a diwata has blessed. The rarest find of all: it strikes hardest and quickest, and the gods\' light gathers in it faster.',
+};
+
+/** What each bisa is, in the islands' own terms, for the Alamat. */
+const BISA_LORE: Record<BisaId, string> = {
+  kidlat: 'Kidlat is lightning. A blade struck by it, the old smiths said, remembers the strike, and passes it on.',
+  apoy: 'Apoy is fire. Some blades come out of the forge and never quite cool.',
+  dugo: 'Dugo is blood. A weapon with this bisa gives back a little of what it takes.',
+  hangin: 'Hangin is wind. A weapon with this bisa is light in the hand and quick, like the amihan off the sea.',
+  swerte: 'Swerte is luck: the kind a weapon carries from one owner to the next, and is said to keep.',
+};
+
+const ARMS_BIOS: Bio[] = [
+  ...(Object.keys(WEAPONS) as WeaponId[]).map((w) => ({
+    id: `weapon_${w}`,
+    name: WEAPONS[w].name,
+    epithet: WEAPONS[w].melee ? 'Weapon · close' : 'Weapon · ranged',
+    sprite: `weapons_${w}` as Bio['sprite'],
+    facts: [['In the game', WEAPONS[w].desc]] as [string, string][],
+    story: [WEAPON_LORE[w]],
+  })),
+  ...(Object.keys(CHARMS) as CharmId[]).map((c) => ({
+    id: `charm_${c}`,
+    name: CHARMS[c].name,
+    epithet: 'Anting-anting (charm)',
+    sprite: `ui_charm_${c}` as Bio['sprite'],
+    facts: [['In the game', CHARMS[c].desc]] as [string, string][],
+    story: [CHARMS[c].lore],
+    source: 'Folk belief',
+  })),
+  // the five forges a weapon can be found in
+  ...FORGE_IDS.map((f) => ({
+    id: `forge_${f}`,
+    name: FORGES[f].name,
+    epithet: `Forge · ${FORGES[f].en}`,
+    sprite: `weapons_kampilan_${f}` as Bio['sprite'],
+    facts: [['Rarity', FORGES[f].rarity], ['Effect', FORGES[f].desc], ['For example', weaponName('kampilan', f)]] as [string, string][],
+    story: [FORGE_LORE[f]],
+  })),
+  // the powers a found weapon may carry
+  ...BISA_IDS.map((b) => ({
+    id: `bisa_${b}`,
+    name: `Bisa: ${BISA[b].name}`,
+    epithet: 'A power in a found weapon',
+    sprite: `weapons_kris_${b === 'kidlat' ? 'bulalakaw' : b === 'apoy' ? 'tanso' : b === 'dugo' ? 'pilak' : b === 'hangin' ? 'diwata' : 'ginto'}` as Bio['sprite'],
+    facts: [['Effect', BISA[b].desc], ['For example', weaponName('kris', 'ginto', b)], ['Found', 'More often in rarer metals']] as [string, string][],
+    story: [BISA_LORE[b]],
+  })),
+];
+
+/** Mga Mutya: found charms show in full; the rest only say who guards them. */
+const mutyaBios = (): Bio[] =>
+  (Object.keys(RELICS) as RelicId[]).map((id) => {
+    const r = RELICS[id];
+    const found = getSave().mutya.includes(id);
+    return found
+      ? { id: `mutya_${id}`, name: r.name, epithet: r.en, sprite: `relics_${id}` as Bio['sprite'], facts: [['Guarded by', r.from], ['Effect', r.desc]], story: [r.lore] }
+      : { id: `mutya_${id}`, name: '? ? ?', epithet: 'Not yet found', sprite: 'ui_lock' as Bio['sprite'], facts: [['Guarded by', r.from]], story: ['Defeat its guardian to carry this mutya, and it will be written here.'] };
+  });
+
 const TABS: { id: Tab; label: string; entries: Bio[] }[] = [
-  { id: 'guardians', label: 'MAHARLIKA', entries: [...HEROES.map((h) => GUARDIAN_BIOS[h.id]), HALIYA_BIO] },
+  { id: 'guardians', label: 'HEROES', entries: [...HEROES.map((h) => GUARDIAN_BIOS[h.id]), HALIYA_BIO] },
   { id: 'creatures', label: 'CREATURES', entries: Object.values(CREATURE_BIOS) },
-  { id: 'gods', label: 'THE GODS', entries: DEITY_BIOS },
-  { id: 'world', label: 'THE WORLD', entries: WORLD_BIOS },
+  { id: 'gods', label: 'GODS', entries: DEITY_BIOS },
+  { id: 'places', label: 'PLACES', entries: PLACE_BIOS },
+  { id: 'arms', label: 'ARMS', entries: ARMS_BIOS },
+  { id: 'mutya', label: 'MUTYA', entries: [] },
+  { id: 'world', label: 'WORLD', entries: WORLD_BIOS },
 ];
 
 export function codexTabFor(id: string): Tab {
   return TABS.find((t) => t.entries.some((e) => e.id === id))?.id ?? 'guardians';
 }
 
-/** Kwento ("stories"): readable bios for every guardian, creature and place. */
-export default function CodexScreen({ initial, onBack }: { initial?: string; onBack: () => void }) {
+/** Alamat ("legends"): the lore book, with readable bios for every hero, creature, god and place. */
+export default function CodexScreen({ initial, onBack, onPrologue }: { initial?: string; onBack: () => void; onPrologue?: () => void }) {
   const [tab, setTab] = useState<Tab>(initial ? codexTabFor(initial) : 'guardians');
-  const entries = TABS.find((t) => t.id === tab)!.entries;
+  const entriesOf = (t: Tab) => (t === 'mutya' ? mutyaBios() : TABS.find((x) => x.id === t)!.entries);
+  const entries = entriesOf(tab);
   const [sel, setSel] = useState<string>(initial ?? entries[0].id);
   const bio = entries.find((e) => e.id === sel) ?? entries[0];
   const wide = bio.portrait?.startsWith('story_');
 
   return (
-    <View style={styles.root}>
-      <CoverImage name="screen_select_bg" />
-      <View style={styles.shade} />
-      <View style={styles.header}>
-        <PixelText size={14} color={COLORS.gold}>
-          KWENTO
-        </PixelText>
-        <View style={styles.tabs}>
-          {TABS.map((t) => (
-            <Pressable
-              key={t.id}
-              onPress={() => {
-                setTab(t.id);
-                setSel(t.entries[0].id);
-              }}
-              style={[styles.tab, t.id === tab && styles.tabOn]}
-            >
-              <PixelText size={8} color={t.id === tab ? COLORS.bg : COLORS.dim} shadow={false}>
-                {t.label}
-              </PixelText>
-            </Pressable>
-          ))}
-        </View>
-        <PixelButton label="BACK" onPress={onBack} color="#5a4a78" size={8} />
-      </View>
-
+    <Screen
+      bg="screen_select_bg"
+      title="ALAMAT"
+      onBack={onBack}
+      shade={0.7}
+      right={onPrologue ? <SecondaryButton label="PROLOGO" onPress={onPrologue} size={8} style={{ minHeight: 32 }} /> : undefined}
+      left={
+        <Tabs
+          items={TABS.map((t) => [t.id, t.label] as [Tab, string])}
+          value={tab}
+          onChange={(v) => {
+            setTab(v);
+            setSel(entriesOf(v)[0].id);
+          }}
+        />
+      }
+    >
       <View style={styles.body}>
-        <ScrollView style={styles.list} contentContainerStyle={{ gap: 4 }}>
+        <Scroll style={styles.list} contentContainerStyle={{ gap: 4 }}>
           {entries.map((e) => (
-            <Pressable key={e.id} onPress={() => setSel(e.id)} style={[styles.item, e.id === bio.id && styles.itemOn]}>
+            <Pressable key={e.id} onPress={() => { playSound('tap'); setSel(e.id); }} style={[styles.item, e.id === bio.id && styles.itemOn]}>
               <Sprite name={e.sprite} size={28} />
               <PixelText size={8} color={e.id === bio.id ? COLORS.light : COLORS.text} style={{ marginLeft: 8, flex: 1 }}>
                 {e.name}
               </PixelText>
             </Pressable>
           ))}
-        </ScrollView>
+        </Scroll>
 
-        <Panel style={styles.detail} color={COLORS.edge}>
-          <ScrollView contentContainerStyle={{ paddingBottom: 8 }}>
+        <View style={styles.detail}>
+          <Scroll contentContainerStyle={{ paddingBottom: 8 }}>
             <View style={styles.top}>
               {bio.portrait ? (
                 <Image
@@ -132,10 +196,10 @@ export default function CodexScreen({ initial, onBack }: { initial?: string; onB
                 “{bio.quote}”
               </PixelText>
             )}
-          </ScrollView>
-        </Panel>
+          </Scroll>
+        </View>
       </View>
-    </View>
+    </Screen>
   );
 }
 
@@ -148,9 +212,9 @@ const styles = StyleSheet.create({
   tabOn: { backgroundColor: COLORS.light, borderColor: COLORS.light },
   body: { flex: 1, flexDirection: 'row', gap: 12 },
   list: { width: 190, flexGrow: 0 },
-  item: { flexDirection: 'row', alignItems: 'center', padding: 6, backgroundColor: 'rgba(16,38,44,0.85)', borderWidth: 2, borderColor: 'transparent' },
-  itemOn: { borderColor: COLORS.light },
-  detail: { flex: 1, padding: 12 },
+  item: { flexDirection: 'row', alignItems: 'center', padding: 6, backgroundColor: C.surface, borderWidth: 2, borderColor: C.surface },
+  itemOn: { borderColor: C.gold },
+  detail: { flex: 1, padding: 12, backgroundColor: C.surface, borderWidth: 2, borderColor: C.line },
   top: { flexDirection: 'row', gap: 14, marginBottom: 8 },
   portrait: { width: 96, height: 96, backgroundColor: COLORS.panelLight, borderWidth: 2, borderColor: COLORS.border },
   portraitFrame: { width: 96, height: 96, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.panelLight, borderWidth: 2, borderColor: COLORS.border },

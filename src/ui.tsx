@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Image, ImageStyle, Pressable, StyleProp, StyleSheet, Text, TextStyle, useWindowDimensions, View, ViewStyle } from 'react-native';
 import { IMG, ImgKey } from './assets';
+import { playSound } from './audio';
 
 export const FONT = 'PixelifySans_500Medium';
 export const FONT_BOLD = 'PixelifySans_700Bold';
@@ -33,15 +34,21 @@ export function PixelText({
   color = COLORS.text,
   style,
   shadow = true,
+  fit = false,
 }: {
   children: React.ReactNode;
   size?: number;
   color?: string;
   style?: StyleProp<TextStyle>;
   shadow?: boolean;
+  /** Keep to one line, shrinking the text to fit (names in narrow cards on small phones). */
+  fit?: boolean;
 }) {
   return (
     <Text
+      numberOfLines={fit ? 1 : undefined}
+      adjustsFontSizeToFit={fit}
+      minimumFontScale={fit ? 0.55 : undefined}
       style={[
         {
           fontFamily: size >= 12 ? FONT_BOLD : FONT,
@@ -95,7 +102,12 @@ export function PixelButton({
   size?: number;
 }) {
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.btnOuter, { borderColor: color }, pressed && styles.pressed, style]}>
+    <Pressable
+      onPress={() => {
+        playSound('click');
+        onPress();
+      }}
+      style={({ pressed }) => [styles.btnOuter, { borderColor: color }, pressed && styles.pressed, style]}>
       {({ pressed }) => (
         <View style={[styles.btnInner, { backgroundColor: pressed ? COLORS.panelLight : COLORS.panel }]}>
           <PixelText size={size}>{label}</PixelText>
@@ -110,18 +122,25 @@ export function Panel({ children, style, color = COLORS.border }: { children: Re
 }
 
 /** Full-screen 16:9 background art scaled to cover the screen, cropped evenly on both sides. */
-export function CoverImage({ name }: { name: ImgKey }) {
-  const { width, height } = useWindowDimensions();
+/**
+ * Background art that fills its box, cropping what doesn't fit. `focusY` picks where the crop
+ * falls on screens wider than the art: 0 keeps the top, 1 keeps the bottom, 0.5 trims both.
+ */
+export function CoverImage({ name, focusY = 0.5 }: { name: ImgKey; focusY?: number }) {
+  const win = useWindowDimensions();
+  // cover the box it sits in, which is smaller than the window once the system bars are inset
+  const [box, setBox] = useState<{ width: number; height: number } | null>(null);
+  const { width, height } = box ?? win;
   const s = Math.max(width / 16, height / 9);
   const w = 16 * s;
   const h = 9 * s;
   return (
-    <View style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]} pointerEvents="none">
+    <View style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]} pointerEvents="none" onLayout={(e) => setBox(e.nativeEvent.layout)}>
       <Image
         source={IMG[name]}
         fadeDuration={0}
         resizeMode="stretch"
-        style={{ position: 'absolute', width: w, height: h, left: (width - w) / 2, top: (height - h) / 2 }}
+        style={{ position: 'absolute', width: w, height: h, left: (width - w) / 2, top: (height - h) * focusY }}
       />
     </View>
   );
