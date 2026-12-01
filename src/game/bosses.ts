@@ -67,6 +67,9 @@ const SWALLOW_TIME = 3.2; // seconds the Berberoka holds a swallowed hero before
 const CUTS_TO_BURST = 4; // blows from inside that cut the hero free
 const INSIDE = 2; // a blow struck from inside the Berberoka counts double
 const PULL = 110; // how far its drinking breath reaches
+const HAND_R = 30; // Hukluban's raised hand: the circle where it kills
+const STAY = 3; // blows that stop her raising her hand to mend herself
+const MEND = 0.12; // the share of her health one mending gives back
 
 /** What the crew is told when each spirit's counter appears. */
 const COUNTER: Record<LandBoss['type'], [string, string]> = {
@@ -75,6 +78,7 @@ const COUNTER: Record<LandBoss['type'], [string, string]> = {
   oryol: ['PUTULIN ANG AWIT', 'Strike her as she draws breath, and the song breaks.'],
   bungisngis: ['ANG HIGANTE', 'He charges blind. Stand before a rock and step aside.'],
   berberoka: ['ANG PALAKOL', 'If it swallows you, strike from inside and cut your way out.'],
+  hukluban: ['ANG KAMAY', 'Her raised hand kills: leave its circle. When she raises it to mend herself, strike and stop her.'],
 };
 
 type Move = { tele: number; act: number };
@@ -86,6 +90,10 @@ const MOVES: Record<LandBoss['type'], Record<string, Move>> = {
   // higop: it drinks, drawing the crew in; baha: the flood let go; lunok: a lunge that swallows;
   // busog: full, a hero inside (never chosen, it follows a swallow)
   berberoka: { higop: { tele: 0.7, act: 1.4 }, baha: { tele: 0.6, act: 0.45 }, lunok: { tele: 0.55, act: 0.35 }, busog: { tele: 0, act: SWALLOW_TIME } },
+  // kamay: the raised hand that kills, on the ground under a hero; anyo: she wears other faces (calls
+  // creatures and steps elsewhere); hininga: a breath of slow curses; lunas: the same hand raised to
+  // mend herself, which enough blows stop
+  hukluban: { kamay: { tele: 1.0, act: 0.1 }, anyo: { tele: 0.6, act: 0.1 }, hininga: { tele: 0.5, act: 0.1 }, lunas: { tele: 1.6, act: 0.1 } },
 };
 const PLAN: Record<LandBoss['type'], [string[], string[]]> = {
   aswang: [['curse', 'shift', 'lunge'], ['lunge', 'howl', 'pounce', 'lunge']],
@@ -93,6 +101,7 @@ const PLAN: Record<LandBoss['type'], [string[], string[]]> = {
   bungisngis: [['stomp', 'boulder', 'charge'], ['stomp', 'boulder', 'charge', 'laugh']],
   oryol: [['song', 'tail', 'pools'], ['song', 'tail', 'pools', 'dash', 'summon']],
   berberoka: [['higop', 'baha', 'lunok'], ['higop', 'baha', 'lunok', 'baha']],
+  hukluban: [['kamay', 'hininga', 'anyo'], ['kamay', 'lunas', 'hininga', 'kamay', 'anyo']],
 };
 const PAUSE = [0.8, 0.5]; // breath between moves, by phase
 
@@ -187,6 +196,11 @@ export function landBossHurt(g: Game, e: Enemy, by?: Hero) {
     g.banner = { text: 'NAPUTOL ANG AWIT', sub: 'The song is broken. She reels!', t: 1.8 };
     reel(g, e, b, 'NAPUTOL!', 'NAPUTOL ANG AWIT');
   }
+  // Hukluban raises her hand to mend herself: enough blows, and the hand comes down empty
+  if (b.type === 'hukluban' && b.move === 'lunas' && b.mode === 'tele' && ++b.sung >= STAY) {
+    g.banner = { text: 'NAPIGIL ANG KAMAY', sub: 'The hand is stopped before it mends her. She reels!', t: 1.8 };
+    reel(g, e, b, 'NAPIGIL!', 'NAPIGIL ANG KAMAY');
+  }
 }
 
 /** The Berberoka swallows a hero whole. Inside, every blow they strike counts double. */
@@ -261,6 +275,9 @@ export function landBossFrame(b: LandBoss, anim: number) {
       return casting && b.move === 'song' ? 2 : anim;
     case 'berberoka':
       return b.held >= 0 ? 3 : casting && b.move === 'higop' ? 2 : anim;
+    case 'hukluban':
+      // her hand raised: red to kill, green to mend
+      return casting && b.move === 'kamay' ? 2 : casting && b.move === 'lunas' ? 3 : anim;
   }
 }
 
@@ -295,7 +312,7 @@ function startMove(g: Game, e: Enemy, b: LandBoss) {
   if (b.move === 'summon' && minions(g) > 3) b.move = 'swarm' in MOVES[b.type] ? 'swarm' : 'tail';
   if (b.move === 'howl' && minions(g) > 4) b.move = 'pounce';
   setMode(b, 'tele');
-  if (b.move === 'song') b.sung = 0;
+  if (b.move === 'song' || b.move === 'lunas') b.sung = 0;
   const d = dist(h.x, h.y, e.x, e.y) || 1;
   b.dx = (h.x - e.x) / d;
   b.dy = (h.y - e.y) / d;
@@ -339,6 +356,24 @@ function startMove(g: Game, e: Enemy, b: LandBoss) {
       break;
     case 'lunok':
       W.addMark(g, 'line', e.x, e.y, e.x + b.dx * 110, e.y + b.dy * 110, 20, tele);
+      break;
+    case 'kamay': {
+      // the hand is raised over whoever stands nearest; in the second phase over two of the crew
+      const marked = g.heroes.filter((o) => !o.down).sort((p, q) => dist(p.x, p.y, e.x, e.y) - dist(q.x, q.y, e.x, e.y)).slice(0, b.phase === 2 ? 2 : 1);
+      b.spots = (marked.length ? marked : [h]).map((o) => ({ x: o.x, y: o.y }));
+      for (const p of b.spots) W.addMark(g, 'ring', p.x, p.y, 0, 0, HAND_R, tele);
+      break;
+    }
+    case 'anyo': {
+      const p = spotNear(g, CENTER.x, CENTER.y, rand(40, 90));
+      b.tx = p.x;
+      b.ty = p.y;
+      W.addMark(g, 'ring', p.x, p.y, 0, 0, 16, tele);
+      break;
+    }
+    case 'lunas':
+      W.addMark(g, 'ring', e.x, e.y, 0, 0, 24, tele);
+      W.addText(g, e.x, e.y - 26, 'PATIGILIN!', '#9be36d');
       break;
     case 'jars':
     case 'pools': {
@@ -546,6 +581,52 @@ function act(g: Game, e: Enemy, b: LandBoss, dt: number, first: boolean) {
       }
       break;
     }
+    case 'kamay':
+      if (first) {
+        for (const p of b.spots) {
+          for (const o of g.heroes) if (!o.down && dist(o.x, o.y, p.x, p.y) < HAND_R) W.hurtHero(g, o, 3);
+          W.addFx(g, 'boom', p.x, p.y, 0.4);
+        }
+        g.shake = Math.max(g.shake, 0.3);
+        W.sfx(g, 'slam');
+      }
+      break;
+    case 'anyo':
+      if (first) {
+        // she wears other faces: two of the night's creatures stand where she was, and she is elsewhere
+        if (minions(g) <= 4) {
+          for (let i = 0; i < 2; i++) {
+            const p = spotNear(g, e.x, e.y, 24);
+            W.spawnEnemy(g, pick(['manananggal', 'wakwak', 'tikbalang'] as const), p.x, p.y);
+          }
+        }
+        W.addFx(g, 'boom', e.x, e.y, 0.3);
+        e.x = b.tx;
+        e.y = b.ty;
+        W.addText(g, e.x, e.y - 24, 'IBANG MUKHA', '#c7b8ff');
+      }
+      break;
+    case 'hininga':
+      if (first) {
+        // a breath of curses that drift after the crew
+        const n = b.phase === 2 ? 10 : 7;
+        for (let i = 0; i < n; i++) {
+          const s = W.shoot(g, e.x, e.y - 4, (i / n) * Math.PI * 2, 50, 1, false, 'shot_curse', 3);
+          s.homing = 1.1;
+          s.life = 4.5;
+        }
+      }
+      break;
+    case 'lunas':
+      if (first) {
+        // nobody stopped the hand: it mends her
+        const gain = Math.round(e.maxHp * MEND);
+        e.hp = Math.min(e.maxHp, e.hp + gain);
+        W.addText(g, e.x, e.y - 24, `+${gain}`, '#9be36d');
+        W.addFx(g, 'heal', e.x, e.y - 6, 0.6);
+        W.sfx(g, 'heal');
+      }
+      break;
     case 'busog': {
       // full: the hero inside is held, and the stomach stings once a second
       const h = g.heroes.find((o) => o.slot === b.held);
@@ -642,6 +723,7 @@ const PHASE_TWO: Record<LandBoss['type'], string> = {
   bungisngis: 'The laughing stops being funny.',
   oryol: 'She stops singing for you, and starts singing at you.',
   berberoka: 'It drinks the whole terrace. Now the flood comes twice.',
+  hukluban: 'She has decided. Now the hand that kills also mends her: stop it.',
 };
 
 const DEFEATED: Record<LandBoss['type'], [string, string]> = {
@@ -650,6 +732,7 @@ const DEFEATED: Record<LandBoss['type'], [string, string]> = {
   bungisngis: ['NALINLANG ANG HIGANTE', 'Tricked, as in every story. The giant stumbles off, still giggling.'],
   oryol: ['TUMAHIMIK ANG AWIT', 'The song stops. Oryol remembers whose side she chose in the epic.'],
   berberoka: ['DUMALOY MULI ANG SAPA', 'The stream runs again, and the stranded fish slip home.'],
+  hukluban: ['IBINABA ANG KAMAY', 'Hukluban lowers her hand, and keeps it lowered.'],
 };
 
 /** A great spirit falls: its creatures scatter, its curses lift. */

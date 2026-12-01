@@ -867,9 +867,10 @@ test('the Berberoka drinks: its breath draws the crew in', () => {
 test('the Berberoka fights in the boss rush (at its pool in Apayao, before the Bakunawa) and in the watch', () => {
   const g = E.newGame([defaultLoadout('kidlat')], { mode: 'bossrush' }, 1);
   const bosses = g.route.map((s) => s.boss);
-  assert.deepEqual(bosses, ['aswang', 'mambabarang', 'bungisngis', 'oryol', 'berberoka', 'bakunawa']);
+  assert.deepEqual(bosses, ['aswang', 'mambabarang', 'bungisngis', 'oryol', 'berberoka', 'hukluban', 'bakunawa']);
   assert.equal(g.route[4].room, 'c6_5');
-  assert.equal(g.route[5].room, 'shore', 'the Bakunawa lost its shore');
+  assert.equal(g.route[5].room, 'c7_5', 'Hukluban waits at the inner door');
+  assert.equal(g.route[6].room, 'shore', 'the Bakunawa lost its shore');
   const w = E.newGame([defaultLoadout('kidlat')], { mode: 'endless' }, 1);
   w.dialog = null;
   w.wave = 24;
@@ -1128,7 +1129,7 @@ test('found weapons carry a bisa more often the rarer their metal, and swaps kee
 
 test('chapter six: Apayao, its creatures and the Berberoka; every chapter ends on an omen', () => {
   const { CHAPTERS, levelById } = require('../../.sim/game/campaign.js');
-  assert.equal(CHAPTERS.length, 6);
+  assert.equal(CHAPTERS.length, 7);
   const ch = CHAPTERS[5];
   assert.equal(ch.boss, 'berberoka');
   assert.deepEqual(ch.reward, { kind: 'hero', id: 'aliguyon' });
@@ -1225,6 +1226,70 @@ test('a press during the freeze after a kill is held and fires when it ends (a c
     if (what === 'ult') assert.ok(h.ult < 100, 'the ultimate press was lost in the freeze');
     if (what === 'dodge') assert.ok(h.dodgeCd > 0, 'the dodge press was lost in the freeze');
   }
+});
+
+test('Hukluban: her raised hand kills in its circle; raised to mend her, three blows stop it', () => {
+  const { g, e, h } = spirit('hukluban', 'kidlat', true);
+  // the hand that kills: it lands where it was raised, and stepping out of the circle is the answer
+  e.lb.mode = 'idle';
+  e.lb.t = 99;
+  e.lb.move = '';
+  e.lb.phase = 1;
+  e.lb.armed = true;
+  e.x = h.x + 60;
+  e.y = h.y;
+  let tries = 0;
+  while (e.lb.move !== 'kamay' && tries++ < 50) {
+    e.lb.mode = 'idle';
+    e.lb.t = 99;
+    E.update(g, [idle()], 1 / 60);
+  }
+  assert.equal(e.lb.move, 'kamay');
+  assert.ok(g.marks.some((m) => m.kind === 'ring'), 'no circle where the hand will fall');
+  const hp = h.hp + h.armor;
+  h.invuln = 0;
+  for (let t = 0; t < 1.2; t += 1 / 60) {
+    h.x = e.lb.spots[0].x;
+    h.y = e.lb.spots[0].y;
+    E.update(g, [idle()], 1 / 60);
+  }
+  assert.ok(h.hp + h.armor < hp, 'standing in the circle should hurt');
+  // the hand raised to mend: left alone it heals her; struck three times it is stopped
+  const mend = (strike) => {
+    const s = spirit('hukluban', 'kidlat', true);
+    const b = s.e.lb;
+    b.armed = true;
+    b.phase = 2;
+    s.e.hp = s.e.maxHp / 2 - 50;
+    const before = s.e.hp;
+    for (let i = 0; i < 80 && b.move !== 'lunas'; i++) {
+      b.mode = 'idle';
+      b.t = 99;
+      E.update(s.g, [idle()], 1 / 60);
+    }
+    assert.equal(b.move, 'lunas');
+    if (strike) for (let i = 0; i < 3; i++) E.damageEnemy(s.g, s.e, 1, s.h);
+    for (let t = 0; t < 2.5 && b.mode !== 'stun'; t += 1 / 60) {
+      s.h.hp = s.h.maxHp;
+      E.update(s.g, [idle()], 1 / 60);
+    }
+    return { mended: s.e.hp > before, stunned: b.mode === 'stun' };
+  };
+  const alone = mend(false);
+  assert.ok(alone.mended && !alone.stunned, 'left alone, the hand should mend her');
+  const stopped = mend(true);
+  assert.ok(stopped.stunned && !stopped.mended, 'three blows should stop the hand and set her reeling');
+});
+
+test('chapter seven: down into Kasamaan, Hukluban at its end, the story left open toward Sitan', () => {
+  const { CHAPTERS } = require('../../.sim/game/campaign.js');
+  const ch = CHAPTERS[6];
+  assert.equal(ch.boss, 'hukluban');
+  assert.ok(ch.omen.title.startsWith('Itutuloy'));
+  assert.ok(CHAPTERS[5].omen.title.startsWith('Sa Dilim'), 'chapter six now leads on');
+  for (const lv of ch.levels) assert.ok(rooms.rooms[lv.room], `${lv.id} has no map`);
+  const g = E.newGame([defaultLoadout('kidlat')], { mode: 'campaign', level: '7-5' }, 1);
+  assert.equal(g.route.at(-1).boss, 'hukluban');
 });
 
 console.log(`${passed} passed`);

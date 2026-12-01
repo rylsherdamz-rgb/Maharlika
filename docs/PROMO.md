@@ -17,7 +17,7 @@ monsters of every island's old stories have come out to make sure no one stops i
    goddess, the aswang, tikbalang, kapre, wakwak, and heroes out of the epics (Lam-ang, Aliguyon,
    Sulayman, Tuwaang, Urduja).
 3. *The game*: a fast pixel-art action roguelike; 14 heroes, 30 weapons including black-powder
-   guns, forged loot with bisa (powers), six great spirits, co-op on one Wi-Fi.
+   guns, forged loot with bisa (powers), seven great spirits, co-op on one Wi-Fi.
 4. *The hook*: a villain under it all, Sitan of Kasamaan, and his four servants, glimpsed at the
    end of every chapter.
 

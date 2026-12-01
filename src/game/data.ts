@@ -6,7 +6,7 @@ export type WeaponId =
   | 'bangkaw' | 'lingganay' | 'baston' | 'buntot_pagi' | 'barang' | 'barong' | 'talibong' | 'lambat'
   | 'sundang' | 'gunong' | 'tungkod' | 'pana_apoy'
   | 'pistola' | 'luthang' | 'escopeta' | 'sumpak' | 'kulebrina';
-export type BossType = 'aswang' | 'mambabarang' | 'bungisngis' | 'oryol' | 'berberoka' | 'bakunawa';
+export type BossType = 'aswang' | 'mambabarang' | 'bungisngis' | 'oryol' | 'berberoka' | 'hukluban' | 'bakunawa';
 export type EnemyType =
   | 'duwende' | 'manananggal' | 'tikbalang' | 'kapre' | 'sigbin' | 'santelmo' | 'tiyanak'
   | 'wakwak' | 'amomongo' | 'nuno' | 'siyokoy'
@@ -505,10 +505,11 @@ export const ENEMIES: Record<EnemyType, EnemyDef> = {
   bungisngis: { name: 'Bungisngis', hp: 460, speed: 22, radius: 13, contact: 2, size: 32, coins: 25, boss: { title: 'BUNGISNGIS', phases: ['ANG HALAKHAK', 'ANG POOT'] } },
   oryol: { name: 'Oryol', hp: 520, speed: 30, radius: 11, contact: 2, size: 32, coins: 28, boss: { title: 'ORYOL', phases: ['ANG AWIT', 'ANG AHAS'] } },
   berberoka: { name: 'Berberoka', hp: 1000, speed: 26, radius: 12, contact: 2, size: 32, coins: 26, boss: { title: 'BERBEROKA', phases: ['ANG HIGOP', 'ANG BAHA'] } },
+  hukluban: { name: 'Hukluban', hp: 700, speed: 28, radius: 11, contact: 2, size: 32, coins: 32, boss: { title: 'HUKLUBAN', phases: ['ANG KAMAY NA PUMAPATAY', 'ANG KAMAY NA NAGPAPAGALING'] } },
   bakunawa: { name: 'Bakunawa', hp: 420, speed: 0, radius: 13, contact: 2, size: 32, coins: 30, boss: { title: 'BAKUNAWA', phases: ['ANG PAG-AHON', 'ANG ALON', 'LAMON NG BUWAN'] } },
 };
 
-export const BOSSES: BossType[] = ['aswang', 'mambabarang', 'bungisngis', 'oryol', 'berberoka', 'bakunawa'];
+export const BOSSES: BossType[] = ['aswang', 'mambabarang', 'bungisngis', 'oryol', 'berberoka', 'hukluban', 'bakunawa'];
 
 export interface BoonDef {
   id: BoonId;

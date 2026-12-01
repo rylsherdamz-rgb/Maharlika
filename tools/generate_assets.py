@@ -2801,7 +2801,40 @@ def boss_berberoka(f):
     return img
 
 
-BOSS_ART = {"aswang": (boss_aswang, 4), "mambabarang": (boss_mambabarang, 3), "bungisngis": (boss_bungisngis, 3), "oryol": (boss_oryol, 3), "berberoka": (boss_berberoka, 4)}
+def boss_hukluban(f):
+    """Hukluban, last and oldest of Sitan's servants: a stooped crone in a grey hood, white hair to her
+    knees. Frames 0 and 1 sway; 2 raises the hand that kills (red), 3 the same hand raised to mend (green)."""
+    img = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    robe, fold, hair = (70, 62, 82), (46, 40, 58), (226, 222, 210)
+    sway = (0, 1, 0, 0)[f]
+    d.polygon([(8, 31), (24, 31), (21, 14), (11, 14)], fill=robe)              # the robe, wide at the hem
+    for x in (12, 16, 20):
+        d.line([(x, 17), (x - 1 + (x - 16) // 4, 30)], fill=fold)
+    d.polygon([(10 + sway, 16), (13 + sway, 6), (19 + sway, 6), (22 + sway, 16)], fill=hair)  # hair, falling long
+    d.line([(11 + sway, 16), (9, 28)], fill=hair)
+    d.line([(21 + sway, 16), (23, 28)], fill=hair)
+    d.ellipse([11 + sway, 2, 21 + sway, 12], fill=robe)                        # the hood
+    d.ellipse([13 + sway, 5, 19 + sway, 12], fill=(196, 160, 132))             # an old face
+    d.point([(14 + sway, 8), (17 + sway, 8)], fill=(150, 220, 200))            # pale eyes
+    d.line([(14 + sway, 10), (17 + sway, 10)], fill=(120, 90, 80))
+    d.point([(13 + sway, 9), (18 + sway, 9)], fill=(150, 116, 96))             # wrinkles
+    d.line([(10, 18), (7, 24)], fill=robe, width=2)                            # the left arm, a gnarled staff
+    d.line([(6, 14), (5, 31)], fill=PAL["n"], width=1)
+    if f in (2, 3):  # the hand raised high, glowing
+        glow = PAL["X"] if f == 2 else (140, 255, 160)
+        d.line([(22, 17), (27, 7)], fill=robe, width=2)
+        d.ellipse([25, 3, 30, 8], fill=(196, 160, 132))
+        for dx, dy in ((-3, 0), (3, 0), (0, -3), (0, 3), (-2, -2), (2, -2)):
+            d.point((27 + dx, 5 + dy), fill=glow)
+    else:
+        d.line([(22, 18), (24, 25)], fill=robe, width=2)
+        d.point((24, 26), fill=(196, 160, 132))
+    add_outline(img)
+    return img
+
+
+BOSS_ART = {"aswang": (boss_aswang, 4), "mambabarang": (boss_mambabarang, 3), "bungisngis": (boss_bungisngis, 3), "oryol": (boss_oryol, 3), "berberoka": (boss_berberoka, 4), "hukluban": (boss_hukluban, 4)}
 
 
 def fx_bolt():
@@ -4092,6 +4125,52 @@ BIG["pine"] = [
 ]
 
 
+# Kasamaan: the underworld beneath the gate, black stone and bone, a black river lit red from below
+ISLANDS["kasamaan"] = {"ground": (44, 30, 38), "grass": (72, 40, 50), "sand": (34, 28, 36), "deco": "buto", "big": "batong_itim",
+                       "shallows": (150, 30, 40, 90)}
+DECO["buto"] = [
+    "", "", "", "", "", "",
+    "....H.......H...",
+    "...HhH.....HhH..",
+    "....H.HHHHH.H...",
+    "......hhhhh.....",
+    "....H.......H...",
+    "...HhH.....HhH..",
+    "....H.......H...",
+]
+BIG["batong_itim"] = [
+    ".....kkkkkk.....",
+    "....kKKKKKKk....",
+    "...kKKkKKKKKk...",
+    "...kKKKKKrKKk...",
+    "...kKKKKKXKKk...",
+    "...kKKkKKrKKk...",
+    "...kKKKKKKKKk...",
+    "..kKKKKKkKKKKk..",
+    "..kKKKKKKKKKKk..",
+    "..kkkkkkkkkkkk..",
+]
+
+
+def panel_descent():
+    """Chapter 7: steps going down through the open gate, into a country lit red from below."""
+    img = Image.new("RGBA", (320, 180), (0, 0, 0, 255))
+    dither_gradient(img, (4, 2, 6), (70, 14, 20), 0, 180)
+    d = ImageDraw.Draw(img)
+    for i in range(12):  # the steps, narrowing as they go down
+        w = 150 - i * 10
+        y = 40 + i * 11
+        d.rectangle([160 - w // 2, y, 160 + w // 2, y + 6], fill=(22 + i * 3, 14, 20))
+        d.line([(160 - w // 2, y), (160 + w // 2, y)], fill=(60 + i * 6, 24, 30))
+    glow_disc(img, 160, 172, 30, (220, 50, 40), ((40, 30), (24, 50), (10, 80)))
+    d.rectangle([90, 0, 104, 120], fill=(10, 8, 12))   # the gate's two posts, high above
+    d.rectangle([216, 0, 230, 120], fill=(10, 8, 12))
+    for x in (124, 140, 156, 172):                      # the crew, small, going down
+        d.rectangle([x, 96, x + 3, 104], fill=(14, 10, 14))
+        d.point((x + 1, 95), fill=(14, 10, 14))
+    return img
+
+
 def panel_apayao():
     """Chapter 6: the river of Apayao running uphill, and the black gate behind the falls."""
     img = Image.new("RGBA", (320, 180), (0, 0, 0, 255))
@@ -4156,6 +4235,17 @@ def island_theme_fx(img, g, theme):
                         for xx in range(16):
                             fp[x * 16 + xx, y * 16 + yy] = shallows
         img.alpha_composite(fx)
+    if theme == "kasamaan":  # the river of the underworld: the sea turned black, lit red from below
+        px3 = img.load()
+        for y in range(ROOM_H):
+            for x in range(ROOM_W):
+                if g[y][x] != WATER:
+                    continue
+                for yy in range(16):
+                    for xx in range(16):
+                        r, gg, bb, a = px3[x * 16 + xx, y * 16 + yy]
+                        lum = (r + gg + bb) / 3
+                        px3[x * 16 + xx, y * 16 + yy] = (int(18 + lum * 0.55), int(6 + lum * 0.12), int(10 + lum * 0.16), a)
     if theme == "taal":  # drifting ash specks over everything
         rnd = random.Random(31)
         px2 = img.load()
@@ -4568,6 +4658,7 @@ def main():
         save(fn(), f"story/{name}.png", SCREEN_SCALE)
     save(panel_apayao(), "story/c6.png", SCREEN_SCALE)
     save(panel_kasamaan(), "story/kasamaan.png", SCREEN_SCALE)
+    save(panel_descent(), "story/c7.png", SCREEN_SCALE)
     for name, rows in CHARMS.items():
         save(rows_to_img(rows), f"ui/charm_{name}.png")
     for name, fn in EMBLEMS.items():
@@ -4604,6 +4695,10 @@ def main():
     for n in range(1, 5):
         plan.append((f"c6_{n}", "combat", "apayao", 600 + n))
     plan.append(("c6_5", "arena", "apayao", 606))
+    # chapter seven: down through the gate, into Kasamaan
+    for n in range(1, 5):
+        plan.append((f"c7_{n}", "combat", "kasamaan", 700 + n))
+    plan.append(("c7_5", "arena", "kasamaan", 706))
     for name, kind, theme, seed in plan:
         g = make_island(seed, kind)
         layouts[name] = {"kind": kind, "grid": g}

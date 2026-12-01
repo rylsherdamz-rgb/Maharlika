@@ -187,7 +187,7 @@ const SPECS: ChapterSpec[] = [
     intro: 'The rivers of Apayao are running backward into the mountains. The siyokoy have crawled out of the dry riverbeds, the wakwak cry over villages that have not slept in a week, and someone has dug up a nuno\'s mound to make him angry. At the source of it all, something is drinking. Haliya cannot follow this far: somewhere upriver is the gate Sitan spoke of, and near it moonlight dies.',
     outro: 'The Berberoka bursts like a dam and the rivers rush home. Behind the waterfall where it sat, the crew finds the gate: black stone carved with Baybayin that reads backward. It stands open the width of a hand, and through it comes a voice that knows every one of their names. A young Ifugao who has followed the river down from the terraces, spear in hand, steps up beside them. "Then we close it," says Aliguyon. "Together."',
     omen: {
-      title: 'Itutuloy: Ang Kasamaan',
+      title: 'Sa Dilim: Ang Pinto',
       text: 'The gate will not close from this side. Sitan has gone down to wait for them, and his four servants have scattered across the islands to slow them: sickness in the south, fire in the mountains, quarrels in every house, and death wearing a kind face. Gather the legends of the islands. The way down into Kasamaan opens with the next red moon.',
     },
     art: 'story_c6',
@@ -202,6 +202,30 @@ const SPECS: ChapterSpec[] = [
       'Keep the ford open until the last villager is across.',
       'Someone dug up the old one\'s punso, and he blames you. Tabi-tabi po.',
       'At the river\'s source, something has been drinking for a week.',
+    ],
+  },
+  {
+    title: 'Ang Kasamaan',
+    baybayin: 'ᜃᜐᜋᜀᜈ᜔',
+    place: 'Kasamaan, beneath the gate',
+    intro: 'With the next red moon the gate opens, and the crew goes down. Kasamaan is where the Tagalog say the wicked dead are kept: a country of black rivers and stone, lit from below. Sitan\'s three servants have fled back to the islands, but the fourth has stayed. Hukluban waits at the inner door, the oldest of them all, the one who never decided.',
+    outro: 'Three times the hand comes down empty, and the fourth time Hukluban lets it fall to her side. "I was old before Sitan had a name," she says. "He made me a servant. He never made me his." She raises her hand once more, over the crew, and every wound they carry closes. Then she steps aside from the inner door.',
+    omen: {
+      title: 'Itutuloy: Si Sitan',
+      text: 'Beyond the inner door a throne of black stone stands empty, warm, as if someone rose from it a moment ago. Far above, on the islands, a fever spreads through Tondo, every house in Ibalong quarrels, and fires walk the slopes of Kanlaon: Manggagaway, Manisilat and the Mangkukulam, at work again. Somewhere between the two, Sitan is coming up to meet them.',
+    },
+    art: 'story_c7',
+    boss: 'hukluban',
+    reward: { kind: 'weapon', id: 'kulebrina' },
+    pools: [['manananggal', 'wakwak', 'tiyanak'], ['sigbin', 'santelmo', 'wakwak'], ['kapre', 'amomongo', 'santelmo', 'tiyanak'], ['wakwak', 'nuno', 'sigbin', 'manananggal']],
+    elite: 'amomongo',
+    names: ['Ang Hagdan Pababa', 'Ilog na Itim', 'Ang Huling Ilaw', 'Bantay ng Pinto', 'Hukluban'],
+    lines: [
+      'The steps go down further than the island is deep.',
+      'A black river runs here. Do not drink from it.',
+      'Keep the lamp lit until the way ahead shows.',
+      'A champion of the dark guards the inner door.',
+      'The oldest servant has decided.',
     ],
   },
 ];
@@ -264,8 +288,8 @@ export interface ModeDef {
 }
 
 export const MODES: ModeDef[] = [
-  { id: 'campaign', name: 'KAMPANYA', english: 'Campaign', desc: 'Six chapters, five islands each. A great spirit waits at every fifth.' },
+  { id: 'campaign', name: 'KAMPANYA', english: 'Campaign', desc: 'Seven chapters, five islands each. A great spirit waits at every fifth.' },
   { id: 'voyage', name: 'PAGLALAKBAY', english: 'The voyage', desc: 'The roguelike run: sail from Tondo to Albay, a blessing at every island.' },
   { id: 'endless', name: 'BANTAY', english: 'Endless', desc: 'Hold one island against endless waves. A great spirit every fifth wave.' },
-  { id: 'bossrush', name: 'HALIMAW', english: 'Boss rush', desc: 'All six great spirits, one after another, a blessing between each.', after: '5-5' },
+  { id: 'bossrush', name: 'HALIMAW', english: 'Boss rush', desc: 'All seven great spirits, one after another, a blessing between each.', after: '5-5' },
 ];

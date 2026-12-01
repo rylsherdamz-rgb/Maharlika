@@ -68,7 +68,7 @@ noise.
 | Music and sound built on agung, kulintang and dabakan | **Material culture** | Gong-chime and drum ensembles of the southern Philippines; synthesized, not sampled. |
 | Chapter six's music on the gangsa | **Material culture** | Flat gongs of the Cordillera, played in interlocking parts by an ensemble; synthesized, not sampled. |
 | Sitan, keeper of Kasamaan (the underworld of the wicked), and his four agents: Manggagaway (sickness, posing as a healer), Manisilat (breaks families), Mangkukulam (fire), Hukluban (death, who kills and heals with a raised hand) | **Folklore** | Tagalog, mostly via F. Landa Jocano's *Outline of Philippine Mythology*. Sources disagree on the agents' genders and on Hukluban's place among them. |
-| Sitan's agents standing behind each great spirit, the gate under the sea, and the gate in Apayao | **Invented** | The campaign's through-line, the omen at the end of every chapter. |
+| Sitan's agents standing behind each great spirit, the gate under the sea, the gate in Apayao, and Hukluban as chapter seven's great spirit (her raised hand that kills or mends made into the fight) | **Invented** | The campaign's through-line, the omen at the end of every chapter. |
 | Wakwak: night bird of the aswang; its cry is loud when it is far and soft when it is near | **Folklore** | Visayan. Some regional accounts describe it differently; the game uses the bird. |
 | Amomongo: hairy white ape with long nails, living in caves below Mount Kanlaon | **Modern folklore** | La Castellana, Negros Occidental (reports from 2008). Locals call it a wild animal, not a spirit. |
 | Nuno sa punso: the "grandfather of the mound" who curses those who disturb it | **Folklore** | Tagalog. The duwende he calls up and the curses he throws are game mechanics. |
@@ -122,7 +122,7 @@ three dark chambers, a giant guardian, and a great **kaban** (chest).
 
 ### The campaign
 
-Six chapters, each an island region with its own myth. Islands 1-4 are waves, waves, *survive until
+Seven chapters, each an island region with its own myth. Islands 1-4 are waves, waves, *survive until
 dawn* and a *champion*; island 5 is the great spirit's ground.
 
 | Chapter | Region | Creatures | Great spirit | Reward |
@@ -133,13 +133,16 @@ dawn* and a *champion*; island 5 is the great spirit's ground.
 | 4. Ang Ibalong | Ibalong | kapre, tikbalang, santelmo, tiyanak, sigbin | Oryol | Alon |
 | 5. Ang Albay | The shore of Albay | all of them | Bakunawa | Halimaw (boss rush) |
 | 6. Ang Apayao | The river country of the north | siyokoy, wakwak, nuno, amomongo, duwende | Berberoka | Aliguyon |
+| 7. Ang Kasamaan | The underworld beneath the gate | manananggal, wakwak, sigbin, santelmo, kapre, amomongo, nuno | Hukluban | Kulebrina |
 
 Every chapter ends on an **omen**, a second panel after the outro: what the crew glimpses in the dark.
 Chapters 1-4 each reveal one of Sitan's four servants behind that chapter's great spirit (Manisilat
 behind the Aswang, Manggagaway behind the Mambabarang's plague, the Mangkukulam in Banahaw's fires,
 Hukluban wearing faces under the balete). Chapter 5's omen is Sitan himself: the moon was cover for
-the sound of his gate opening. Chapter 6 finds that gate open behind the falls of Apayao and ends on
-a cliffhanger toward the descent into Kasamaan.
+the sound of his gate opening. Chapter 6 finds that gate open behind the falls of Apayao. Chapter 7 goes down through it into
+Kasamaan, where Hukluban, the oldest servant, waits at the inner door; beaten, she chooses the
+crew over Sitan and heals them, and the story stops on Sitan's empty throne, his other three servants
+back at work on the islands.
 
 ### The great spirits
 

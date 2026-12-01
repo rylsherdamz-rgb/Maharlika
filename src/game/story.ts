@@ -598,6 +598,20 @@ export const CREATURE_BIOS: Record<EnemyType, Bio> = {
     quote: 'Come and take the fish. Come closer. The water is mine to give back.',
     source: 'Folklore of Apayao and the Ilocos (Maximo D. Ramos, The Creatures of Philippine Lower Mythology, 1990)',
   },
+  hukluban: {
+    id: 'hukluban',
+    name: 'Hukluban',
+    epithet: 'The hand that kills and mends',
+    sprite: 'enemies_hukluban_0',
+    portrait: 'portraits_hukluban',
+    facts: [['Found', 'Kasamaan, at the inner door'], ['Serves', 'Sitan, the last and oldest of his four'], ['Beaten by', 'Leaving the circle of her raised hand, and striking her three times when she raises it to mend herself']],
+    story: [
+      'In the Tagalog accounts gathered by F. Landa Jocano, Hukluban is the last of the four agents of Sitan, keeper of Kasamaan. She can take any shape she likes, and can kill a person merely by raising her hand, and heal them the same way. Some retellings call her a goddess of death; others see in her the turn every life takes.',
+      'In this story she has served Sitan longer than any of the others, and has never quite decided whose side she is on.',
+    ],
+    quote: 'I can end you with a raised hand, maharlika, and mend you with the same one. I have decided which.',
+    source: 'Tagalog mythology (F. Landa Jocano, Outline of Philippine Mythology)',
+  },
 };
 
 export const WORLD_BIOS: Bio[] = [
@@ -833,6 +847,7 @@ const HALIYA_TO: Record<BossType, string> = {
   bungisngis: 'Laugh all you like, old giant. Every story ends with you tricked.',
   oryol: 'You chose Handyong once, Oryol. Choose the islands again.',
   berberoka: 'If it swallows you, do not wait to be spat out. Cut.',
+  hukluban: 'I cannot see you this deep. Listen for her hand rising. And when she mends herself, do not let her.',
   bakunawa: 'Not this moon, serpent. Not while I wear this mask.',
 };
 

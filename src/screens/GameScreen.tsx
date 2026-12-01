@@ -129,6 +129,7 @@ const AIR: Record<string, Mote[]> = {
   sulu: [{ kind: 'spray', color: '#ffffff', n: 14 }],
   shore: [{ kind: 'ember', color: '#ff5a48', n: 16 }, { kind: 'spray', color: '#ffd0c8', n: 8 }],
   cave: [{ kind: 'dust', color: '#e8d8b0', n: 12 }],
+  kasamaan: [{ kind: 'ember', color: '#ff4c38', n: 18 }, { kind: 'ash', color: '#4a3a40', n: 10 }],
   palawan: [{ kind: 'firefly', color: '#b8fff0', n: 12 }],
 };
 const DEFAULT_AIR: Mote[] = [{ kind: 'firefly', color: '#e8ff8a', n: 12 }];
@@ -141,7 +142,7 @@ const wrap = (v: number, m: number) => ((v % m) + m) % m;
 function ambient(room: string, t: number, s: number) {
   // 'taal_b' -> 'taal', 'c6_3' -> 'c6' (a campaign chapter wears its region's air)
   const theme = room === 'cave' ? 'cave' : room.replace(/_[a-z0-9]+$/, '');
-  const chapterTheme: Record<string, string> = { c1: 'pulo1', c2: 'pulo2', c3: 'pulo3', c4: 'pulo4', c5: 'shore', c6: 'apayao' };
+  const chapterTheme: Record<string, string> = { c1: 'pulo1', c2: 'pulo2', c3: 'pulo3', c4: 'pulo4', c5: 'shore', c6: 'apayao', c7: 'kasamaan' };
   const air = AIR[chapterTheme[theme] ?? theme] ?? DEFAULT_AIR;
   const nodes: React.ReactNode[] = [];
   air.forEach((m, mi) => {
@@ -409,7 +410,7 @@ export default function GameScreen({
       }
       // the islands' tune, the cave's in the dark, war drums for a great spirit, silence once the run is decided
       const boss = g.enemies.find((e) => (e.boss || e.lb) && e.hp > 0);
-      playMusic(g.result ? null : boss ? (boss.type === 'bakunawa' ? 'bakunawa' : 'boss') : g.room === 'shore' ? null : g.cave ? 'cave' : g.room.startsWith('c6_') ? 'apayao' : 'islands');
+      playMusic(g.result ? null : boss ? (boss.type === 'bakunawa' ? 'bakunawa' : 'boss') : g.room === 'shore' ? null : g.cave || g.room.startsWith('c7_') ? 'cave' : g.room.startsWith('c6_') ? 'apayao' : 'islands');
       if (g.result && !endRef.current.done) {
         endRef.current.done = true;
         const me = g.heroes[slot] ?? g.heroes[0];
