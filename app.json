@@ -37,7 +37,16 @@
         }
       ],
       "expo-asset",
-      "expo-iap"
+      "expo-iap",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 180,
+          "resizeMode": "contain",
+          "backgroundColor": "#0e0c1c"
+        }
+      ]
     ],
     "extra": {
       "eas": {
