@@ -19,10 +19,10 @@ it is folklore, history or invented for the game.
 
 | Mode | What it is |
 |---|---|
-| **Kampanya** (campaign) | Five chapters of five levels: 1-1 to 1-5, 2-1 to 2-5 and so on. Levels 1-4 of each chapter are waves, waves, *survive until dawn* and a *champion*; every fifth holds a great spirit. Each level is a short sail: one or two islands on the way (a blessing at each dambana, sometimes a cave to explore), then the level's own island, then the balangay home. Earn up to three stars per level. |
+| **Kampanya** (campaign) | Six chapters of five levels: 1-1 to 1-5, 2-1 to 2-5 and so on. Levels 1-4 of each chapter are waves, waves, *survive until dawn* and a *champion*; every fifth holds a great spirit. Each level is a short sail: one or two islands on the way (a blessing at each dambana, sometimes a cave to explore), then the level's own island, then the balangay home. Earn up to three stars per level. |
 | **Paglalakbay** (the voyage) | The roguelike run: Tondo to Albay, a blessing of the gods at every island, the Bakunawa at the end. Each leg picks one of its islands: Punso Fields or the **Chocolate Hills of Bohol**, Siquijor or the Sulu Sea, Banahaw, the Ifugao Terraces or **Taal Volcano**, Ibalong or **Palawan**. |
 | **Bantay** (the watch) | Endless waves on one island, a great spirit every fifth wave. Opens after 1-5. |
-| **Halimaw** (boss rush) | All six great spirits in a row, a blessing between each: the five of the campaign and the **Berberoka**, the water ogre of Apayao, who swallows heroes whole (cut your way out from inside). Opens after 5-5. |
+| **Halimaw** (boss rush) | All six great spirits in a row, a blessing between each, the **Berberoka** among them: the water ogre of Apayao, who swallows heroes whole (cut your way out from inside). Opens after 5-5. |
 
 Every mode can be played alone or in **co-op** (up to four players).
 
@@ -68,6 +68,10 @@ Every mode can be played alone or in **co-op** (up to four players).
 | 3. Ang Banahaw | Mount Banahaw | **Bungisngis**, the one-eyed laughing giant | Kris |
 | 4. Ang Ibalong | Ibalong, old Bicol | **Oryol**, the serpent of the Ibalong epic | Hero: Alon |
 | 5. Ang Albay | The shore beneath Mayon | **Bakunawa**, the moon-eating serpent | Opens Halimaw |
+| 6. Ang Apayao | The river country of the north | **Berberoka**, the water ogre who drinks rivers dry | Hero: Aliguyon |
+
+Every chapter ends on an omen, a glimpse in the dark of who is really behind the night: Sitan, keeper
+of Kasamaan, and his four servants, one behind each great spirit. Chapter 6 opens the next act.
 
 Each great spirit has two phases (the Bakunawa three) and shows every attack on the ground before it
 lands. The fights and their folklore are described in [`docs/STORY.md`](docs/STORY.md#the-great-spirits).
@@ -86,17 +90,21 @@ lands. The fights and their folklore are described in [`docs/STORY.md`](docs/STO
 | **Hiraya** | Ma-i, trader | Bagakay | Lambat: a holding net | Habagat: the monsoon throws everything back |
 | **Lam-ang** | Ilocano epic hero | Talibong | Asong Puti: his white dog hunts for 6s | Muling Buhay: heal, and a killing blow raises him |
 | **Urduja** | Warrior princess of Tawalisi | Barong | Sigaw ng Hukbo: the crew hits harder and faster | Unos ng Talim: a storm of blades |
+| **Aliguyon** | Ifugao, hero of the *Hudhud* | Bangkaw | Paikot: spins like a top, spear out | Pumbakhayon: his rival-turned-brother fights beside him |
+| **Sulayman** | Mantapuli, brother of Indarapatra | Panabas | Lipad: flies to where he aims and lands with a blow | Apat na Halimaw: cuts down the four strongest |
+| **Tuwaang** | Kuaman, Manobo epic hero | Gunong | Sakay sa Kidlat: rides the lightning, striking both ends | Pagbaba: untouchable among the dead for 5s |
+| **Pira** | Tondo, heir of Panday Pira | Luthang | Lantakang Bantay: a swivel gun that fires on its own | Paputok: every gun in the forge at once |
 
 Banog, Alon and Dalisay are earned in the campaign (chapters 2, 4 and 5) or bought for barya;
-Hiraya is bought for barya. The two legends, **Lam-ang** and **Urduja**, cost **ginto** (below).
+Hiraya, Sulayman, Tuwaang and Pira are bought for barya, and Aliguyon joins after chapter 6. The two legends, **Lam-ang** and **Urduja**, cost **ginto** (below).
 Every hero has a full set of animated poses: idle, walk, attack, dodge roll and hurt.
 
 ### Weapons
 
-Twenty-one weapons. Any owned weapon fits any hero (choose it on the hero screen), and chests on the
+Thirty weapons, guns among them. Any owned weapon fits any hero (choose it on the hero screen), and chests on the
 voyage drop weapons you can try for the rest of a run.
 
-**Forged weapons (105 more).** Weapons found as loot may come forged in one of five metals: every
+**Forged weapons (150 more).** Weapons found as loot may come forged in one of five metals: every
 weapon in every forge, each with its own name and art (*Tansong Kampilan*, *Pilak na Kris*, *Gintong
 Sibat*, *Bulalakaw na Pana*, *Pinagpalang Itak*). Chests, champions and every great spirit drop them;
 luckier sources and deeper islands turn up rarer metals. Swapping leaves the old weapon on the ground.
@@ -132,6 +140,24 @@ luckier sources and deeper islands turn up rarer metals. Swapping leaves the old
 | Barong | Tausug leaf-blade: one cut in four lands double |
 | Talibong | Long Visayan blade: wide reach, cuts bleed |
 | Lambat | Weighted net: holds what it lands on |
+| Sundang | Visayan bolo: wide, quick chops |
+| Gunong | Moro thrusting dagger: very fast, one stab in three finds the gap |
+| Tungkod | Kamagong staff: wide sweeps that throw foes back |
+| Pana ng Apoy | Fire arrows that burst and leave a burn |
+| Pistola | Flintlock pistol: quick, straight shots |
+| Luthang | Matchlock musket: slow, the ball goes through a line of foes |
+| Escopeta | Blunderbuss: a wide blast of shot |
+| Sumpak | Village pipe gun: three slugs, quick to reload |
+| Kulebrina | Bronze culverin: a ball that lands like an earthquake |
+
+Guns flash at the muzzle; the long guns smoke and kick the shooter back.
+
+**Bisa.** Some found weapons carry a power, more often the rarer the metal, and it is in the name
+(*Gintong Kris ng Kidlat*): **kidlat** (a blow in five leaps as lightning), **apoy** (burns),
+**dugo** (every sixth kill mends 1), **hangin** (15% faster), **swerte** (+1 barya a kill). A weapon
+on the ground says what it is and how its damage compares with yours. **Banga** (clay jars) stand
+on every island you fight on: break them for barya, light, herbs, now and then a weapon, and once in
+a while a startled duwende.
 
 ### The tindahan and rewards
 
@@ -242,9 +268,9 @@ Everything is drawn in [`tools/generate_assets.py`](tools/generate_assets.py) as
 small procedural routines (Baybayin is rendered from Noto Sans Tagalog). Run
 `python3 tools/generate_assets.py` (needs Pillow and `npm install`) to regenerate:
 
-- six heroes, seven creatures, six great spirits (Aswang, Mambabarang, Bungisngis, Oryol, Berberoka
+- fourteen heroes, eleven creatures (each with a four-frame cycle), six great spirits (Aswang, Mambabarang, Bungisngis, Oryol, Berberoka
   and the Bakunawa with its coils), Haliya, nine weapons, shots, slash, lightning and explosion effects
-- island maps for the voyage and all 25 campaign islands (sea, surf, sand, themed ground and props
+- island maps for the voyage and all 30 campaign islands (sea, surf, sand, themed ground and props
   such as punso, banana, balete, rocks, bronze lamp posts) with collision grids in `src/game/rooms.json`
 - balangay, dambana, agung; HUD medallion, bead pips, eight deity emblems, touch controls
 - title (Mayon, the eclipse, the Bakunawa and the fleet), select, defeat, dawn screens; logo
