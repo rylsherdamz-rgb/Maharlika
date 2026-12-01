@@ -4,7 +4,7 @@ import { BaybayinText, PixelText } from '../ui';
 
 const SECTIONS: [string, string][] = [
   ['The story', 'An alternate history: Lapulapu turned back Magellan at Mactan in 1521, and no one ever came back. The islands of Maharlika stayed free.'],
-  ['The folklore', 'The creatures, gods and great spirits come from documented Philippine folklore: Visayan, Tagalog and Bicolano myth, and the Bicol epic Ibalong. The Alamat notes the source of every entry; what the game invents is marked as invented.'],
+  ['The folklore', 'The creatures, gods and great spirits come from documented Philippine folklore: Visayan, Tagalog and Bicolano myth, the lower mythology of the north, and the epics: Ibalong, Biag ni Lam-ang, the Ifugao Hudhud, Indarapatra at Sulayman and the Manobo epic of Tuwaang. The Alamat notes the source of every entry; what the game invents is marked as invented.'],
   ['The art and sound', 'Every sprite, map and painting is drawn by a script, pixel by pixel. Every sound is synthesized from the islands\' own instruments: the agung, the kulintang and the dabakan.'],
   ['Made with', 'React Native and Expo. Fonts: Pixelify Sans and Noto Sans Tagalog.'],
 ];
@@ -33,5 +33,6 @@ export default function CreditsScreen({ onBack }: { onBack: () => void }) {
 
 const styles = StyleSheet.create({
   body: { maxWidth: 620, alignSelf: 'center', alignItems: 'center', paddingBottom: 12 },
-  section: { alignSelf: 'stretch', marginBottom: 10 },
+  // each section on its own dark plate, so the text never sits on the busy painting
+  section: { alignSelf: 'stretch', marginBottom: 8, padding: 10, backgroundColor: 'rgba(14,12,28,0.82)', borderWidth: 2, borderColor: C.line },
 });

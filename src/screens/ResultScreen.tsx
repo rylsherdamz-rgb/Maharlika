@@ -54,7 +54,7 @@ export default function ResultScreen({
   const t = useTicker(200);
   const textW = Math.min(width * 0.5, 400);
   const rows: [ImgKey, string, string][] = [
-    ['ui_moon', stats.run.mode === 'endless' ? 'WAVE' : 'REACHED', stats.run.mode === 'endless' ? `${stats.wave}` : stats.stage],
+    ['ui_moon', stats.run.mode === 'endless' ? 'ALON' : 'REACHED', stats.run.mode === 'endless' ? `${stats.wave}` : stats.stage],
     ['ui_skull', 'BANISHED', `${stats.kills}${stats.combo ? `  ·  x${stats.combo} SUNOD` : ''}`],
     ['items_coin', 'BARYA', `+${rewards.coins}`],
     ['ui_gem', 'TIME', fmtTime(stats.time)],

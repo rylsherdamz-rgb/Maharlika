@@ -17,6 +17,7 @@ const RULES: [string, string][] = [
   ['Great spirits', 'Each can be outwitted: salt for the Aswang, break the Mambabarang\'s tubes, the Bungisngis into a rock, Oryol mid-song, cut free of the Berberoka, three agung for the Bakunawa.'],
   ['Blessings', 'In the voyage and the boss rush, a dambana offers one of three gods\' blessings after each island.'],
   ['Barya', 'Coins from every creature and every cleared island. Spend them at the tindahan.'],
+  ['Loot', 'Break the banga (clay jars) on each island. Weapons you find may be forged in rarer metals and carry a bisa, a power in their name; walk over one to swap.'],
   ['Co-op', 'Stand beside a fallen friend for two seconds to lift them up.'],
 ];
 
