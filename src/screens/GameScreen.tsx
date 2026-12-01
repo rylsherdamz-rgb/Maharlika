@@ -1518,11 +1518,6 @@ export default function GameScreen({
           <PixelText size={9}>{`${Math.floor(lightFrac * 100)}%`}</PixelText>
         </View>
       )}
-      <View pointerEvents="none" style={[styles.abs, { left: skillBtn.x - 50, top: skillBtn.y + skillBtn.r, width: 100, alignItems: 'center' }]}>
-        <PixelText size={7} color={ready ? COLORS.gold : COLORS.dim}>
-          {h.def.skill.name.toUpperCase()}
-        </PixelText>
-      </View>
 
       {/* the dambana: choose a blessing */}
       {h.choice && (
